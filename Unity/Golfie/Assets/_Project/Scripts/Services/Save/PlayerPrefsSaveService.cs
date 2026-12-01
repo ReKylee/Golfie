@@ -9,7 +9,7 @@ namespace _Project.Scripts.Services.Save
 {
     public sealed class PlayerPrefsSaveService : ISaveService
     {
-        private const string KeyPrefix = "SnakePost_Demo_";
+        private const string KeyPrefix = "Golfie_Demo_";
 
         public ValueTask<T> LoadAsync<T>(SaveKey<T> key, CancellationToken cancellationToken = default)
             where T : notnull

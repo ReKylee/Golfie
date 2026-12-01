@@ -1,5 +1,6 @@
 using _Project.Scripts.Services.Config;
 using _Project.Scripts.Services.Save;
+using _Project.Scripts.Services.Settings;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -14,9 +15,10 @@ namespace _Project.Scripts.Services
 
             ServiceProvider.Save = new PlayerPrefsSaveService();
             ServiceProvider.Config = new ScriptableObjectConfigService();
+            ServiceProvider.Settings = new SettingsService();
 
             Debug.Log("Bootstrap ServiceProvider loaded");
-            SceneManager.LoadScene("SnakeWorld");
+            SceneManager.LoadScene("Game");
         }
 
         private async void OnApplicationPause(bool paused)

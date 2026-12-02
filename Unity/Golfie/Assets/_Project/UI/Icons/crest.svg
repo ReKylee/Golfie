@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6E2A0"/>
+      <stop offset="0.45" stop-color="#D2A845"/>
+      <stop offset="1" stop-color="#8E6624"/>
+    </linearGradient>
+    <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2F6B47"/>
+      <stop offset="1" stop-color="#143823"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#gold)" d="M100,4 L192,26 L192,108 C192,170 152,210 100,236 C48,210 8,170 8,108 L8,26 Z"/>
+  <path fill="url(#green)" d="M100,18 L178,37 L178,108 C178,162 144,196 100,219 C56,196 22,162 22,108 L22,37 Z"/>
+  <path fill="none" stroke="#E9CF7E" stroke-width="2" d="M100,28 L168,45 L168,108 C168,156 138,186 100,207 C62,186 32,156 32,108 L32,45 Z"/>
+  <path fill="url(#gold)" d="M58,58 L66,52 L146,176 L138,182 Z"/>
+  <path fill="url(#gold)" d="M142,58 L134,52 L54,176 L62,182 Z"/>
+  <path fill="url(#gold)" d="M134,174 C142,170 156,172 160,180 C162,186 156,190 148,188 L136,184 Z"/>
+  <path fill="url(#gold)" d="M66,174 C58,170 44,172 40,180 C38,186 44,190 52,188 L64,184 Z"/>
+  <circle cx="100" cy="92" r="22" fill="#F7F3E8"/>
+  <circle cx="100" cy="92" r="22" fill="none" stroke="#B9B2A0" stroke-width="2"/>
+  <circle cx="93" cy="85" r="2.5" fill="#D9D2C0"/><circle cx="103" cy="83" r="2.5" fill="#D9D2C0"/>
+  <circle cx="111" cy="91" r="2.5" fill="#D9D2C0"/><circle cx="96" cy="95" r="2.5" fill="#D9D2C0"/>
+  <circle cx="106" cy="100" r="2.5" fill="#D9D2C0"/><circle cx="90" cy="102" r="2.5" fill="#D9D2C0"/>
+  <path fill="#F6E2A0" d="M100,132 L104,142 L115,142 L106,149 L109,160 L100,153 L91,160 L94,149 L85,142 L96,142 Z"/>
+</svg>

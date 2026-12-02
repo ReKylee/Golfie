@@ -65,7 +65,7 @@ Use these terms consistently, but **do not create separate class hierarchies or 
 
 - Follow conventions already established in code: PascalCase for types/methods/properties; `IName` for interfaces; `_camelCase` for private fields, plain camelCase for `[SerializeField]` fields, locals and parameters; Allman braces.
 - **Namespaces:** new code uses `Golfie.<Domain>` (e.g. `Golfie.Levels`), with editor and test code under the same root. Existing files still use `_Project.Scripts.<Folder>`; do not rename them as a side effect of another task. Namespace boundaries follow cohesive domains, not every folder level. Name public MonoBehaviour/ScriptableObject files after their types; keep small related helpers together when clearer.
-- Assembly definitions are `Golfie.<Domain>.asmdef`, one per long-lived domain (`Services`, `Currency` and `Meta` so far).
+- Assembly definitions are `Golfie.<Domain>.asmdef`, one per long-lived domain (`Services`, `Currency`, `Meta` and `UI` so far).
 - Prefer `[SerializeField] private` for Inspector configuration. Expose only the API other code actually needs. Do not add `[FormerlySerializedAs]` routinely; use it only when a field rename must preserve important existing scene, prefab, or asset values.
 - Respect Unity lifecycle and ownership: initialize required references once, pair subscriptions with unsubscriptions, and avoid hidden initialization order assumptions. Use `[RequireComponent]` or validation when they prevent real errors.
 - ScriptableObject definitions are assets, not mutable containers. Keep attempt state such as moves left, undo history and active boosters in runtime objects.

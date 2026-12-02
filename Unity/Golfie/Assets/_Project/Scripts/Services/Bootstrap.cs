@@ -15,7 +15,7 @@ namespace _Project.Scripts.Services
 
             ServiceProvider.Save = new PlayerPrefsSaveService();
             ServiceProvider.Config = new ScriptableObjectConfigService();
-            ServiceProvider.Settings = new SettingsService();
+            ServiceProvider.Settings = new SettingsService(ServiceProvider.Save);
 
             Debug.Log("Bootstrap ServiceProvider loaded");
             SceneManager.LoadScene("Game");

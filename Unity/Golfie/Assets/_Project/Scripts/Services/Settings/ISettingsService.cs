@@ -5,7 +5,9 @@ namespace _Project.Scripts.Services.Settings
 {
     public interface ISettingsService
     {
-        void SetMusicVolume (float new_volume);
-        void SetSfxVolume (float new_volume);
+        ValueTask<float> GetMusicVolumeAsync(CancellationToken cancellationToken = default);
+        ValueTask<float> GetSfxVolumeAsync(CancellationToken cancellationToken = default);
+        ValueTask SetMusicVolumeAsync(float volume, CancellationToken cancellationToken = default);
+        ValueTask SetSfxVolumeAsync(float volume, CancellationToken cancellationToken = default);
     }
 }

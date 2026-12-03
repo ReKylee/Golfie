@@ -38,7 +38,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.addressables.android": {
-      "version": "1.1.1",
+      "version": "1.1.2",
       "depth": 0,
       "source": "registry",
       "dependencies": {
@@ -105,7 +105,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.inputsystem": {
-      "version": "1.20.1",
+      "version": "1.20.2",
       "depth": 0,
       "source": "registry",
       "dependencies": {
@@ -116,12 +116,6 @@
     "com.unity.mathematics": {
       "version": "1.4.0",
       "depth": 1,
-      "source": "builtin",
-      "dependencies": {}
-    },
-    "com.unity.multiplayer.playmode": {
-      "version": "3.0.0",
-      "depth": 0,
       "source": "builtin",
       "dependencies": {}
     },

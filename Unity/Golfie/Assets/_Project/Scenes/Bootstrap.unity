@@ -148,6 +148,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f9af9418300622941869f64296413670, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Services::_Project.Scripts.Services.Bootstrap
+  mixer: {fileID: 24100000, guid: 11b60e16057ace447b701677b25a16a4, type: 2}
+  economy: {fileID: 11400000, guid: 5072ac7f3f90494abb84715aedb32de6, type: 2}
 --- !u!4 &342707146
 Transform:
   m_ObjectHideFlags: 0

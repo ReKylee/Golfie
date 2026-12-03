@@ -1,0 +1,179 @@
+using System.Collections;
+using System.Linq;
+using _Project.Scripts.Services;
+using Golfie.Save;
+using _Project.Scripts.Services.Config;
+using SettingsService = _Project.Scripts.Services.Settings.SettingsService;
+using Golfie.UI;
+using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace Golfie.Economy.Tests
+{
+    [Category("Integration")]
+    public class MapRewardTests : IPrebuildSetup, IPostBuildCleanup
+    {
+        private string _prefix;
+        private const string Startup = "Golfie.Tests.Startup";
+
+        // Start with the runner's scene. Bootstrap would use the player's actual save.
+        public void Setup()
+        {
+            SessionState.SetString(Startup, AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
+            EditorSceneManager.playModeStartScene =
+                AssetDatabase.LoadAssetAtPath<SceneAsset>(SceneManager.GetActiveScene().path);
+        }
+
+        public void Cleanup()
+        {
+            string path = SessionState.GetString(Startup, "");
+            EditorSceneManager.playModeStartScene = path.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
+            SessionState.EraseString(Startup);
+        }
+
+        [UnityTest]
+        public IEnumerator WinUpdatesMembershipWalletAndNextHole()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Config/EconomyConfig.asset");
+            _prefix = $"Golfie_Test_{System.Guid.NewGuid():N}_";
+            var save = new PlayerPrefsSaveService(_prefix);
+            var economy = new LocalEconomyService(config.Economy, save);
+            ServiceProvider.Config = new ScriptableObjectConfigService(config);
+            Assert.That(ServiceProvider.Config.Economy, Is.SameAs(config.Economy));
+            ServiceProvider.Save = save;
+            ServiceProvider.Settings = new SettingsService(save);
+            ServiceProvider.Economy = economy;
+
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            var home = Object.FindAnyObjectByType<HomeScreen>();
+            var card = Object.FindAnyObjectByType<MembershipCard>();
+            yield return new WaitUntil(() => save.Load(SaveKeys.LastReceipt).Revision > 0,
+                System.TimeSpan.FromSeconds(5), () => Assert.Fail("The daily gift was not saved."));
+            Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 1"));
+            AssertPlayableHoles(home, 1);
+            Assert.That(Field<TMP_Text>(card, "rankName").text, Is.EqualTo("Caddie"));
+
+            var popup = Field<Popup>(home, "dailyRewardPopup");
+            yield return new WaitUntil(() => popup.isActiveAndEnabled,
+                System.TimeSpan.FromSeconds(5), () => Assert.Fail("The daily gift popup did not open."));
+            var reward = popup.GetComponentsInChildren<TMP_Text>().Single(x => x.name == "Reward");
+            Assert.That(reward.text, Does.Contain("Collected").And.Contain("+50 coins"));
+            var headings = popup.GetComponentsInChildren<TMP_Text>().Where(x => x.name == "Day");
+            Assert.That(headings.Select(x => x.text), Is.EquivalentTo(Enumerable.Range(1, 7).Select(i => $"DAY {i}")));
+            var icons = popup.GetComponentsInChildren<Image>();
+            Assert.That(icons.Single(x => x.name == "Today").transform.parent.name, Is.EqualTo("Day 1"));
+            Assert.That(icons.Single(x => x.name == "Collected").transform.parent.name, Is.EqualTo("Day 1"));
+            Assert.That(icons.Single(x => x.name == "Diamond").transform.parent.name, Is.EqualTo("Day 7"));
+            var group = popup.GetComponent<CanvasGroup>();
+            yield return new WaitUntil(() => group.alpha >= 1f,
+                System.TimeSpan.FromSeconds(3), () => Assert.Fail("The daily gift popup stayed hidden."));
+            Assert.That(icons.Single(x => x.name == "Check").sprite, Is.Not.Null);
+            Assert.That(icons.Single(x => x.name == "Laurels").sprite, Is.Not.Null);
+            Assert.That(save.Load(SaveKeys.Coins), Is.EqualTo(50));
+            reward.ForceMeshUpdate();
+            Assert.That(reward.isTextOverflowing, Is.False);
+            popup.GetComponentsInChildren<Button>().Single(x => x.name == "Backdrop").onClick.Invoke();
+            yield return new WaitUntil(() => !popup.isActiveAndEnabled,
+                System.TimeSpan.FromSeconds(3), () => Assert.Fail("The daily gift popup did not close."));
+
+            var begin = economy.ExecuteAsync(config.Economy.RequestBegin(save.Load(SaveKeys.LastReceipt), 0)).AsTask();
+            yield return new WaitUntil(() => begin.IsCompleted);
+            Assert.That(begin.GetAwaiter().GetResult().Status, Is.EqualTo(EconomyStatus.Applied));
+            var claim = config.Economy.RequestWin(save.Load(SaveKeys.LastReceipt), remainingMoves: 1, coinPickups: 2, stickerBits: 0b11);
+            var win = economy.ExecuteAsync(claim).AsTask();
+            yield return new WaitUntil(() => win.IsCompleted);
+            Assert.That(win.GetAwaiter().GetResult().Win.Xp, Is.EqualTo(140));
+
+            Assert.That(Field<TMP_Text>(card, "accountLevel").text, Is.EqualTo("2"));
+            Assert.That(Field<TMP_Text>(card, "rankName").text, Is.EqualTo("Junior Member"));
+            Assert.That(Field<TMP_Text>(card, "xpLabel").text, Is.EqualTo("40 / 150 XP"));
+
+            var labels = Object.FindObjectsByType<CurrencyLabel>();
+            var coins = Field<TMP_Text>(labels.Single(x => x.name == "Coins"), "label");
+            var diamonds = Field<TMP_Text>(labels.Single(x => x.name == "Diamonds"), "label");
+            var fill = Field<RectTransform>(card, "xpFill");
+            float deadline = Time.realtimeSinceStartup + 8f;
+            while (Time.realtimeSinceStartup < deadline &&
+                   (coins.text != "160" || diamonds.text != "0" || Mathf.Abs(fill.anchorMax.x - 40f / 150f) > 0.001f))
+                yield return null;
+            Assert.That(coins.text, Is.EqualTo("160"));
+            Assert.That(diamonds.text, Is.EqualTo("0"));
+            Assert.That(fill.anchorMax.x, Is.EqualTo(40f / 150f).Within(0.001f));
+
+            home.enabled = false;
+            home.enabled = true;
+
+            var iris = Field<Image>(home, "iris").gameObject;
+            deadline = Time.realtimeSinceStartup + 8f;
+            while (iris.activeSelf && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(iris.activeSelf, Is.False, "Map reveal did not finish.");
+            Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 2"));
+            AssertPlayableHoles(home, 2);
+            Assert.That(popup.isActiveAndEnabled, Is.False, "The same gift must not be shown twice.");
+            var last = save.Load(SaveKeys.LastReceipt);
+            home.SendMessage("PreviewReward");
+            Assert.That(popup.isActiveAndEnabled, Is.True);
+            Assert.That(save.Load(SaveKeys.Coins), Is.EqualTo(160));
+            popup.Close();
+
+            labels.Single(x => x.name == "Coins").SendMessage("AddTenCoins");
+            Assert.That(save.Load(SaveKeys.Coins), Is.EqualTo(170));
+            Assert.That(save.Load(SaveKeys.LastReceipt), Is.EqualTo(last));
+            yield return new WaitUntil(() => coins.text == "170" && !popup.isActiveAndEnabled,
+                System.TimeSpan.FromSeconds(3), () => Assert.Fail("Wallet or popup failed to refresh."));
+            home.PlayLevel(2);
+            Assert.That(iris.activeSelf, Is.False, "A direct call bypassed the locked button.");
+            home.PlayLevel(0);
+            Assert.That(iris.activeSelf, Is.True, "A completed hole must remain replayable.");
+        }
+
+        private static void AssertPlayableHoles(HomeScreen home, int unlocked)
+        {
+            using var serialized = new SerializedObject(home);
+            var levels = serialized.FindProperty("levels");
+            for (int i = 0; i < levels.arraySize; i++)
+            {
+                var node = (LevelNode)levels.GetArrayElementAtIndex(i).objectReferenceValue;
+                Assert.That(node.GetComponent<Button>().IsInteractable(), Is.EqualTo(i < unlocked), $"Hole {i + 1}");
+            }
+        }
+
+        private static T Field<T>(Component component, string name) where T : Object
+        {
+            using var serialized = new SerializedObject(component);
+            return (T)serialized.FindProperty(name).objectReferenceValue;
+        }
+
+        [UnityTearDown]
+        public IEnumerator CloseMap()
+        {
+            if (SceneManager.GetSceneByName("Game").isLoaded)
+                yield return SceneManager.UnloadSceneAsync("Game");
+            ServiceProvider.Save = null;
+            ServiceProvider.Settings = null;
+            ServiceProvider.Economy = null;
+            ServiceProvider.Config = null;
+            if (_prefix == null)
+                yield break;
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.LastReceipt.Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Coins.Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Diamonds.Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Experience.Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Stickers.Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Stars(0).Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.DailyRewardLastDay.Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.GiftDay.Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.PlayerName.Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Volume("Music").Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Volume("SFX").Name);
+            PlayerPrefs.Save();
+        }
+    }
+}

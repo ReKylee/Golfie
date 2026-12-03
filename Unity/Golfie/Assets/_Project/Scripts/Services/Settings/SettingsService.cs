@@ -1,30 +1,43 @@
-#nullable enable
-
 using System;
-using System.Threading;
-using System.Threading.Tasks;
-using _Project.Scripts.Services.Save;
+using Golfie.Save;
 using UnityEngine;
+using UnityEngine.Audio;
 
 namespace _Project.Scripts.Services.Settings
 {
-    // shortcut: volumes are stored but not applied to any audio yet; route them to an AudioMixer once the game has sound.
-    public sealed class SettingsService : ISettingsService
-    {
-        private readonly ISaveService _save;
+	public sealed class SettingsService : ISettingsService
+	{
+		private readonly ISaveService _save;
 
-        public SettingsService(ISaveService save) => _save = save ?? throw new ArgumentNullException(nameof(save));
+		public SettingsService(ISaveService save)
+		{
+			_save = save ?? throw new ArgumentNullException(nameof(save));
+		}
 
-        public ValueTask<float> GetMusicVolumeAsync(CancellationToken cancellationToken = default) =>
-            _save.LoadAsync(SaveKeys.MusicVolume, cancellationToken);
+		public void RestoreVolumes(AudioMixer mixer)
+		{
+			foreach (AudioMixerGroup group in mixer.FindMatchingGroups("Master"))
+				if (group.name != "Master")
+					ApplyVolume(group, GetVolume(group));
+		}
 
-        public ValueTask<float> GetSfxVolumeAsync(CancellationToken cancellationToken = default) =>
-            _save.LoadAsync(SaveKeys.SfxVolume, cancellationToken);
+		public float GetVolume(AudioMixerGroup group) =>
+			_save.Load(SaveKeys.Volume(group.name));
 
-        public ValueTask SetMusicVolumeAsync(float volume, CancellationToken cancellationToken = default) =>
-            _save.SaveAsync(SaveKeys.MusicVolume, Mathf.Clamp01(volume), cancellationToken);
+		public void SetVolume(AudioMixerGroup group, float volume)
+		{
+			PreferenceKey<float> key = SaveKeys.Volume(group.name);
+			volume = Mathf.Clamp01(volume);
+			ApplyVolume(group, volume);
+			_save.Save(key, volume);
+		}
 
-        public ValueTask SetSfxVolumeAsync(float volume, CancellationToken cancellationToken = default) =>
-            _save.SaveAsync(SaveKeys.SfxVolume, Mathf.Clamp01(volume), cancellationToken);
-    }
+		// Each group's attenuation is exposed under its group name.
+		private static void ApplyVolume(AudioMixerGroup group, float volume)
+		{
+			float db = 20f * Mathf.Log10(Mathf.Clamp(volume, 0.0001f, 1f));
+			if (!group.audioMixer.SetFloat(group.name, db))
+				Debug.LogError($"Expose the {group.name} group attenuation under its group name.", group);
+		}
+	}
 }

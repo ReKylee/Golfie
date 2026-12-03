@@ -1,30 +1,53 @@
 using _Project.Scripts.Services.Config;
-using _Project.Scripts.Services.Save;
 using _Project.Scripts.Services.Settings;
+using Golfie.Economy;
+using Golfie.Save;
+using Sirenix.OdinInspector;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 namespace _Project.Scripts.Services
 {
-    public class Bootstrap : MonoBehaviour
-    {
-        // Start is called once before the first execution of Update after the MonoBehaviour is created
-        private void Awake()
-        {
-            DontDestroyOnLoad(gameObject);
+	public sealed class Bootstrap : MonoBehaviour
+	{
+		[SerializeField]
+		[Required]
+		[AssetsOnly]
+		private EconomyConfig economy;
 
-            ServiceProvider.Save = new PlayerPrefsSaveService();
-            ServiceProvider.Config = new ScriptableObjectConfigService();
-            ServiceProvider.Settings = new SettingsService(ServiceProvider.Save);
+		[SerializeField]
+		[Required]
+		[AssetsOnly]
+		private AudioMixer mixer;
 
-            Debug.Log("Bootstrap ServiceProvider loaded");
-            SceneManager.LoadScene("Game");
-        }
+		private void Awake() => DontDestroyOnLoad(gameObject);
 
-        private async void OnApplicationPause(bool paused)
-        {
-            if (paused)
-                await ServiceProvider.Save.FlushAsync();
-        }
-    }
+		private void Start()
+		{
+#if UNITY_EDITOR || GOLFIE_DEMO
+			PlayerPrefsSaveService save = new();
+			ServiceProvider.Save = save;
+			ServiceProvider.Config = new ScriptableObjectConfigService(economy);
+			ServiceProvider.Economy = new LocalEconomyService(ServiceProvider.Config.Economy, save);
+#else
+#error Configure the authenticated economy client or define GOLFIE_DEMO for a local-only build.
+#endif
+			ServiceProvider.Settings = new SettingsService(ServiceProvider.Save);
+			ServiceProvider.Settings.RestoreVolumes(mixer);
+			SceneManager.LoadScene("Game");
+		}
+
+		private async void OnApplicationPause(bool paused)
+		{
+			if (paused && ServiceProvider.Save != null)
+				await ServiceProvider.Save.FlushAsync();
+		}
+
+		private async void OnApplicationQuit()
+		{
+			if (ServiceProvider.Save != null)
+				await ServiceProvider.Save.FlushAsync();
+		}
+	}
 }

@@ -470,7 +470,7 @@ MonoBehaviour:
     m_PressedTrigger: Pressed
     m_SelectedTrigger: Selected
     m_DisabledTrigger: Disabled
-  m_Interactable: 1
+  m_Interactable: 0
   m_TargetGraphic: {fileID: 220092656655346657}
   m_OnClick:
     m_PersistentCalls:
@@ -500,6 +500,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cb5651568f3ad246a241a05528bb55f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UI::Golfie.UI.LevelNode
+  button: {fileID: 7463791964805841662}
   hole: {fileID: 8573936378808753101}
   flag: {fileID: 7706879408113982502}
   pennant: {fileID: 8959167151437667781}

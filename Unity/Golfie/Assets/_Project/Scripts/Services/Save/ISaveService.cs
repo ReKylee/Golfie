@@ -1,17 +1,21 @@
-#nullable enable
-
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace _Project.Scripts.Services.Save
+namespace Golfie.Save
 {
-    public interface ISaveService
-    {
-        ValueTask<T> LoadAsync<T>(SaveKey<T> key, CancellationToken cancellationToken = default) where T : notnull;
+	public interface ISaveService : ISaveReader
+	{
+		event Action ProgressChanged;
 
-        ValueTask SaveAsync<T>(SaveKey<T> key, T value, CancellationToken cancellationToken = default)
-            where T : notnull;
+		/// <summary>
+		///     Stages a preference until the next flush. Progress keys are read-only.
+		/// </summary>
+		void Save<T>(PreferenceKey<T> key, T value) where T : notnull;
 
-        ValueTask FlushAsync(CancellationToken cancellationToken = default);
-    }
+		/// <summary>
+		///     Persists pending writes. Atomicity depends on the backend.
+		/// </summary>
+		ValueTask FlushAsync(CancellationToken cancellationToken = default);
+	}
 }

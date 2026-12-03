@@ -1,0 +1,520 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe3aae4056a449ce921d736e132551d5, type: 3}
+  m_Name: EconomyConfig
+  m_EditorClassIdentifier: Economy::Golfie.Economy.EconomyConfig
+  economy:
+    version: 1
+    coursesVerified: 0
+    courses:
+    - MoveLimit: 6
+      TwoStarsRemaining: 1
+      ThreeStarsRemaining: 3
+      CoinPickups: 5
+      StickerBits: 3
+    - MoveLimit: 6
+      TwoStarsRemaining: 1
+      ThreeStarsRemaining: 3
+      CoinPickups: 5
+      StickerBits: 4
+    - MoveLimit: 6
+      TwoStarsRemaining: 1
+      ThreeStarsRemaining: 3
+      CoinPickups: 5
+      StickerBits: 24
+    - MoveLimit: 6
+      TwoStarsRemaining: 1
+      ThreeStarsRemaining: 3
+      CoinPickups: 5
+      StickerBits: 224
+    - MoveLimit: 6
+      TwoStarsRemaining: 1
+      ThreeStarsRemaining: 3
+      CoinPickups: 5
+      StickerBits: 256
+    - MoveLimit: 6
+      TwoStarsRemaining: 1
+      ThreeStarsRemaining: 3
+      CoinPickups: 5
+      StickerBits: 1536
+    winRewards:
+      Xp:
+        Completion: 40
+        AdditionalStar: 20
+        FirstCompletion: 40
+        NewSticker: 20
+      Coins:
+        OneStar: 50
+        TwoStars: 100
+        ThreeStars: 150
+        PerPickup: 5
+      Album:
+        StickerSlots: 11
+        StickersPerPage: 5
+        DiamondsPerPage: 1
+    undo:
+      Coins: 50
+      InitialFreeUses: 3
+      WeeklyFreeUses: 1
+    holeMagnet:
+      Coins: 200
+      InitialFreeUses: 1
+      WeeklyFreeUses: 1
+    continues:
+      ExtraMoves: 5
+      diamondPrices: 010000000200000003000000
+    club:
+      BaseCost: 100
+      Growth: 1.38
+      PortalTier: 5
+      WindFieldTier: 6
+      GoldTier: 10
+      tiers:
+      - LengthMultiplier: 1.2
+        Bounces: 0
+      - LengthMultiplier: 1.4
+        Bounces: 0
+      - LengthMultiplier: 1.4
+        Bounces: 1
+      - LengthMultiplier: 1.6
+        Bounces: 1
+      - LengthMultiplier: 1.6
+        Bounces: 1
+      - LengthMultiplier: 1.6
+        Bounces: 1
+      - LengthMultiplier: 1.8
+        Bounces: 1
+      - LengthMultiplier: 1.8
+        Bounces: 2
+      - LengthMultiplier: 1.8
+        Bounces: 3
+      - LengthMultiplier: 2
+        Bounces: 3
+    dailyGifts:
+    - Coins: 50
+      Diamonds: 0
+    - Coins: 75
+      Diamonds: 0
+    - Coins: 100
+      Diamonds: 0
+    - Coins: 125
+      Diamonds: 0
+    - Coins: 150
+      Diamonds: 0
+    - Coins: 200
+      Diamonds: 0
+    - Coins: 0
+      Diamonds: 1
+    shop:
+      skins:
+      - key: ball_01
+        value:
+          Slot: 0
+          Rarity: 0
+      - key: ball_02
+        value:
+          Slot: 0
+          Rarity: 0
+      - key: ball_03
+        value:
+          Slot: 0
+          Rarity: 0
+      - key: ball_04
+        value:
+          Slot: 0
+          Rarity: 0
+      - key: ball_05
+        value:
+          Slot: 0
+          Rarity: 0
+      - key: ball_06
+        value:
+          Slot: 0
+          Rarity: 0
+      - key: ball_07
+        value:
+          Slot: 0
+          Rarity: 0
+      - key: ball_08
+        value:
+          Slot: 0
+          Rarity: 0
+      - key: ball_09
+        value:
+          Slot: 0
+          Rarity: 1
+      - key: ball_10
+        value:
+          Slot: 0
+          Rarity: 1
+      - key: ball_11
+        value:
+          Slot: 0
+          Rarity: 1
+      - key: ball_12
+        value:
+          Slot: 0
+          Rarity: 1
+      - key: ball_13
+        value:
+          Slot: 0
+          Rarity: 1
+      - key: ball_14
+        value:
+          Slot: 0
+          Rarity: 1
+      - key: ball_15
+        value:
+          Slot: 0
+          Rarity: 2
+      - key: ball_16
+        value:
+          Slot: 0
+          Rarity: 2
+      - key: ball_17
+        value:
+          Slot: 0
+          Rarity: 2
+      - key: ball_18
+        value:
+          Slot: 0
+          Rarity: 2
+      - key: ball_19
+        value:
+          Slot: 0
+          Rarity: 3
+      - key: ball_20
+        value:
+          Slot: 0
+          Rarity: 3
+      - key: club_01
+        value:
+          Slot: 1
+          Rarity: 0
+      - key: club_02
+        value:
+          Slot: 1
+          Rarity: 0
+      - key: club_03
+        value:
+          Slot: 1
+          Rarity: 0
+      - key: club_04
+        value:
+          Slot: 1
+          Rarity: 0
+      - key: club_05
+        value:
+          Slot: 1
+          Rarity: 1
+      - key: club_06
+        value:
+          Slot: 1
+          Rarity: 1
+      - key: club_07
+        value:
+          Slot: 1
+          Rarity: 1
+      - key: club_08
+        value:
+          Slot: 1
+          Rarity: 2
+      - key: club_09
+        value:
+          Slot: 1
+          Rarity: 2
+      - key: club_10
+        value:
+          Slot: 1
+          Rarity: 3
+      offers:
+      - key: ball_01
+        value:
+          Cost:
+            type: 0
+            amount: 400
+          ResourceId: ball_01
+          Quantity: 1
+      - key: ball_02
+        value:
+          Cost:
+            type: 0
+            amount: 400
+          ResourceId: ball_02
+          Quantity: 1
+      - key: ball_03
+        value:
+          Cost:
+            type: 0
+            amount: 400
+          ResourceId: ball_03
+          Quantity: 1
+      - key: ball_04
+        value:
+          Cost:
+            type: 0
+            amount: 400
+          ResourceId: ball_04
+          Quantity: 1
+      - key: ball_05
+        value:
+          Cost:
+            type: 0
+            amount: 400
+          ResourceId: ball_05
+          Quantity: 1
+      - key: ball_06
+        value:
+          Cost:
+            type: 0
+            amount: 400
+          ResourceId: ball_06
+          Quantity: 1
+      - key: ball_07
+        value:
+          Cost:
+            type: 0
+            amount: 400
+          ResourceId: ball_07
+          Quantity: 1
+      - key: ball_08
+        value:
+          Cost:
+            type: 0
+            amount: 400
+          ResourceId: ball_08
+          Quantity: 1
+      - key: ball_09
+        value:
+          Cost:
+            type: 0
+            amount: 1000
+          ResourceId: ball_09
+          Quantity: 1
+      - key: ball_10
+        value:
+          Cost:
+            type: 0
+            amount: 1000
+          ResourceId: ball_10
+          Quantity: 1
+      - key: ball_11
+        value:
+          Cost:
+            type: 0
+            amount: 1000
+          ResourceId: ball_11
+          Quantity: 1
+      - key: ball_12
+        value:
+          Cost:
+            type: 0
+            amount: 1000
+          ResourceId: ball_12
+          Quantity: 1
+      - key: ball_13
+        value:
+          Cost:
+            type: 0
+            amount: 1000
+          ResourceId: ball_13
+          Quantity: 1
+      - key: ball_14
+        value:
+          Cost:
+            type: 0
+            amount: 1000
+          ResourceId: ball_14
+          Quantity: 1
+      - key: ball_15
+        value:
+          Cost:
+            type: 1
+            amount: 25
+          ResourceId: ball_15
+          Quantity: 1
+      - key: ball_16
+        value:
+          Cost:
+            type: 1
+            amount: 25
+          ResourceId: ball_16
+          Quantity: 1
+      - key: ball_17
+        value:
+          Cost:
+            type: 1
+            amount: 25
+          ResourceId: ball_17
+          Quantity: 1
+      - key: ball_18
+        value:
+          Cost:
+            type: 1
+            amount: 25
+          ResourceId: ball_18
+          Quantity: 1
+      - key: ball_19
+        value:
+          Cost:
+            type: 1
+            amount: 40
+          ResourceId: ball_19
+          Quantity: 1
+      - key: ball_20
+        value:
+          Cost:
+            type: 1
+            amount: 40
+          ResourceId: ball_20
+          Quantity: 1
+      - key: club_01
+        value:
+          Cost:
+            type: 0
+            amount: 500
+          ResourceId: club_01
+          Quantity: 1
+      - key: club_02
+        value:
+          Cost:
+            type: 0
+            amount: 500
+          ResourceId: club_02
+          Quantity: 1
+      - key: club_03
+        value:
+          Cost:
+            type: 0
+            amount: 500
+          ResourceId: club_03
+          Quantity: 1
+      - key: club_04
+        value:
+          Cost:
+            type: 0
+            amount: 500
+          ResourceId: club_04
+          Quantity: 1
+      - key: club_05
+        value:
+          Cost:
+            type: 0
+            amount: 1250
+          ResourceId: club_05
+          Quantity: 1
+      - key: club_06
+        value:
+          Cost:
+            type: 0
+            amount: 1250
+          ResourceId: club_06
+          Quantity: 1
+      - key: club_07
+        value:
+          Cost:
+            type: 0
+            amount: 1250
+          ResourceId: club_07
+          Quantity: 1
+      - key: club_08
+        value:
+          Cost:
+            type: 1
+            amount: 30
+          ResourceId: club_08
+          Quantity: 1
+      - key: club_09
+        value:
+          Cost:
+            type: 1
+            amount: 30
+          ResourceId: club_09
+          Quantity: 1
+      - key: club_10
+        value:
+          Cost:
+            type: 1
+            amount: 50
+          ResourceId: club_10
+          Quantity: 1
+      - key: coins_small
+        value:
+          Cost:
+            type: 1
+            amount: 10
+          ResourceId: coins
+          Quantity: 1250
+      - key: coins_medium
+        value:
+          Cost:
+            type: 1
+            amount: 25
+          ResourceId: coins
+          Quantity: 3500
+      - key: coins_large
+        value:
+          Cost:
+            type: 1
+            amount: 60
+          ResourceId: coins
+          Quantity: 9000
+      diamondPacks: 0a000000370000007800000004010000
+      StarterPack:
+        Hours: 72
+        Bonus:
+          Coins: 1250
+          Diamonds: 30
+      SkinBundle:
+        Hours: 168
+        Bonus:
+          Coins: 0
+          Diamonds: 30
+      WeekendSkinDiscountPercent: 30
+      WeekendBundleBonusPercent: 50
+    ads:
+      ShopDiamonds: 1
+      ShopClaimsPerDay: 1
+      UndosPerDay: 3
+      WinDoublesPerDay: 10
+      GiftDoublesPerDay: 1
+      InterstitialsPerDay: 8
+      MinimumWins: 12
+      MinimumInstallDays: 2
+      LevelsBetweenAds: 3
+      SecondsBetweenAds: 150
+      AdFreeDaysAfterPurchase: 30
+    progression:
+      InitialRequirement: 100
+      Growth: 50
+      MaximumRequirement: 800
+      titles:
+      - Title: Caddie
+        BadgeColor: {r: 0.65882355, g: 0.4392157, b: 0.24705882, a: 1}
+      - Title: Junior Member
+        BadgeColor: {r: 0.6039216, g: 0.6392157, b: 0.67058825, a: 1}
+      - Title: Member
+        BadgeColor: {r: 0.83137256, g: 0.6627451, b: 0.24313726, a: 1}
+      - Title: Senior Member
+        BadgeColor: {r: 0.24313726, g: 0.49803922, b: 0.3529412, a: 1}
+      - Title: Club Captain
+        BadgeColor: {r: 0.18431373, g: 0.30980393, b: 0.56078434, a: 1}
+      - Title: Club Champion
+        BadgeColor: {r: 0.5568628, g: 0.17254902, b: 0.22745098, a: 1}
+      - Title: Tour Pro
+        BadgeColor: {r: 0.03, g: 0.45, b: 0.48, a: 1}
+      - Title: Tour Champion
+        BadgeColor: {r: 0.43, g: 0.24, b: 0.67, a: 1}
+      - Title: Major Winner
+        BadgeColor: {r: 0.76, g: 0.27, b: 0.08, a: 1}
+      - Title: Golf Legend
+        BadgeColor: {r: 0.15, g: 0.17, b: 0.28, a: 1}

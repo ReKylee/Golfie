@@ -1,13 +1,11 @@
-using System.Threading;
-using System.Threading.Tasks;
+using UnityEngine.Audio;
 
 namespace _Project.Scripts.Services.Settings
 {
-    public interface ISettingsService
-    {
-        ValueTask<float> GetMusicVolumeAsync(CancellationToken cancellationToken = default);
-        ValueTask<float> GetSfxVolumeAsync(CancellationToken cancellationToken = default);
-        ValueTask SetMusicVolumeAsync(float volume, CancellationToken cancellationToken = default);
-        ValueTask SetSfxVolumeAsync(float volume, CancellationToken cancellationToken = default);
-    }
+	public interface ISettingsService
+	{
+		void RestoreVolumes(AudioMixer mixer);
+		float GetVolume(AudioMixerGroup group);
+		void SetVolume(AudioMixerGroup group, float volume);
+	}
 }

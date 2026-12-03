@@ -112,7 +112,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 046d181fa3488ed44880228a5cd36ea6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UI::Golfie.UI.CurrencyLabel
+  m_EditorClassIdentifier: Currency::Golfie.UI.CurrencyLabel
   currency: 0
   label: {fileID: 8385200233784576506}
 --- !u!1 &299762450661806558

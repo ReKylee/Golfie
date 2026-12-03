@@ -2,7 +2,7 @@
 
 = Economy <economy>
 
-The tables follow the team's #economy-sheet. One session is one level won, and replays count.
+The currency projections follow the team's #economy-sheet. One session is one level won, and replays count.
 
 == Currencies
 
@@ -13,7 +13,7 @@ The tables follow the team's #economy-sheet. One session is one level won, and r
   [Diamonds #gem (hard)], [Album pages, day 7 of the daily gift, rewarded ads, purchases], [Skins, Continues, coin bundles],
 )
 
-Coins can never be turned into diamonds. One diamond is worth about #(T.level-win-coins + T.pickup-coins) coins, the same
+Coins can never be turned into diamonds. One diamond is worth about #(T.level-win-coins + pickup-coins) coins, the same
 as an average win.
 
 == Coins per session
@@ -27,7 +27,10 @@ as an average win.
   table.cell(colspan: 3)[*Left for Club upgrades and skins*], [*#r1(coins-net)*],
 )
 
-Doubling a win's coins with an ad is left out, because no price depends on it. Club upgrade $n$ costs
+#let weekly-savings = T.weekly-free-uses * (T.undo-price + T.magnet-price)
+The sheet assumes every booster use costs coins. The weekly refill (@boosters) saves up to #weekly-savings coins,
+about #calc.round(weekly-savings / (7 * T.sessions-per-day)) per session over #(7 * T.sessions-per-day) sessions.
+The sheet also excludes doubled win rewards from ads. Club upgrade $n$ costs
 $#T.upgrade-base times #T.upgrade-growth^(n-1)$ coins (@club).
 
 == Checks <economy-checks>
@@ -55,4 +58,4 @@ $#T.upgrade-base times #T.upgrade-growth^(n-1)$ coins (@club).
 )
 
 This is a player who watches the ads, and it comes to about #calc.round(gems-per-week) diamonds a week. Album pages are
-left out because each one pays only once.
+left out because each one pays only once. Account XP follows @account-progression and has no currency exchange.

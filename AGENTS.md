@@ -43,7 +43,7 @@ Use these terms consistently, but **do not create separate class hierarchies or 
 - Unity-native by default: GameObjects, MonoBehaviours, Prefabs, ScriptableObjects, and appropriate Unity physics APIs. A data-oriented design does not require ECS/DOTS. Adopt Jobs, Burst, custom simulation, or additional packages only for a demonstrated need.
 - Levels are prefabs assembled from reusable puzzle component prefabs, linked in the Inspector, plus one authored definition for the level's rules. A new level must not need new code. Prefer one authoritative definition for each level, skin and Club upgrade.
 - Keep **one owner for each mutable state**. Treat authored definitions as read-only during play; attempt state belongs to the attempt and resets with it; persistent progress belongs to the save/profile. Do not mirror Unity transforms, duplicate inventories, or invent registries and caches without a reason.
-- Separate domains through small, explicit APIs. Use direct references and calls for ordinary dependencies. `ServiceProvider` is the only service locator; do not add others. Add events, interfaces, or shared coordination only when concrete interactions require them.
+- Separate domains through small, explicit APIs. Use direct references and calls for ordinary dependencies. `ServiceProvider` is the only service locator; do not add others. Expose services through interfaces on `ServiceProvider` and wire concrete implementations in `Bootstrap`. Add other interfaces, events, or shared coordination only when concrete interactions require them.
 - Prefer composition and ordinary C# types. Use MonoBehaviours for Unity-facing state and lifecycle; plain C# for rules that benefit from independent testing. Split components when responsibilities genuinely differ, not to enforce a component count.
 - Design for mobile responsiveness and maintainability. Avoid repeated searches, `GetComponent`, and avoidable allocations in hot loops; cache references or inject them at setup. Profile representative Android devices before adding complex optimizations. LINQ and allocations outside hot paths are fine when clear.
 - Treat backend services, IAP, ads, and cloud features as integration choices to make when implementing those features. Do not install SDKs or commit to a provider based only on the GDD.
@@ -60,16 +60,20 @@ Use these terms consistently, but **do not create separate class hierarchies or 
 - Avoid duplicate rewards and repeated purchase fulfillment. When real-money purchasing or online balances are implemented, validate transactions with the authoritative service and never trust client-submitted balances.
 - No ads or shop popups during a level, except the ad a player asks for to get an Undo. Pause gameplay when a blocking UI is shown.
 - Write focused tests for consequential rules and regressions. Test observable behavior and edge cases, rather than reproducing illustrative GDD calculations verbatim.
+- Categorize every NUnit fixture by scope with `[Category("Unit")]` for isolated logic, `[Category("Integration")]` for real assets or collaborating subsystems, or `[Category("System")]` for end-to-end player flows. Edit Mode and Play Mode describe execution, independently of scope. Keep unit fixtures independent of project assets and other fixtures.
+- Cover each behavior at the narrowest useful scope. Avoid duplicate cases, tests of framework behavior, and permanent tests for trivial formatting.
 
 ## C# and Unity conventions
 
 - Follow conventions already established in code: PascalCase for types/methods/properties; `IName` for interfaces; `_camelCase` for private fields, plain camelCase for `[SerializeField]` fields, locals and parameters; Allman braces.
 - **Namespaces:** new code uses `Golfie.<Domain>` (e.g. `Golfie.Levels`), with editor and test code under the same root. Existing files still use `_Project.Scripts.<Folder>`; do not rename them as a side effect of another task. Namespace boundaries follow cohesive domains, not every folder level. Name public MonoBehaviour/ScriptableObject files after their types; keep small related helpers together when clearer.
-- Assembly definitions are `Golfie.<Domain>.asmdef`, one per long-lived domain (`Services`, `Currency`, `Meta` and `UI` so far).
+- Assembly definitions are `Golfie.<Domain>.asmdef`, one per long-lived domain (`Services`, `Economy`, `Currency`, `Meta` and `UI` so far).
 - Prefer `[SerializeField] private` for Inspector configuration. Expose only the API other code actually needs. Do not add `[FormerlySerializedAs]` routinely; use it only when a field rename must preserve important existing scene, prefab, or asset values.
 - Respect Unity lifecycle and ownership: initialize required references once, pair subscriptions with unsubscriptions, and avoid hidden initialization order assumptions. Use `[RequireComponent]` or validation when they prevent real errors.
 - ScriptableObject definitions are assets, not mutable containers. Keep attempt state such as moves left, undo history and active boosters in runtime objects.
 - Use named configuration for values designers will tune; simple mathematical literals and self-evident constants do not need ceremonial wrappers. Use supported C# and Unity APIs for the actual installed editor version.
+- Rely on the implicit parameterless constructor when no initialization is needed. Use explicit constructors to require dependencies or enforce invariants.
+- Write C# XML summaries on multiple lines. Put `/// <summary>` and `/// </summary>` on their own lines, with the description on one or more `///` lines between them.
 - Comments explain intent, non-obvious constraints, and pitfalls. Remove dead/commented-out code. Log actionable failures with context; avoid per-frame log noise.
 - Preserve asset GUIDs and `.meta` files when adding, renaming, or moving Unity assets. Use the Editor where useful, but safe file operations are allowed if references and metadata remain valid. Do not make the user perform Editor steps that available tools can do.
 

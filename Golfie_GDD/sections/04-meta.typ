@@ -15,7 +15,7 @@
     node((1, 0), [*Play levels*], fill: fill-play, name: <play>),
     node((0, 1), [*Coins* #coin\ #text(size: 7pt)[wins, coins on the course, daily gift]], fill: fill-reward, name: <coins>),
     node((1, 1), [*Stars and XP*\ #text(size: 7pt)[1–3 stars per level]], fill: fill-reward, name: <stars>),
-    node((2, 1), [*Hidden stickers*\ #text(size: 7pt)[album page = 1 #gem]], fill: fill-hard, name: <stick>),
+    node((2, 1), [*Hidden stickers*\ #text(size: 7pt)[album page = #T.album-page-gem #gem]], fill: fill-hard, name: <stick>),
     node((-0.35, 2.2), [*Club upgrades*\ #text(size: 7pt)[longer aim guide]], fill: fill-sink, name: <club>),
     node((0.55, 2.2), [*Boosters*\ #text(size: 7pt)[used during a level]], fill: fill-sink, name: <boost>),
     node((1.35, 2.2), [*Skins*\ #text(size: 7pt)[ball, club]], fill: fill-sink, name: <skins>),
@@ -25,7 +25,7 @@
     edge(<stick>, <skins>, "-|>", label: text(size: 7pt)[#gem]),
     edge(<stars>, <lb>, "-|>"), edge(<stick>, <lb>, "-|>"),
     edge(<club>, <play>, "-|>", bend: 55deg, label: text(size: 7pt)[easier to aim], label-side: left),
-    edge(<lb>, <play>, "-|>", bend: -55deg, label: text(size: 7pt)[replay for stars\ and stickers], label-side: right),
+    edge(<lb>, <play>, "-|>", bend: -55deg, label: text(size: 7pt)[replay for XP, stars\ and stickers], label-side: right),
   ),
   caption: [The meta loop.],
 )
@@ -60,9 +60,29 @@ are compared with the starting guide. A session is one level won.
 
 == Replays <replays>
 
-Replaying a finished level pays its coins and XP again, and the coins lying on the course come back. Stickers that are
-already in the album do not appear again. A win pays #T.star-xp.at(0), #T.star-xp.at(1) or #T.star-xp.at(2) XP for 1, 2 or
-3 stars, and a new sticker pays #T.sticker-xp XP.
+Replaying a finished level pays coins and XP again, and its coin pickups return. Each course keeps its best star count. The first-clear bonus is granted once per course, and collected stickers disappear from later attempts.
+
+== Account level and titles <account-progression>
+
+A successful course pays #T.win-xp XP, plus #T.extra-star-xp for each star above one, #T.first-clear-xp on the first clear, and #T.sticker-xp for each sticker added to the album on that win. A Continue caps the awarded stars at one. Failed attempts, ads, purchases and daily gifts award zero XP.
+
+#table(
+  columns: (auto, 1fr, 1fr),
+  [Awarded stars], [First clear], [Replay win],
+  ..range(1, 4).map(stars => ([#stars], [#win-xp(stars, first: true) XP], [#win-xp(stars) XP])).flatten(),
+)
+
+The table excludes new stickers. A two-star first clear with one new sticker pays #win-xp(2, first: true, stickers: 1) XP.
+
+The account starts at level 1 with zero XP. Advancing from level $L$ requires $min(#T.first-level-xp + #T.xp-step times (L - 1), #T.xp-cap)$ XP. Excess XP counts toward the next level. The per-level cost reaches #T.xp-cap XP at level 15. At that pace, a level takes 10 three-star or 20 one-star replays without sticker bonuses.
+
+#table(
+  columns: (auto, 1fr, 1fr, 1fr),
+  [Account level], [Total XP], [XP to next level], [Title milestone],
+  ..ranks.map(((level, name)) => ([#level], [#fmt(xp-at(level))], [#xp-next(level)], [#name])).flatten(),
+)
+
+Titles and badge colors are provisional cosmetic milestones. The membership card shows the title, account level and XP toward the next account level. Course numbers track which holes are unlocked. Paid Club tiers extend the aim guide.
 
 == Sticker album <album>
 
@@ -74,7 +94,7 @@ already in the album do not appear again. A win pays #T.star-xp.at(0), #T.star-x
     goes into the album when the player collects it and finishes the level in the same attempt. It then stays there for
     good: replays of that level no longer show it, and never take it away.
 
-    Every #T.stickers-per-page stickers fill a page of the album and pay 1 #gem. The #sticker-total stickers fill
+    Every #T.stickers-per-page stickers fill a page of the album and pay #T.album-page-gem #gem. The #sticker-total stickers fill
     #album-pages pages and start the next one, which is left open for later levels.
 
     The level map shows a sticker outline on every level that still hides one.
@@ -95,7 +115,7 @@ already in the album do not appear again. A win pays #T.star-xp.at(0), #T.star-x
         }
       }
       for page in range(album-pages) {
-        content((page * 4.4 + 2, -0.5), text(size: 6.5pt, fill: ctp.green.rgb)[full, 1 ◆ paid])
+        content((page * 4.4 + 2, -0.5), text(size: 6.5pt, fill: ctp.green.rgb)[full, #T.album-page-gem ◆ paid])
       }
       content((album-pages * 4.4 + 2, -0.5), text(size: 6.5pt, fill: ctp.subtext0.rgb)[for later levels])
     }),
@@ -109,13 +129,13 @@ already in the album do not appear again. A win pays #T.star-xp.at(0), #T.star-x
   columns: (auto, ..range(7).map(_ => 1fr)),
   align: center,
   [Day], ..range(1, 8).map(d => [#d]),
-  [Gift], ..daily-gift.map(v => [#v #coin]), [1 #gem],
+  [Gift], ..daily-gift.map(v => [#v #coin]), [#T.daily-gem #gem],
 )
 
 The gift is claimed the first time the level map opens each day, using server time. After day 7, or after a missed day,
-the streak starts again at day 1. A rewarded ad doubles the gift, including the diamond.
+the streak starts again at day 1. A rewarded ad doubles the gift, including the diamond. The server resets the gift at 00:00 UTC.
 
 == Leaderboard <leaderboards>
 
 Players compare XP, stars and stickers on separate tabs, each showing the global top 100 and the places around the
-player. Ties go to whoever got there first.
+player. XP measures play across wins, stars count each course's best result, and stickers count unique album entries. Ties go to whoever got there first.

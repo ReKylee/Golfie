@@ -45,7 +45,7 @@ add their own trail and hole sound. Skins never change physics.
   [No Ads], [Removes interstitials and banners for good. Rewarded ads stay.], [\$3.99],
 )
 
-Nothing random is sold. Real-money prices come from Google Play.
+Nothing random is sold. Dollar amounts are planning estimates. Unity IAP displays the current store's localised prices.
 
 == Price check <price-check>
 
@@ -66,7 +66,7 @@ Nothing random is sold. Real-money prices come from Google Play.
   [Rewarded], [Out-of-moves screen], [+#T.continue-moves moves], [First Continue of an attempt],
   [Rewarded], [Result screen after a win], [Level coins doubled], [10 a day],
   [Rewarded], [Daily gift], [Coins or diamond doubled], [1 a day],
-  [Rewarded], [Shop], [1 #gem], [1 a day],
+  [Rewarded], [Shop], [#T.ad-gem #gem], [1 a day],
   [Rewarded], [During a level, when the player cannot afford an Undo], [One Undo], [3 a day],
   [Interstitial], [Between a win and the next level], [None], [8 a day],
   [Banner], [Level map and shop], [None], [],
@@ -78,11 +78,10 @@ Apart from the rewarded Undo, no ad appears during a level. An interstitial is s
 - 3 levels and 150 seconds have passed since the last ad of any kind
 - the player has not bought No Ads, or anything else in the last 30 days
 
-These values come from Remote Config.
+Ad placement limits come from Remote Config. Ads and purchases grant zero account XP.
 
 == Audience and privacy <ads-compliance>
 
-The game is rated for players aged 13 and up but will attract younger ones, so it has a neutral age screen. Under-13s get
+The game targets ages 13 and up and uses a neutral age screen. Under-13s get
 no personalised ads and no advertising ID, and their purchases are behind a parental gate. A certified consent platform
-asks EEA, UK and Swiss players before any ad request. The Play listing needs the Data safety form, the ads declaration, a
-content rating and a privacy policy that names Unity and every ad partner.
+asks EEA, UK and Swiss players before any ad request. Disclose privacy, ads and content ratings to each store. Name Unity and all ad partners in the privacy policy.

@@ -17,7 +17,7 @@
     node((3, -0.8), [Shop\ #text(size: 7pt)[skins, Club, bundles]], fill: fill-sink, name: <shop>),
     node((3, 0.8), [Leaderboard, Album], fill: fill-neutral, name: <lb>),
     node((2, 1.3), [*Level*\ #text(size: 7pt)[boosters]], fill: fill-play, name: <level>),
-    node((1, 2.2), [Result\ #text(size: 7pt)[stars, rewards]], fill: fill-reward, name: <result>),
+    node((1, 2.2), [Result\ #text(size: 7pt)[stars, coins, XP, stickers]], fill: fill-reward, name: <result>),
     node((3, 2.2), [Out of moves\ #text(size: 7pt)[Continue, retry]], fill: fill-sink, name: <lose>),
     node((0, 2.2), [Interstitial\ #text(size: 7pt)[if allowed]], fill: fill-ads, name: <int>),
     edge(<boot>, <gift>, "-|>"), edge(<gift>, <map>, "-|>"),
@@ -32,3 +32,5 @@
   ),
   caption: [Screen flow.],
 )
+
+The membership card on the level map shows the account title and badge, level and progress toward the next account level (@account-progression).

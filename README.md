@@ -10,9 +10,11 @@ Earn and spend coins on club upgrades, find hidden stickers, and finish every le
 
 ## How to open and build
 
-1. Open the project in Unity 6 LTS or Unity 6.7.
-2. File → Build Profiles → Android → Switch Platform.
-3. Build and run on an Android phone.
+1. Open `Unity/Golfie` in Unity 6000.6.8f1. Use the Bootstrap scene to play in the Editor.
+2. In File → Build Profiles, create and activate a dedicated Android demo profile. Add `GOLFIE_DEMO` to that profile's scripting defines.
+3. Build and run the offline demo on an Android phone.
+
+The demo stores progress in PlayerPrefs. Production builds are blocked until an authenticated economy client is connected. Keep `GOLFIE_DEMO` out of shared player settings and release profiles. See [Cloud](Cloud/README.md) for integration requirements.
 
 ## Milestones
 

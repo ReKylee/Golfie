@@ -1,4 +1,4 @@
-#import "../common.typ": ctp, T, win-xp
+#import "../common.typ": ctp, T, win-xp, daily-gift
 
 // This chapter uses the same A4 text width and Mocha palette as the rest of the GDD.
 // Coordinates are in points. Each diagram reads down the page, then across a branch.
@@ -13,6 +13,7 @@
 #let sans = ("Segoe UI", "Libertinus Serif")
 #let tag(s, c) = text(font: sans, size: 8pt, weight: "bold", tracking: 0.7pt, fill: c, upper(s))
 #let face(s, c: ink, size: 11pt) = text(font: sans, weight: "semibold", size: size, fill: c, s)
+#let arrow = text(font: ("JetBrainsMono NF", "DejaVu Sans Mono"), features: ("calt",), "->")
 #let at(x, y, body) = place(top + left, dx: x * 1pt, dy: y * 1pt, body)
 #let rect-node(x, y, w, h, c, body, center-text: false, future: false) = at(x, y,
   block(width: w * 1pt, height: h * 1pt, fill: ctp.mantle.rgb, radius: 6pt,
@@ -55,10 +56,10 @@
 #pagebreak(weak: true)
 = Economy architecture <architecture>
 #set par(justify: false)
-== Who owns the rules, the actions and the save? <wiring>
+== Services in the offline game <wiring>
 
 In the Editor and offline demo, `Bootstrap` wires three services into `ServiceProvider`.
-The map uses all three. A currency label only reads the save and listens for changes.
+On the first visit of the day, `HomeScreen` requests the gift if no hole is in progress. `CurrencyLabel` reads the balance from the save and updates when it changes.
 
 #diagram(519)[
   #for (x, c, title, iface, impl, desc) in (
@@ -76,7 +77,7 @@ The map uses all three. A currency label only reads the save and listens for cha
   }
   #down(243, 172, 25, c: lilac)
   #card(0, 197, 486, 65, lilac, "Local service calls", "EconomyAuthority.ExecuteAsync",
-    [Uses the three dependencies below and a UTC clock to decide which keys may change.])
+    [Checks the request against the rules and saved progress. Uses UTC for time limits.])
   #for (x, c, label, name, note) in (
     (0, blue, "Rules", "Economy", [The same definition exposed to the UI. It holds no player balances.]),
     (165, gold, "Proof", "IEconomyVerifier", [The local DemoVerifier accepts every claim. It cannot prove a win.]),
@@ -89,25 +90,24 @@ The map uses all three. A currency label only reads the save and listens for cha
   #pill(0, 423, 486, 33, mint, "ISaveReader.Load<T>(SaveKey<T>)")
   #down(117, 456, 20, c: mint)
   #down(368, 456, 20, c: mint)
-  #pill(0, 476, 235, 36, blue, "PreferenceKey<T>   ·   settings")
-  #pill(251, 476, 235, 36, lilac, "ProgressKey<T>   ·   economy")
+  #pill(0, 476, 235, 36, blue, "PreferenceKey<T>")
+  #pill(251, 476, 235, 36, lilac, "ProgressKey<T>")
 ]
 
-#strip(mint, "One owner of player data", [
-  `SaveKeys` names the typed keys. `ISaveService.Save` accepts a `PreferenceKey<T>` such as volume. Only the transaction path writes `ProgressKey<T>` values such as coins, XP or ownership. The Editor's “Add 10 Coins” shortcut is excluded from player builds.
+#strip(mint, "Write access", [
+  `SaveKeys` names the typed keys. `ISaveService.Save` accepts a `PreferenceKey<T>` such as volume. Only the transaction path writes `ProgressKey<T>` values such as coins, XP or ownership. The Editor's "Add 10 Coins" shortcut is excluded from player builds.
 ])
 #nav(1)
 
 #pagebreak()
-== What is inside the shared catalog? <catalog>
+== Prices and rewards in the catalog <catalog>
 
-`EconomyConfig` is the Unity authoring asset. It contains one serializable C\# definition.
-The branches below group that definition's fields by purpose. Each bold name is a type in the code.
+`EconomyConfig` is the Unity authoring asset. Its `Economy` field holds the rules for a single version. The asset defines how much XP a win pays. The save records how much XP the player has earned.
 
 #diagram(462)[
   #pill(30, 0, 188, 34, blue, "EconomyConfig")
   #rightward(218, 17, 50, c: blue)
-  #pill(268, 0, 188, 34, blue, "Economy  ·  Version")
+  #pill(268, 0, 188, 34, blue, "Economy")
   #seg(362, 34, 0, 14)
   #seg(243, 48, 119, 0)
   #seg(243, 48, 0, 350)
@@ -118,11 +118,11 @@ The branches below group that definition's fields by purpose. Each bold name is 
   #card(0, 61, 229, 124, blue, "Courses", "CourseRules[]",
     [Move limits, star thresholds, coin pickups and sticker positions for each course.\
     `CoursesVerified` is false while those limits are provisional.])
-  #card(257, 61, 229, 124, mint, "Earnings", "WinRewards  ·  Gift[]",
+  #card(257, 61, 229, 124, mint, "Earnings", "WinRewards and Gift[]",
     [*XpRewards*, *CoinRewards* and *AlbumRewards* produce a *WinPayout*. *StickerSet* identifies new stickers and completed pages. Seven *Gift* entries define the daily cycle.])
-  #card(0, 199, 229, 124, lilac, "Progression", "Progression  ·  ClubUpgrades",
+  #card(0, 199, 229, 124, lilac, "Progression", "Progression and ClubUpgrades",
     [Saved XP maps to a *Rank* and level progress. The saved club tier selects a *ClubTier* with a price and aiming guide. The catalog defines the curve and tiers.])
-  #card(257, 199, 229, 124, coral, "During a hole", "BoosterOffer  ·  ContinueOffer",
+  #card(257, 199, 229, 124, coral, "During a hole", "BoosterOffer and ContinueOffer",
     [Undo and Hole Magnet each have a price and free-use allowance. Continue defines the extra moves and the diamond cost by use. *AttemptState* tracks uses during play.])
   #card(0, 336, 229, 124, coral, "Shop", "ShopCatalog",
     [A purchase ID selects a *ShopOffer*. Its resource ID names a *Skin* or coins. *Currency* pairs a *CurrencyType* with an amount. The catalog also defines diamond packs and *TimedOffer* values.])
@@ -130,27 +130,28 @@ The branches below group that definition's fields by purpose. Each bold name is 
     [Defines placement limits and rewards. An ad policy cannot confirm an ad view. A future server callback must verify the event before granting its reward.])
 ]
 
-#strip(coral, "Why a purchase ID differs from a resource ID", [
-  Two offers can point to the same skin. `Buy` looks up the offer price and checks ownership by skin ID before spending. A coin bundle credits a quantity and can be bought again.
+#strip(coral, "Buying a skin", [
+  If a player buys a skin through one offer, `Buy` rejects a second offer for the same skin before charging them. The offer ID selects the price. The skin ID determines ownership. Coin bundles can be bought repeatedly.
 ])
-#strip(mint, "Worked example   /   a first clear", [
-  Two stars, two coin pickups and one new sticker pay *#(T.star-coins.at(1) + 2 * T.coins-per-pickup) coins* and *#win-xp(2, first: true, stickers: 1) XP*. The authority saves the best stars and merges the sticker into the existing set. A replay cannot earn the same first-clear or new-sticker bonus.
+#strip(mint, "First clear", [
+  Two stars, two coin pickups and one new sticker pay *#(T.star-coins.at(1) + 2 * T.coins-per-pickup) coins* and *#win-xp(2, first: true, stickers: 1) XP*. The authority saves the best stars and merges the sticker into the existing set. On a second win, the player earns neither the first-clear bonus nor XP for that same sticker.
 ])
 #nav(2)
 
 #pagebreak()
-== How does one action change a balance? <decision>
+== Transaction decisions and retries <decision>
 
-`EconomyRequests` builds the command from the current rules and last receipt.
-Follow the left column down. Each exit on the right finishes without a new grant.
+`EconomyRequests` gives each new command an ID and includes the rules version and last saved revision. The left column follows a successful request. The branches on the right leave the save unchanged.
 
 #diagram(463)[
   #for (i, c, title, note, outcome, reason) in (
     (0, blue, "Check the command", [Validate the action and fields. Hash the request with the player ID. Load the last receipt and relevant keys.], "Invalid", [Malformed commands stop before the save is read.]),
-    (1, gold, "Compare ID and revision", [The expected revision must still be current. The new command must have a fresh request ID.], "Replay or Conflict", [Latest ID and hash match? Return its receipt. Otherwise a stale or reused ID conflicts.]),
-    (2, gold, "Check attempt, version and proof", [Match the active attempt and applicable rules version. Ask IEconomyVerifier to verify the command.], "No authorization", [Wrong attempt → Rejected. Wrong rules → RulesChanged. Missing required proof → Unverified.]),
+    (1, gold, "Compare ID and revision", [The expected revision must still be current. The new command must have a fresh request ID.], "Replay or Conflict", [Return the last receipt if its ID and hash match. Otherwise return Conflict.]),
+    (2, gold, "Check attempt, version and proof", [Match the active attempt and applicable rules version. Ask IEconomyVerifier to verify the command.], "Failed check", [Wrong attempt #arrow Rejected\
+      Wrong version #arrow RulesChanged\
+      Failed proof #arrow Unverified]),
     (3, lilac, "Evaluate against saved progress", [Check eligibility and affordability. Compute the payout or cost and collect only changed keys.], "Rejected", [Examples include insufficient coins, an owned skin or a gift already claimed today.]),
-    (4, mint, "Commit against the revision", [TryCommitAsync writes the changes together with the next revision and the new receipt.], "Another writer won", [Read the latest receipt again. Return the matching result or Conflict.]),
+    (4, mint, "Commit against the revision", [TryCommitAsync writes the changes together with the next revision and the new receipt.], "Concurrent update", [Read the latest receipt again. Return the matching result or Conflict.]),
   ) {
     let y = 86 * i
     rect-node(0, y, 266, 68, c, stack(spacing: 7pt, face(str(i + 1) + "    " + title, c: c), note))
@@ -158,39 +159,38 @@ Follow the left column down. Each exit on the right finishes without a new grant
     rect-node(288, y, 198, 68, wire, stack(spacing: 7pt, face(outcome, c: gold, size: 10.5pt), reason))
     down(133, y + 68, 18, c: c)
   }
-  #pill(0, 430, 266, 32, mint, "Applied   →   return EconomyReceipt")
+  #pill(0, 430, 266, 32, mint, "Return EconomyReceipt with status Applied")
 ]
 
-#strip(mint, "Worked example   /   the first daily gift", [
-  On a fresh save, `HomeScreen` requests `DailyGift`. The authority checks UTC and credits the day-one coins. The save updates the balance, streak, last claim day and receipt. `ProgressChanged` refreshes the wallet. After the map reveal, `DailyReward` and `RewardDay` display the saved streak. Previewing the popup never grants a gift.
+#strip(mint, "Day 1 on the map", [
+  On a fresh save, `DailyGift` credits *#daily-gift.first() coins*. The save updates the balance, streak, last claim day and receipt. `ProgressChanged` refreshes the wallet. After the map reveal, `DailyReward` and `RewardDay` display the saved streak. Previewing the popup never grants a gift.
 ])
 
-The receipt carries the active `AttemptState`, balance changes and any `WinPayout`. Only the latest request can return a saved result. After a conflict, refresh confirmed progress before deciding whether to act again.
+*Lost reply.* Retry the same command with the same ID and expected revision. If it was the last command saved, the receipt includes its balance changes, `AttemptState` and any `WinPayout`. If another action has since changed the save, refresh the account after `Conflict`.
 #nav(3)
 
 #pagebreak()
-== Where would Unity Gaming Services connect? <deployment>
+== Planned connections to Unity Gaming Services <deployment>
 
-The proposed online path keeps the three client interfaces. Cloud Code assembles the authority’s dependencies and runs it on the server.
-*Solid frames* identify existing library code. *Dashed frames* identify integrations still to build.
+The online game would keep the client interfaces and run `EconomyAuthority` in Cloud Code. Solid outlines show existing library code. Dashed outlines show connections still to build.
 
 #diagram(477)[
-  #at(0, 0, tag("Player's device  /  display and input", blue))
+  #at(0, 0, tag("On the player's device", blue))
   #for (x, title, note) in (
     (0, "IConfigService", [Fetch a published catalog for display. Keep the bundled asset for offline play.]),
     (165, "IEconomyService", [Send the command and fresh proof to an authenticated Cloud Code endpoint.]),
-    (330, "ISaveService", [Cache confirmed account values. Apply a revision once. Refresh on gaps.]),
+    (330, "ISaveService", [Cache confirmed account values. Apply each revision once. Reload if a revision is missing.]),
   ) {
     card(x, 18, 156, 95, blue, "Online client", title, note, future: true)
   }
   #down(243, 113, 40, c: lilac)
-  #at(0, 129, tag("Server  /  trusted decisions", lilac))
-  #card(0, 153, 486, 67, lilac, "UGS host  ·  planned", "Authentication  +  Cloud Code",
+  #at(0, 129, tag("On the server", lilac))
+  #card(0, 153, 486, 67, lilac, "Planned UGS host", "Authentication and Cloud Code",
     [Take the player, project and environment from the authenticated context. Supply server UTC, the approved rules, the verifier and a save adapter scoped to this invocation.], future: true)
   #down(243, 220, 19, c: lilac)
-  #pill(0, 239, 486, 32, lilac, "EconomyAuthority   ·   shared decision logic")
+  #pill(0, 239, 486, 32, lilac, "EconomyAuthority.ExecuteAsync")
   #for (x, c, label, name, note, provider, detail) in (
-    (0, blue, "Host loads rules via", "EconomyReader", [FromJson validates the server's Economy definition.], "Remote Config", [Publish approved versions. Retain the rules needed by active attempts.]),
+    (0, blue, "Catalog reader", "EconomyReader", [FromJson validates the server's Economy definition.], "Remote Config", [Publish approved versions. Retain the rules needed by active attempts.]),
     (165, gold, "Proof contract", "IEconomyVerifier", [The host chooses an approved verifier for the platform.], "Evidence providers", [Connect app and gameplay checks. Reject missing or invalid evidence.]),
     (330, mint, "Transaction adapter", "CloudSaveTransactions", [Implements ITransactionSaveService for protected data.], "Cloud Save", [Provision each account once. Deny client writes to progress and scores.]),
   ) {
@@ -209,24 +209,23 @@ An offline PlayerPrefs flush is best effort. Never promote local balances, recei
 #nav(4)
 
 #pagebreak()
-== What does each verifier prove? <proof>
+== Verifying game actions and store purchases <proof>
 
-The .NET library contains two independent verification paths. Neither is connected to a live service.
-The Google Play adapters are replaceable. Dashed frames mark missing integrations.
+Spending diamonds on a skin uses the game rules. Buying diamonds with real money requires proof of payment from the store. The Google Play adapters are replaceable and have no live connection. Dashed outlines show missing integrations.
 
 #diagram(460)[
-  #at(0, 0, tag("01   Game actions  /  includes virtual Buy", gold))
-  #at(251, 0, tag("02   Store orders  /  real money", coral))
+  #at(0, 0, tag("Game actions and virtual purchases", gold))
+  #at(251, 0, tag("Store purchases", coral))
   #card(0, 22, 235, 90, gold, "Authority calls", "IEconomyVerifier",
     [Inputs include the authenticated player, command, request hash, attempt and fresh proof. A retry can refresh proof without changing the command.])
-  #card(251, 22, 235, 90, coral, "Client and backend  ·  planned", "Unity IAP pending order",
+  #card(251, 22, 235, 90, coral, "Planned IAP integration", "Unity IAP pending order",
     [Send provider evidence for the signed-in account. A transaction ID alone cannot prove payment. Leave the order unconfirmed until fulfillment.], future: true)
   #down(117, 112, 18, c: gold)
   #down(368, 112, 18, c: coral)
   #card(0, 130, 235, 98, gold, "Google Play implementation", "PlayIntegrityVerifier",
     [Checks a fresh verdict bound to the request hash, package, signing certificate and app version. Requires a recognized app, a license and device integrity.])
-  #card(251, 130, 235, 98, coral, "Google Play implementation", "IPurchaseVerifier  →  GooglePlayPurchases",
-    [Checks a one-time purchase token with Google. Requires a completed payment, expected product and quantity, and matching account binding.], size: 10pt)
+  #card(251, 130, 235, 98, coral, "Store verification", "GooglePlayPurchases",
+    [Implements *IPurchaseVerifier*. Checks the token with Google and matches the paid product and quantity to the signed-in account.])
   #down(117, 228, 18, c: gold)
   #down(368, 228, 18, c: coral)
   #card(0, 246, 235, 98, gold, "Gameplay implementation needed", "IGameplayVerifier",
@@ -237,14 +236,14 @@ The Google Play adapters are replaceable. Dashed frames mark missing integration
   #down(368, 344, 18, c: coral)
   #card(0, 362, 235, 98, mint, "Decision", "Resume the transaction",
     [Only verified actions reach evaluation. Begin, Abandon, Buy, Upgrade and DailyGift need no gameplay digest. Provisional course rules still block online starts.])
-  #card(251, 362, 235, 98, mint, "Fulfillment  ·  planned", "Record once  →  grant  →  confirm",
-    [Reserve the provider and purchase key across accounts. Resolve the catalog grant, save it durably, then confirm the order. Recover interrupted grants and confirmations.], future: true)
+  #card(251, 362, 235, 98, mint, "Planned fulfillment", [Reserve #arrow grant #arrow confirm],
+    [Record the provider and purchase key across accounts. Save the catalog grant before confirming the order. If confirmation fails, retry it without granting again.], future: true)
 ]
 
-#strip(gold, "A third path   /   rewarded ads", [
-  Planned LevelPlay callback → verify the signed event and placement limits → grant once per event ID. Neither an app verdict nor a store receipt proves an ad was completed.
+#strip(gold, "Rewarded ads", [
+  The backend would verify the signature on each LevelPlay callback and check the placement limits. A repeated event ID must never pay twice.
 ])
 
-*Before release.* Connect and test the online host, gameplay evidence, store fulfillment and refund handling. The demo verifier is excluded from production.
-#link("https://github.com/ReKylee/Golfie/blob/7c09da9ac148ea19b17c6791a61d79a971d8bf38/Cloud/README.md")[Backend integration checklist and source references ↗]
+Production builds remain blocked until the authenticated client is connected. The backend also needs a way to reconcile refunds and revoked purchases.
+#link("https://github.com/ReKylee/Golfie/blob/7c09da9ac148ea19b17c6791a61d79a971d8bf38/Cloud/README.md")[Backend integration checklist]
 #nav(5)

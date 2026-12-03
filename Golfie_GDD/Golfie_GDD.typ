@@ -91,3 +91,4 @@
 #include "sections/06-monetisation.typ"
 #include "sections/07-screens.typ"
 #include "sections/08-technical.typ"
+#include "sections/09-economy-architecture.typ"

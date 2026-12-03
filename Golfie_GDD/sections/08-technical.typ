@@ -20,7 +20,7 @@
 
 == Rewards, purchases and cheating <security>
 
-The game uses the same save and economy interfaces in both modes. In the offline demo, PlayerPrefs batches changed settings and economy keys with the latest receipt in one flush. An interrupted save may be incomplete. Players can edit memory, the app and local saves. Never import demo progress into online accounts.
+@architecture maps the shared interfaces, transaction flow and planned UGS connections. In the offline demo, PlayerPrefs batches changed settings and economy keys with the latest receipt in one flush. An interrupted save may be incomplete. Players can edit memory, the app and local saves. Never import demo progress into online accounts.
 
 *Online transactions.* Cloud Code takes the player ID from Authentication and the price from the offer. Skin ownership follows the skin ID across offers. Each action has a request ID, rules version and expected account revision. Retries reuse the ID and payload. Commit the debit, grant, next revision and receipt in one #link("https://docs.unity.com/en-us/oas-cloud-save-data-admin/1.0.0")[protected batch] with a #link("https://docs.unity.com/en-us/cloud-save/concepts/write-locks")[write lock] on the existing revision. An identical retry of the latest request returns its receipt. Reject stale requests and refresh the account. #link("https://docs.unity.com/en-us/cloud-code/server-access-control")[Block client writes] to protected state and scores.
 

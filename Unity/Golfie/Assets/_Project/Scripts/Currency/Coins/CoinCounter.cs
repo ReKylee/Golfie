@@ -9,8 +9,11 @@ namespace _Project.Scripts.Currency.Coins
     {
         [SerializeField] private TMP_Text coinCounter;
 
-        private async void Start() => ShowBalance(await ServiceProvider.Save.LoadAsync(SaveKeys.Coins));
+        private void Start() => Refresh();
 
+        public async void Refresh() => ShowBalance(await ServiceProvider.Save.LoadAsync(SaveKeys.Coins));
+
+        // TODO(security): Keep Add local to the prototype. Online, refresh the balance after a confirmed server claim.
         public async void Add(int amount)
         {
             ISaveService save = ServiceProvider.Save;
@@ -21,7 +24,7 @@ namespace _Project.Scripts.Currency.Coins
 
         private void ShowBalance(int balance)
         {
-            if (coinCounter)
+            if (this && coinCounter)
                 coinCounter.text = balance.ToString();
         }
     }

@@ -1,0 +1,23 @@
+global using HeaderAttribute = InspectorMetadataAttribute;
+global using HideInInspectorAttribute = InspectorMetadataAttribute;
+global using MaxValueAttribute = InspectorMetadataAttribute;
+global using MinValueAttribute = InspectorMetadataAttribute;
+global using RangeAttribute = InspectorMetadataAttribute;
+global using RequiredAttribute = InspectorMetadataAttribute;
+global using RequiredListLengthAttribute = InspectorMetadataAttribute;
+global using SerializeFieldAttribute = InspectorMetadataAttribute;
+global using TableListAttribute = InspectorMetadataAttribute;
+global using TitleAttribute = InspectorMetadataAttribute;
+global using TooltipAttribute = InspectorMetadataAttribute;
+global using ValidateInputAttribute = InspectorMetadataAttribute;
+using System;
+using System.Diagnostics;
+
+// Resolve authoring annotations without Unity or Odin. The compiler omits them from
+// the cloud assembly. The transaction rules validate the actual data when loading it.
+[Conditional("UNITY_EDITOR")]
+[AttributeUsage(AttributeTargets.Field, AllowMultiple = true)]
+internal sealed class InspectorMetadataAttribute : Attribute
+{
+    public InspectorMetadataAttribute(params object[] arguments) { }
+}

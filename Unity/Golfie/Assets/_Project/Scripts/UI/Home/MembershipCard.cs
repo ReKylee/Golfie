@@ -31,6 +31,7 @@ namespace Golfie.UI
 		private void OnEnable()
 		{
 			_save = ServiceProvider.Save;
+			playerName.richText = false;
 			playerName.text = _save.Load(SaveKeys.PlayerName);
 			_save.ProgressChanged += RefreshProgress;
 			RefreshProgress();

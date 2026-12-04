@@ -2,7 +2,7 @@
 
 = Economy <economy>
 
-The currency projections follow the team's #economy-sheet. One session is one level won, and replays count.
+The projections use the team's #economy-sheet and the default daily gifts (@daily-gift). Each win counts as one session, including replays.
 
 == Currencies
 
@@ -10,7 +10,7 @@ The currency projections follow the team's #economy-sheet. One session is one le
   columns: (auto, 1fr, 1fr),
   [Currency], [Earned by], [Spent on],
   [Coins #coin (soft)], [Level wins, coins on the course, daily gift, rewarded ads], [Club upgrades, boosters, skins],
-  [Diamonds #gem (hard)], [Album pages, day 7 of the daily gift, rewarded ads, purchases], [Skins, Continues, coin bundles],
+  [Diamonds #gem (hard)], [Album pages, day #gift-days of the daily gift, rewarded ads, purchases], [Skins, Continues, coin bundles],
 )
 
 Coins can never be turned into diamonds. One diamond is worth about #(T.level-win-coins + pickup-coins) coins, the same

@@ -64,7 +64,7 @@ On the first visit of the day, `HomeScreen` requests the gift if no hole is in p
 #diagram(519)[
   #for (x, c, title, iface, impl, desc) in (
     (0, blue, "Read rules", "IConfigService", "ScriptableObjectConfigService",
-      [Exposes the shared Economy inside the bundled EconomyConfig asset.]),
+      [Exposes Courses and Economy from separate bundled assets.]),
     (165, lilac, "Submit actions", "IEconomyService", "LocalEconomyService",
       [Forwards an EconomyRequest to the authority and returns its EconomyReceipt.]),
     (330, mint, "Read progress", "ISaveService", "PlayerPrefsSaveService",
@@ -79,7 +79,7 @@ On the first visit of the day, `HomeScreen` requests the gift if no hole is in p
   #card(0, 197, 486, 65, lilac, "Local service calls", "EconomyAuthority.ExecuteAsync",
     [Checks the request against the rules and saved progress. Uses UTC for time limits.])
   #for (x, c, label, name, note) in (
-    (0, blue, "Rules", "Economy", [The same definition exposed to the UI. It holds no player balances.]),
+    (0, blue, "Rules", "CourseCatalog and Economy", [The map and the authority read the same course and reward definitions.]),
     (165, gold, "Proof", "IEconomyVerifier", [The local DemoVerifier accepts every claim. It cannot prove a win.]),
     (330, mint, "Commit", "ITransactionSaveService", [The same PlayerPrefsSaveService instance writes progress and the receipt.]),
   ) {
@@ -100,26 +100,26 @@ On the first visit of the day, `HomeScreen` requests the gift if no hole is in p
 #nav(1)
 
 #pagebreak()
-== Prices and rewards in the catalog <catalog>
+== Courses, prices and rewards <catalog>
 
-`EconomyConfig` is the Unity authoring asset. Its `Economy` field holds the rules for a single version. The asset defines how much XP a win pays. The save records how much XP the player has earned.
+The map numbers holes in the order set in the Inspector. Tapping a `LevelNode` raises `levelChosen(course)`. Saved stars follow the course ID even if its hole number changes. Loading playable layouts by address, locally or through Cloud Content Delivery, is still planned.
 
 #diagram(462)[
-  #pill(30, 0, 188, 34, blue, "EconomyConfig")
-  #rightward(218, 17, 50, c: blue)
-  #pill(268, 0, 188, 34, blue, "Economy")
-  #seg(362, 34, 0, 14)
-  #seg(243, 48, 119, 0)
+  #pill(0, 0, 229, 34, blue, "CourseConfig")
+  #down(114, 34, 27, c: blue)
+  #pill(257, 0, 229, 34, lilac, [EconomyConfig #arrow Economy])
+  #seg(371, 34, 0, 14)
+  #seg(243, 48, 128, 0)
   #seg(243, 48, 0, 350)
-  #for y in (123, 261, 398) {
+  #seg(243, 123, 14, 0)
+  #for y in (261, 398) {
     seg(229, y, 28, 0)
     at(240, y - 3, circle(radius: 3pt, fill: wire))
   }
-  #card(0, 61, 229, 124, blue, "Courses", "CourseRules[]",
-    [Move limits, star thresholds, coin pickups and sticker positions for each course.\
-    `CoursesVerified` is false while those limits are provisional.])
+  #card(0, 61, 229, 124, blue, "Map order", [CourseCatalog #arrow #("Course[]")],
+    [Each *Course* has a stable ID, a content address and a verification flag. *TryScore* checks moves left, coin pickups and sticker IDs against that course's limits and computes the stars earned.])
   #card(257, 61, 229, 124, mint, "Earnings", "WinRewards and Gift[]",
-    [*XpRewards*, *CoinRewards* and *AlbumRewards* produce a *WinPayout*. *StickerSet* identifies new stickers and completed pages. Seven *Gift* entries define the daily cycle.])
+    [*XpRewards*, *CoinRewards* and *AlbumRewards* produce a *WinPayout*. *StickerSet* identifies new stickers and completed pages. One or more *Gift* entries define the daily cycle.])
   #card(0, 199, 229, 124, lilac, "Progression", "Progression and ClubUpgrades",
     [Saved XP maps to a *Rank* and level progress. The saved club tier selects a *ClubTier* with a price and aiming guide. The catalog defines the curve and tiers.])
   #card(257, 199, 229, 124, coral, "During a hole", "BoosterOffer and ContinueOffer",
@@ -133,8 +133,8 @@ On the first visit of the day, `HomeScreen` requests the gift if no hole is in p
 #strip(coral, "Buying a skin", [
   If a player buys a skin through one offer, `Buy` rejects a second offer for the same skin before charging them. The offer ID selects the price. The skin ID determines ownership. Coin bundles can be bought repeatedly.
 ])
-#strip(mint, "First clear", [
-  Two stars, two coin pickups and one new sticker pay *#(T.star-coins.at(1) + 2 * T.coins-per-pickup) coins* and *#win-xp(2, first: true, stickers: 1) XP*. The authority saves the best stars and merges the sticker into the existing set. On a second win, the player earns neither the first-clear bonus nor XP for that same sticker.
+#strip(mint, "Course progress", [
+  `save.Progress(course)` returns a read-only `CourseProgress`. A first clear with two stars, two pickups and one new sticker pays *#(T.star-coins.at(1) + 2 * T.coins-per-pickup) coins* and *#win-xp(2, first: true, stickers: 1) XP*. A one-star replay leaves `SaveKeys.Course(id).BestStars` untouched. A new sticker updates the shared album.
 ])
 #nav(2)
 
@@ -163,8 +163,10 @@ On the first visit of the day, `HomeScreen` requests the gift if no hole is in p
 ]
 
 #strip(mint, "Day 1 on the map", [
-  On a fresh save, `DailyGift` credits *#daily-gift.first() coins*. The save updates the balance, streak, last claim day and receipt. `ProgressChanged` refreshes the wallet. After the map reveal, `DailyReward` and `RewardDay` display the saved streak. Previewing the popup never grants a gift.
+  When `HomeScreen` initializes, `DailyRewardPopup` creates one `DailyRewardTile` per scheduled gift. The first claim credits *#daily-gift.first() coins* by default. The save records the balance, streak, claim date and receipt. After the map reveal, the popup highlights the saved day. It reuses all tiles on each opening and scrolls if they fill more than three rows. Previewing grants nothing.
 ])
+
+*Starting a hole.* `Begin` and `AttemptState` identify the course by ID alone. The catalog builds one dictionary from the ordered array. A single lookup gives the authority the course and its predecessor, if any. The first hole is open. Clearing a hole unlocks the next one. Cleared holes stay playable.
 
 *Lost reply.* Retry the same command with the same ID and expected revision. If it was the last command saved, the receipt includes its balance changes, `AttemptState` and any `WinPayout`. If another action has since changed the save, refresh the account after `Conflict`.
 #nav(3)
@@ -177,7 +179,7 @@ The online game would keep the client interfaces and run `EconomyAuthority` in C
 #diagram(477)[
   #at(0, 0, tag("On the player's device", blue))
   #for (x, title, note) in (
-    (0, "IConfigService", [Fetch a published catalog for display. Keep the bundled asset for offline play.]),
+    (0, "IConfigService", [Fetch the matching course and economy definitions. Keep the bundled pair for offline play.]),
     (165, "IEconomyService", [Send the command and fresh proof to an authenticated Cloud Code endpoint.]),
     (330, "ISaveService", [Cache confirmed account values. Apply each revision once. Reload if a revision is missing.]),
   ) {
@@ -190,7 +192,7 @@ The online game would keep the client interfaces and run `EconomyAuthority` in C
   #down(243, 220, 19, c: lilac)
   #pill(0, 239, 486, 32, lilac, "EconomyAuthority.ExecuteAsync")
   #for (x, c, label, name, note, provider, detail) in (
-    (0, blue, "Catalog reader", "EconomyReader", [FromJson validates the server's Economy definition.], "Remote Config", [Publish approved versions. Retain the rules needed by active attempts.]),
+    (0, blue, "Rules reader", "EconomyReader", [FromJson validates both definitions together.], "Remote Config", [Publish both under one rules version. Keep the versions active attempts need.]),
     (165, gold, "Proof contract", "IEconomyVerifier", [The host chooses an approved verifier for the platform.], "Evidence providers", [Connect app and gameplay checks. Reject missing or invalid evidence.]),
     (330, mint, "Transaction adapter", "CloudSaveTransactions", [Implements ITransactionSaveService for protected data.], "Cloud Save", [Provision each account once. Deny client writes to progress and scores.]),
   ) {
@@ -202,7 +204,7 @@ The online game would keep the client interfaces and run `EconomyAuthority` in C
 ]
 
 #strip(mint, "Commit and return", [
-  The adapter submits changed keys in one protected batch with a write lock on the existing `eco_receipt`. The lock prevents competing workers from overwriting each other. Return the receipt to the client and refresh its cache from confirmed data.
+  The adapter submits changed keys in one protected batch with a write lock on the existing `eco_v2_receipt`. The lock prevents competing workers from overwriting each other. Return the receipt to the client and refresh its cache from confirmed data.
 ])
 
 An offline PlayerPrefs flush is best effort. Never promote local balances, receipts or ownership into an online account. See @security for the release requirements.
@@ -235,7 +237,7 @@ Spending diamonds on a skin uses the game rules. Buying diamonds with real money
   #down(117, 344, 18, c: gold)
   #down(368, 344, 18, c: coral)
   #card(0, 362, 235, 98, mint, "Decision", "Resume the transaction",
-    [Only verified actions reach evaluation. Begin, Abandon, Buy, Upgrade and DailyGift need no gameplay digest. Provisional course rules still block online starts.])
+    [Online play requires fresh proof and a course marked `Verified`. All bundled courses remain provisional. Begin, Abandon, Buy, Upgrade and DailyGift need no gameplay digest.])
   #card(251, 362, 235, 98, mint, "Planned fulfillment", [Reserve #arrow grant #arrow confirm],
     [Record the provider and purchase key across accounts. Save the catalog grant before confirming the order. If confirmation fails, retry it without granting again.], future: true)
 ]

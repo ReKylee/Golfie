@@ -126,14 +126,14 @@ Titles and badge colors are provisional cosmetic milestones. The membership card
 == Daily gift <daily-gift>
 
 #table(
-  columns: (auto, ..range(7).map(_ => 1fr)),
+  columns: (auto, ..range(gift-days).map(_ => 1fr)),
   align: center,
-  [Day], ..range(1, 8).map(d => [#d]),
+  [Day], ..range(1, gift-days + 1).map(d => [#d]),
   [Gift], ..daily-gift.map(v => [#v #coin]), [#T.daily-gem #gem],
 )
 
-The gift is claimed the first time the level map opens each day, using server time. After day 7, or after a missed day,
-the streak starts again at day 1. A rewarded ad doubles the gift, including the diamond. The server resets the gift at 00:00 UTC.
+The default schedule above runs for #gift-days days. Opening the map claims the next gift once per UTC day.
+After the last gift or a missed day, the next claim starts at day 1. A rewarded ad doubles the gift.
 
 == Leaderboard <leaderboards>
 

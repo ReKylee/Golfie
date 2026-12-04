@@ -91,9 +91,10 @@
 #let sticker-total = T.sticker-total
 #let album-pages = calc.quo(sticker-total, T.stickers-per-page) // full pages
 
-// Coins on days 1–6 of the daily gift. Day 7 gives a diamond, then the streak starts again at day 1.
+// The default schedule pays coins on the days below and diamonds on the final day.
 #let daily-gift = (50, 75, 100, 125, 150, 200)
-#assert(daily-gift.sum() / 7 == T.daily-gift-avg, message: "daily gift average must match T")
+#let gift-days = daily-gift.len() + 1
+#assert(daily-gift.sum() / gift-days == T.daily-gift-avg, message: "daily gift average must match T")
 
 #let coin-income = (
   ("Level won, average (1, 2 or 3 stars pay " + T.star-coins.map(str).join(", ", last: " or ") + ")", T.level-win-coins, T.level-wins-per-session),
@@ -119,7 +120,7 @@
 
 #let gem-income = (
   ("Diamond ad in the shop (once in about " + str(T.sessions-per-day) + " sessions)", T.ad-gem, T.ad-gem-times),
-  ("Daily gift, day 7, doubled with an ad (once in about 42 sessions)", 2 * T.daily-gem, T.daily-gem-times),
+  ("Daily gift, day " + str(gift-days) + ", doubled with an ad (once in about " + str(gift-days * T.sessions-per-day) + " sessions)", 2 * T.daily-gem, T.daily-gem-times),
 )
 #let gem-spend = (
   ("Continue paid with a diamond (1 level in 20)", T.continue-prices.first(), T.continue-gem-times),

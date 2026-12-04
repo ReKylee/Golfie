@@ -7,6 +7,7 @@ using Golfie.Save;
 using _Project.Scripts.Services.Config;
 using SettingsService = _Project.Scripts.Services.Settings.SettingsService;
 using Golfie.UI;
+using Golfie.UI.Rewards;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -54,6 +55,55 @@ namespace Golfie.Economy.Tests
             return courses;
         }
 
+        private static readonly int[] ScheduleLengths = { 1, 17 };
+
+        [UnityTest]
+        public IEnumerator HomeCreatesOneTilePerGift([ValueSource(nameof(ScheduleLengths))] int count)
+        {
+            var config = ScriptableObject.CreateInstance<EconomyConfig>();
+            try
+            {
+                using var asset = new SerializedObject(config);
+                var gifts = asset.FindProperty("economy.dailyGifts");
+                gifts.arraySize = count;
+                for (int i = 0; i < count; i++)
+                    gifts.GetArrayElementAtIndex(i).boxedValue = new Gift { Coins = i + 10 };
+                asset.ApplyModifiedPropertiesWithoutUndo();
+                Configure(config);
+                yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+                var daily = Field<DailyRewardPopup>(Object.FindAnyObjectByType<HomeScreen>(), "dailyRewardPopup");
+                var tiles = daily.GetComponentsInChildren<DailyRewardTile>(true);
+                Assert.That(tiles.Length, Is.EqualTo(count));
+
+                // A square viewport leaves less vertical space than a phone in portrait.
+                var viewport = (RectTransform)daily.transform;
+                viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, viewport.rect.width);
+                daily.Open(count);
+                Assert.That(daily.GetComponentsInChildren<DailyRewardTile>(), Is.EqualTo(tiles));
+                Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain($"+{count + 9} coins"));
+                if (count == 1)
+                    Assert.That(((RectTransform)tiles[0].transform).anchoredPosition.x, Is.Zero);
+                else
+                {
+                    var scroll = daily.GetComponentInChildren<ScrollRect>();
+                    Assert.That(scroll.vertical, Is.True);
+                    Assert.That(scroll.content.anchoredPosition.y, Is.GreaterThan(0f));
+                    var summary = Field<TMP_Text>(daily, "summaryLabel");
+                    Assert.That(summary.text, Does.Contain($"Swipe to see all {count} days"));
+                    summary.ForceMeshUpdate();
+                    Assert.That(summary.isTextOverflowing, Is.False);
+                    yield return new WaitForSeconds(0.65f);
+                    var title = daily.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Title");
+                    var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(viewport, title.transform);
+                    Assert.That(bounds.max.y, Is.LessThan(viewport.rect.yMax));
+                }
+            }
+            finally
+            {
+                Object.Destroy(config);
+            }
+        }
+
         [UnityTest]
         public IEnumerator WinUpdatesMembershipWalletAndNextHole()
         {
@@ -80,7 +130,8 @@ namespace Golfie.Economy.Tests
             Assert.That(flag.sizeDelta.y, Is.EqualTo(lowered));
             Assert.That(Field<TMP_Text>(card, "rankName").text, Is.EqualTo("Caddie"));
 
-            var popup = Field<Popup>(home, "dailyRewardPopup");
+            var daily = Field<DailyRewardPopup>(home, "dailyRewardPopup");
+            var popup = daily.GetComponent<Popup>();
             yield return new WaitUntil(() => popup.isActiveAndEnabled,
                 System.TimeSpan.FromSeconds(5), () => Assert.Fail("The daily gift popup did not open."));
             var reward = popup.GetComponentsInChildren<TMP_Text>().Single(x => x.name == "Reward");
@@ -102,6 +153,25 @@ namespace Golfie.Economy.Tests
             popup.GetComponentsInChildren<Button>().Single(x => x.name == "Backdrop").onClick.Invoke();
             yield return new WaitUntil(() => !popup.isActiveAndEnabled,
                 System.TimeSpan.FromSeconds(3), () => Assert.Fail("The daily gift popup did not close."));
+
+            // Reopen after interrupting the entrance and preview the last day without a claim.
+            var revision = save.Load(SaveKeys.LastReceipt).Revision;
+            var original = popup.GetComponentsInChildren<DailyRewardTile>(true);
+            daily.Open(7);
+            Assert.That(reward.text, Does.Contain("+1 diamond").And.Contain("Day 1 tomorrow"));
+            var tiles = popup.GetComponentsInChildren<DailyRewardTile>();
+            Assert.That(tiles, Is.EqualTo(original));
+            Assert.That(tiles.All(t => t.transform.localScale.x == 0f), Is.True);
+            var marks = popup.GetComponentsInChildren<Image>().Where(x => x.name == "Collected").ToArray();
+            Assert.That(marks.Length, Is.EqualTo(7));
+            yield return new WaitForSeconds(1.1f);
+            Assert.That(tiles.All(t => t.transform.localScale == Vector3.one), Is.True);
+            Assert.That(marks.All(m => m.transform.localScale == Vector3.one), Is.True);
+            Assert.That(save.Load(SaveKeys.LastReceipt).Revision, Is.EqualTo(revision));
+            Assert.That(save.Load(SaveKeys.GiftDay), Is.EqualTo(1));
+            popup.Close();
+            yield return new WaitUntil(() => !popup.isActiveAndEnabled,
+                System.TimeSpan.FromSeconds(3), () => Assert.Fail("The preview did not close."));
 
             var begin = economy.ExecuteAsync(config.Economy.RequestBegin(save.Load(SaveKeys.LastReceipt), course)).AsTask();
             yield return new WaitUntil(() => begin.IsCompleted);

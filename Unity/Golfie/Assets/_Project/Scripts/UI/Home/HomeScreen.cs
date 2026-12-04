@@ -3,6 +3,7 @@ using System.Collections;
 using LitMotion.Extensions;
 using _Project.Scripts.Services;
 using Golfie.Save;
+using Golfie.UI.Rewards;
 using Golfie.Courses;
 using Golfie.Economy;
 using LitMotion;
@@ -42,7 +43,7 @@ namespace Golfie.UI
         [Tooltip("Full-screen, sprite-free image using the Iris material.")]
         [SerializeField, Required] private Image iris;
         [SerializeField, Required] private TMP_Text playLabel;
-        [SerializeField, Required] private Popup dailyRewardPopup;
+        [SerializeField, Required] private DailyRewardPopup dailyRewardPopup;
         [Tooltip("Receives the selected course after the shot.")]
         [SerializeField] private UnityEvent<Course> levelChosen;
 
@@ -67,6 +68,7 @@ namespace Golfie.UI
                 enabled = false;
                 return;
             }
+            dailyRewardPopup.Initialize(ServiceProvider.Config.Economy);
             _iris = new IrisTransition(iris);
             _topRest = topBar.anchoredPosition.y;
             _bottomRest = bottomBar.anchoredPosition.y;
@@ -159,9 +161,12 @@ namespace Golfie.UI
             if (_giftPending)
             {
                 _giftPending = false;
-                dailyRewardPopup.Open();
+                ShowDailyReward();
             }
         }
+
+        private void ShowDailyReward() =>
+            dailyRewardPopup.Open(ServiceProvider.Save.Load(SaveKeys.GiftDay));
 
 #if UNITY_EDITOR
         [ContextMenu("Preview Daily Reward", true)]
@@ -171,7 +176,7 @@ namespace Golfie.UI
         private void PreviewReward()
         {
             if (CanPreviewReward())
-                dailyRewardPopup.Open();
+                ShowDailyReward();
         }
 #endif
 

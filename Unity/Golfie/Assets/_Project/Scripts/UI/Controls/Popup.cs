@@ -28,11 +28,16 @@ namespace Golfie.UI
 			_group.interactable = true;
 			_group.blocksRaycasts = true;
 
-			Vector2 start = _motion.IsPlaying() ? panel.localScale : Vector2.one * 0.7f;
+			// The title plate and close button extend beyond the panel.
+			Vector2 available = ((RectTransform)transform).rect.size;
+			Vector2 target = Vector2.one * Mathf.Min(1f, Mathf.Min(
+				available.x / (panel.rect.width + 120f),
+				available.y / (panel.rect.height + 200f)));
+			Vector2 start = _motion.IsPlaying() ? (Vector2)panel.localScale : target * 0.7f;
 			_motion.TryCancel();
 			_motion = LSequence.Create()
 							   .Append(LMotion.Create(_group.alpha, 1f, 0.18f).BindToAlpha(_group))
-							   .Join(LMotion.Create(start, Vector2.one, 0.5f).WithEase(Ease.OutBack)
+							   .Join(LMotion.Create(start, target, 0.5f).WithEase(Ease.OutBack)
 											.BindToLocalScaleXY(panel))
 							   .Join(LMotion.Create(-6f, 0f, 0.6f).WithEase(Ease.OutElastic)
 											.BindToLocalEulerAnglesZ(panel))
@@ -48,7 +53,7 @@ namespace Golfie.UI
 
 			_motion.TryCancel();
 			_motion = LSequence.Create()
-							   .Append(LMotion.Create((Vector2)panel.localScale, Vector2.one * 0.8f, 0.18f)
+							   .Append(LMotion.Create((Vector2)panel.localScale, (Vector2)panel.localScale * 0.8f, 0.18f)
 											  .WithEase(Ease.InBack).BindToLocalScaleXY(panel))
 							   .Join(LMotion.Create(_group.alpha, 0f, 0.18f).BindToAlpha(_group))
 							   .Run(builder => builder.WithOnComplete(() => gameObject.SetActive(false)));

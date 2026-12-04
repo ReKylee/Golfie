@@ -1546,29 +1546,11 @@ PrefabInstance:
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 7892416265999759606, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 242054011}
-    - targetCorrespondingSourceObject: {fileID: 7892416265999759606, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 242054021}
-    - targetCorrespondingSourceObject: {fileID: 7892416265999759606, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 242054031}
-    - targetCorrespondingSourceObject: {fileID: 7892416265999759606, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 242054041}
-    - targetCorrespondingSourceObject: {fileID: 7892416265999759606, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 242054051}
-    - targetCorrespondingSourceObject: {fileID: 7892416265999759606, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 242054061}
-    - targetCorrespondingSourceObject: {fileID: 7892416265999759606, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 242054071}
-    - targetCorrespondingSourceObject: {fileID: 7892416265999759606, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 242053950}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5380211269320939406, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 242053953}
   m_SourcePrefab: {fileID: 100100000, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
 --- !u!224 &242053946 stripped
 RectTransform:
@@ -1602,7 +1584,6 @@ GameObject:
   - component: {fileID: 242053950}
   - component: {fileID: 242053951}
   - component: {fileID: 242053952}
-  - component: {fileID: 242053953}
   m_Layer: 5
   m_Name: Reward
   m_TagString: Untagged
@@ -1729,265 +1710,27 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!1 &242053954 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5380211269320939406, guid: 1ed921a40c9a69d479d1c2e3bb7dad0c, type: 3}
+  m_PrefabInstance: {fileID: 242053945}
+  m_PrefabAsset: {fileID: 0}
 --- !u!114 &242053953
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 242053949}
+  m_GameObject: {fileID: 242053954}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c9c9aea56889c12448f3ac6dcaa5f0d9, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Meta::_Project.Scripts.Meta.DailyReward.DailyReward
-  dailyRewardLabel: {fileID: 242053952}
---- !u!1001 &242054010
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 242053948}
-    m_Modifications:
-    - target: {fileID: 1000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_Name
-      value: Day 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1004, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: day
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: -264
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 378
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
---- !u!224 &242054011 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-  m_PrefabInstance: {fileID: 242054010}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &242054020
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 242053948}
-    m_Modifications:
-    - target: {fileID: 1000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_Name
-      value: Day 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1004, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: day
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 378
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
---- !u!224 &242054021 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-  m_PrefabInstance: {fileID: 242054020}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &242054030
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 242053948}
-    m_Modifications:
-    - target: {fileID: 1000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_Name
-      value: Day 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 1004, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: day
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 264
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 378
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
---- !u!224 &242054031 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-  m_PrefabInstance: {fileID: 242054030}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &242054040
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 242053948}
-    m_Modifications:
-    - target: {fileID: 1000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_Name
-      value: Day 4
-      objectReference: {fileID: 0}
-    - target: {fileID: 1004, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: day
-      value: 4
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: -264
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 90
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
---- !u!224 &242054041 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-  m_PrefabInstance: {fileID: 242054040}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &242054050
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 242053948}
-    m_Modifications:
-    - target: {fileID: 1000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_Name
-      value: Day 5
-      objectReference: {fileID: 0}
-    - target: {fileID: 1004, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: day
-      value: 5
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 90
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
---- !u!224 &242054051 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-  m_PrefabInstance: {fileID: 242054050}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &242054060
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 242053948}
-    m_Modifications:
-    - target: {fileID: 1000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_Name
-      value: Day 6
-      objectReference: {fileID: 0}
-    - target: {fileID: 1004, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: day
-      value: 6
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 264
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 90
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
---- !u!224 &242054061 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-  m_PrefabInstance: {fileID: 242054060}
-  m_PrefabAsset: {fileID: 0}
---- !u!1001 &242054070
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 242053948}
-    m_Modifications:
-    - target: {fileID: 1000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_Name
-      value: Day 7
-      objectReference: {fileID: 0}
-    - target: {fileID: 1004, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: day
-      value: 7
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: -198
-      objectReference: {fileID: 0}
-    - target: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 774
-      objectReference: {fileID: 0}
-    - target: {fileID: 1110, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
---- !u!224 &242054071 stripped
-RectTransform:
-  m_CorrespondingSourceObject: {fileID: 1001, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
-  m_PrefabInstance: {fileID: 242054070}
-  m_PrefabAsset: {fileID: 0}
+  m_EditorClassIdentifier: UI::Golfie.UI.Rewards.DailyRewardPopup
+  popup: {fileID: 242053947}
+  summaryLabel: {fileID: 242053952}
+  body: {fileID: 242053948}
+  tilePrefab: {fileID: 1004, guid: 362af2b70cb749149a66d1ec86a38b90, type: 3}
 --- !u!1 &255429039
 GameObject:
   m_ObjectHideFlags: 0
@@ -6672,7 +6415,7 @@ MonoBehaviour:
   topBar: {fileID: 1047735396}
   bottomBar: {fileID: 653682462}
   iris: {fileID: 28157628}
-  dailyRewardPopup: {fileID: 242053947}
+  dailyRewardPopup: {fileID: 242053953}
   playLabel: {fileID: 615036828}
   levelChosen:
     m_PersistentCalls:

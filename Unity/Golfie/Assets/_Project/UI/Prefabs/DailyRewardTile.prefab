@@ -12,8 +12,9 @@ GameObject:
   - component: {fileID: 1002}
   - component: {fileID: 1003}
   - component: {fileID: 1004}
+  - component: {fileID: 697173172954673212}
   m_Layer: 5
-  m_Name: RewardDay
+  m_Name: DailyRewardTile
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -83,6 +84,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &697173172954673212
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 020ee4c1798a3d243a4b8cbfee6cac2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.PositionAsUV1
 --- !u!1 &1010
 GameObject:
   m_ObjectHideFlags: 0
@@ -170,6 +183,7 @@ GameObject:
   - component: {fileID: 1021}
   - component: {fileID: 1022}
   - component: {fileID: 1023}
+  - component: {fileID: 697173172954673213}
   m_Layer: 5
   m_Name: Leather
   m_TagString: Untagged
@@ -234,6 +248,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &697173172954673213
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1020}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 020ee4c1798a3d243a4b8cbfee6cac2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.PositionAsUV1
 --- !u!1 &1110
 GameObject:
   m_ObjectHideFlags: 0
@@ -1033,11 +1059,11 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 66ada028d001442e98921ca3a20b8f37, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Meta::_Project.Scripts.Meta.DailyReward.RewardDay
-  day: 1
+  m_EditorClassIdentifier: UI::Golfie.UI.Rewards.DailyRewardTile
   heading: {fileID: 1033}
   amount: {fileID: 1073}
   coin: {fileID: 1041}
   diamond: {fileID: 1061}
   today: {fileID: 1010}
   collected: {fileID: 1080}
+  laurels: {fileID: 1110}

@@ -21,7 +21,11 @@ namespace _Project.Scripts.Services
 		[AssetsOnly]
 		private AudioMixer mixer;
 
-		private void Awake() => DontDestroyOnLoad(gameObject);
+		private void Awake()
+		{
+			Application.targetFrameRate = 60;
+			DontDestroyOnLoad(gameObject);
+		}
 
 		private void Start()
 		{

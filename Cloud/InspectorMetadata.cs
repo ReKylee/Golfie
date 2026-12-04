@@ -1,3 +1,6 @@
+global using LabelTextAttribute = InspectorMetadataAttribute;
+global using LabelWidthAttribute = InspectorMetadataAttribute;
+global using VerticalGroupAttribute = InspectorMetadataAttribute;
 global using HeaderAttribute = InspectorMetadataAttribute;
 global using HideInInspectorAttribute = InspectorMetadataAttribute;
 global using MaxValueAttribute = InspectorMetadataAttribute;

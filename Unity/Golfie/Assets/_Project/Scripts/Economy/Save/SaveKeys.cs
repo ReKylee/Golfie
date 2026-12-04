@@ -6,7 +6,9 @@ namespace Golfie.Save
 {
 	public static class SaveKeys
 	{
-		public static readonly ProgressKey<EconomyReceipt> LastReceipt = new("eco_receipt", default);
+		private const string Prefix = "eco_v2_";
+
+		public static readonly ProgressKey<EconomyReceipt> LastReceipt = new(Prefix + "receipt", default);
 		public static readonly ProgressKey<int> Coins = Progress("coins");
 		public static readonly ProgressKey<int> Diamonds = Progress("diamonds");
 		public static readonly ProgressKey<int> Experience = Progress("xp");
@@ -19,10 +21,19 @@ namespace Golfie.Save
 		public static readonly ProgressKey<int> LastFreeUndoWeek = Progress("last_free_undo_week", -1);
 		public static readonly ProgressKey<int> LastFreeMagnetWeek = Progress("last_free_magnet_week", -1);
 
-		private static ProgressKey<int> Progress(string name, int fallback = 0) => new("eco_v_" + name, fallback);
+		private static ProgressKey<int> Progress(string name, int fallback = 0) => new(Prefix + name, fallback);
 
-		public static ProgressKey<int> Stars(int course) =>
-			Progress("level_" + course.ToString(CultureInfo.InvariantCulture) + "_stars");
+		public static CourseKeys Course(int id) => new(id);
+
+		public readonly struct CourseKeys
+		{
+			internal CourseKeys(int id)
+			{
+				BestStars = Progress("course_" + id.ToString(CultureInfo.InvariantCulture) + "_stars");
+			}
+
+			public ProgressKey<int> BestStars { get; }
+		}
 
 		public static ProgressKey<int> OwnsSkin(string id) => Progress("owned_skin_" + id);
 

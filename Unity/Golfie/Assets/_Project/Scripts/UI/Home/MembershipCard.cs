@@ -1,6 +1,6 @@
 using _Project.Scripts.Services;
-using Golfie.Save;
 using Golfie.Economy;
+using Golfie.Save;
 using LitMotion;
 using Sirenix.OdinInspector;
 using TMPro;
@@ -9,10 +9,10 @@ using UnityEngine.UI;
 
 namespace Golfie.UI
 {
-    /// <summary>
-    ///     The membership card on the home screen: the player's name, rank badge and XP bar.
-    /// </summary>
-    public sealed class MembershipCard : MonoBehaviour
+	/// <summary>
+	///     The membership card on the home screen: the player's name, rank badge and XP bar.
+	/// </summary>
+	public sealed class MembershipCard : MonoBehaviour
 	{
 		[SerializeField] [Required] private TMP_Text playerName;
 		[SerializeField] [Required] private TMP_Text rankName;
@@ -53,7 +53,7 @@ namespace Golfie.UI
 
 			_fill.TryCancel();
 			float progress = (float)rank.XpIntoLevel / rank.XpForNextLevel;
-			if (xpFill.anchorMax.x != progress)
+			if (!Mathf.Approximately(xpFill.anchorMax.x, progress))
 				_fill = LMotion.Create(xpFill.anchorMax.x, progress, 0.9f)
 							   .WithEase(Ease.OutCubic).WithDelay(0.4f)
 							   .Bind(x => xpFill.anchorMax = new Vector2(x, xpFill.anchorMax.y)).AddTo(this);

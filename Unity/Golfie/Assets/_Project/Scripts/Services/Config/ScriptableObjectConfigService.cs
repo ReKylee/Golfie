@@ -1,19 +1,17 @@
-using System;
+using Golfie.Courses;
 using Golfie.Economy;
 
 namespace _Project.Scripts.Services.Config
 {
 	public sealed class ScriptableObjectConfigService : IConfigService
 	{
-		private readonly EconomyConfig _economy;
-
-		public ScriptableObjectConfigService(EconomyConfig economy)
+		public ScriptableObjectConfigService(EconomyConfig economy, CourseConfig courses)
 		{
-			if (!economy)
-				throw new ArgumentNullException(nameof(economy));
-			_economy = economy;
+			Economy = economy.Economy;
+			Courses = courses.Courses;
 		}
 
-		public Economy Economy => _economy.Economy;
+		public Economy Economy { get; }
+		public CourseCatalog Courses { get; }
 	}
 }

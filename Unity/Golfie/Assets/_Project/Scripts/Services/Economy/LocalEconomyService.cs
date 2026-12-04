@@ -1,5 +1,6 @@
 #if UNITY_EDITOR || GOLFIE_DEMO
 using Golfie.Save;
+using Golfie.Courses;
 using System.Threading.Tasks;
 
 namespace Golfie.Economy
@@ -8,9 +9,9 @@ namespace Golfie.Economy
     {
         private readonly EconomyAuthority _authority;
 
-        public LocalEconomyService(Economy economy, ITransactionSaveService store)
+        public LocalEconomyService(Economy economy, CourseCatalog courses, ITransactionSaveService store)
         {
-            _authority = new EconomyAuthority(economy, store, new DemoVerifier());
+            _authority = new EconomyAuthority(economy, courses, store, new DemoVerifier());
         }
 
         public ValueTask<EconomyReceipt> ExecuteAsync(EconomyRequest request) =>

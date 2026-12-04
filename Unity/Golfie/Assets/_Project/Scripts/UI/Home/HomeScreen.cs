@@ -3,6 +3,7 @@ using System.Collections;
 using LitMotion.Extensions;
 using _Project.Scripts.Services;
 using Golfie.Save;
+using Golfie.Courses;
 using Golfie.Economy;
 using LitMotion;
 using Sirenix.OdinInspector;
@@ -16,7 +17,7 @@ namespace Golfie.UI
     /// <summary>
     /// The home screen's flow. Showing it opens an iris on the next hole and slides the bars in.
     /// Choosing a level shoots a ball from the previous hole into the chosen one, closes the iris on it
-    /// and raises levelChosen with the level's 0-based index.
+    /// and raises levelChosen with the selected course.
     /// </summary>
     public sealed class HomeScreen : MonoBehaviour
     {
@@ -25,7 +26,7 @@ namespace Golfie.UI
         [SerializeField, Required]
         [ValidateInput(nameof(MapHasContentAndViewport), "Assign the map's content and viewport on its Scroll Rect.")]
         private ScrollRect map;
-        [Tooltip("In play order, as children of the map's content, which is anchored to the bottom of the viewport.")]
+        [Tooltip("One slot per course, in catalog order, under the bottom-anchored map content.")]
         [SerializeField, Required, RequiredListLength(1, int.MaxValue)] private LevelNode[] levels = Array.Empty<LevelNode>();
         [Tooltip("Where the ball is shot from for the first level.")]
         [SerializeField, Required] private RectTransform tee;
@@ -42,7 +43,8 @@ namespace Golfie.UI
         [SerializeField, Required] private Image iris;
         [SerializeField, Required] private TMP_Text playLabel;
         [SerializeField, Required] private Popup dailyRewardPopup;
-        [SerializeField] private UnityEvent<int> levelChosen;
+        [Tooltip("Receives the selected course after the shot.")]
+        [SerializeField] private UnityEvent<Course> levelChosen;
 
         private const float RevealDuration = 0.9f;
         private IrisTransition _iris;
@@ -114,16 +116,24 @@ namespace Golfie.UI
                 }
                 if (revision != _revision)
                     return;
-                int next = levels.Length - 1;
+                var courses = ServiceProvider.Config.Courses;
+                _next = levels.Length - 1;
+                bool previousCompleted = true;
                 for (int i = 0; i < levels.Length; i++)
                 {
-                    bool won = i <= next && save.Load(SaveKeys.Stars(i)) > 0;
-                    if (!won && i < next)
-                        next = i;
-                    levels[i].Show(won, i == next, RevealDuration);
+                    LevelNode node = levels[i];
+                    if (node.Course == null)
+                    {
+                        int slot = i;
+                        node.BindSlot(slot, () => PlayLevel(slot));
+                    }
+                    var progress = save.Progress(courses[i]);
+                    if (!progress.Completed && i < _next)
+                        _next = i;
+                    node.Show(progress, previousCompleted, i == _next, RevealDuration);
+                    previousCompleted = progress.Completed;
                 }
-                _next = next;
-                playLabel.text = $"Hole {_next + 1}";
+                playLabel.text = levels[_next].Label;
                 StartCoroutine(Reveal());
             }
             catch
@@ -180,7 +190,7 @@ namespace Golfie.UI
                 Debug.LogError($"No level {index} on the map.", this);
                 return;
             }
-            if (index > _next)
+            if (!levels[index].CanPlay)
                 return;
             StartCoroutine(Choose(index));
         }
@@ -203,7 +213,7 @@ namespace Golfie.UI
                 .Append(LMotion.Punch.Create(Vector3.one, Vector3.one * 0.4f, 0.45f).WithOnCancel(() => { if (target) target.localScale = Vector3.one; }).BindToLocalScale(target))
                 .Join(_iris.Animate(target, 0.65f)).Run());
             _transitioning = false;
-            levelChosen.Invoke(index);
+            levelChosen.Invoke(levels[index].Course);
         }
 
         private IEnumerator ShootBall(Vector2 from, Vector2 to)

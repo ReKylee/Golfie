@@ -13,39 +13,7 @@ MonoBehaviour:
   m_Name: EconomyConfig
   m_EditorClassIdentifier: Economy::Golfie.Economy.EconomyConfig
   economy:
-    version: 1
-    coursesVerified: 0
-    courses:
-    - MoveLimit: 6
-      TwoStarsRemaining: 1
-      ThreeStarsRemaining: 3
-      CoinPickups: 5
-      StickerBits: 3
-    - MoveLimit: 6
-      TwoStarsRemaining: 1
-      ThreeStarsRemaining: 3
-      CoinPickups: 5
-      StickerBits: 4
-    - MoveLimit: 6
-      TwoStarsRemaining: 1
-      ThreeStarsRemaining: 3
-      CoinPickups: 5
-      StickerBits: 24
-    - MoveLimit: 6
-      TwoStarsRemaining: 1
-      ThreeStarsRemaining: 3
-      CoinPickups: 5
-      StickerBits: 224
-    - MoveLimit: 6
-      TwoStarsRemaining: 1
-      ThreeStarsRemaining: 3
-      CoinPickups: 5
-      StickerBits: 256
-    - MoveLimit: 6
-      TwoStarsRemaining: 1
-      ThreeStarsRemaining: 3
-      CoinPickups: 5
-      StickerBits: 1536
+    version: 2
     winRewards:
       Xp:
         Completion: 40

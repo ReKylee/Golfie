@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using _Project.Scripts.Services;
+using Golfie.Courses;
 using Golfie.Save;
 using _Project.Scripts.Services.Config;
 using SettingsService = _Project.Scripts.Services.Settings.SettingsService;
@@ -10,6 +12,7 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -20,6 +23,7 @@ namespace Golfie.Economy.Tests
     public class MapRewardTests : IPrebuildSetup, IPostBuildCleanup
     {
         private string _prefix;
+        private int _firstCourseId;
         private const string Startup = "Golfie.Tests.Startup";
 
         // Start with the runner's scene. Bootstrap would use the player's actual save.
@@ -37,18 +41,30 @@ namespace Golfie.Economy.Tests
             SessionState.EraseString(Startup);
         }
 
+        private CourseConfig Configure(EconomyConfig config)
+        {
+            var courses = AssetDatabase.LoadAssetAtPath<CourseConfig>("Assets/_Project/Config/CourseConfig.asset");
+            _firstCourseId = courses.Courses[0].Id;
+            _prefix = $"Golfie_Test_{System.Guid.NewGuid():N}_";
+            var save = new PlayerPrefsSaveService(_prefix);
+            ServiceProvider.Config = new ScriptableObjectConfigService(config, courses);
+            ServiceProvider.Save = save;
+            ServiceProvider.Settings = new SettingsService(save);
+            ServiceProvider.Economy = new LocalEconomyService(config.Economy, courses.Courses, save);
+            return courses;
+        }
+
         [UnityTest]
         public IEnumerator WinUpdatesMembershipWalletAndNextHole()
         {
             var config = AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Config/EconomyConfig.asset");
-            _prefix = $"Golfie_Test_{System.Guid.NewGuid():N}_";
-            var save = new PlayerPrefsSaveService(_prefix);
-            var economy = new LocalEconomyService(config.Economy, save);
-            ServiceProvider.Config = new ScriptableObjectConfigService(config);
+            var courses = Configure(config);
+            var course = courses.Courses[0];
+            string contentBefore = JsonUtility.ToJson(courses);
+            var save = ServiceProvider.Save;
+            var economy = ServiceProvider.Economy;
             Assert.That(ServiceProvider.Config.Economy, Is.SameAs(config.Economy));
-            ServiceProvider.Save = save;
-            ServiceProvider.Settings = new SettingsService(save);
-            ServiceProvider.Economy = economy;
+            Assert.That(ServiceProvider.Config.Courses, Is.SameAs(courses.Courses));
 
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var home = Object.FindAnyObjectByType<HomeScreen>();
@@ -57,6 +73,11 @@ namespace Golfie.Economy.Tests
                 System.TimeSpan.FromSeconds(5), () => Assert.Fail("The daily gift was not saved."));
             Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 1"));
             AssertPlayableHoles(home, 1);
+            var first = home.GetComponentsInChildren<LevelNode>().Single(n => n.GetComponent<Button>().IsInteractable());
+            var flag = Field<RectTransform>(first, "flag");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/LevelNode.prefab");
+            float lowered = Field<RectTransform>(prefab.GetComponent<LevelNode>(), "flag").sizeDelta.y;
+            Assert.That(flag.sizeDelta.y, Is.EqualTo(lowered));
             Assert.That(Field<TMP_Text>(card, "rankName").text, Is.EqualTo("Caddie"));
 
             var popup = Field<Popup>(home, "dailyRewardPopup");
@@ -82,10 +103,10 @@ namespace Golfie.Economy.Tests
             yield return new WaitUntil(() => !popup.isActiveAndEnabled,
                 System.TimeSpan.FromSeconds(3), () => Assert.Fail("The daily gift popup did not close."));
 
-            var begin = economy.ExecuteAsync(config.Economy.RequestBegin(save.Load(SaveKeys.LastReceipt), 0)).AsTask();
+            var begin = economy.ExecuteAsync(config.Economy.RequestBegin(save.Load(SaveKeys.LastReceipt), course)).AsTask();
             yield return new WaitUntil(() => begin.IsCompleted);
             Assert.That(begin.GetAwaiter().GetResult().Status, Is.EqualTo(EconomyStatus.Applied));
-            var claim = config.Economy.RequestWin(save.Load(SaveKeys.LastReceipt), remainingMoves: 1, coinPickups: 2, stickerBits: 0b11);
+            var claim = config.Economy.RequestWin(save.Load(SaveKeys.LastReceipt), remainingMoves: 1, coinPickups: 2, stickerBits: course.AvailableStickerBits);
             var win = economy.ExecuteAsync(claim).AsTask();
             yield return new WaitUntil(() => win.IsCompleted);
             Assert.That(win.GetAwaiter().GetResult().Win.Xp, Is.EqualTo(140));
@@ -116,6 +137,8 @@ namespace Golfie.Economy.Tests
             Assert.That(iris.activeSelf, Is.False, "Map reveal did not finish.");
             Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 2"));
             AssertPlayableHoles(home, 2);
+            yield return new WaitUntil(() => flag.sizeDelta.y > lowered,
+                System.TimeSpan.FromSeconds(3), () => Assert.Fail("The first win did not raise the flag."));
             Assert.That(popup.isActiveAndEnabled, Is.False, "The same gift must not be shown twice.");
             var last = save.Load(SaveKeys.LastReceipt);
             home.SendMessage("PreviewReward");
@@ -130,17 +153,28 @@ namespace Golfie.Economy.Tests
                 System.TimeSpan.FromSeconds(3), () => Assert.Fail("Wallet or popup failed to refresh."));
             home.PlayLevel(2);
             Assert.That(iris.activeSelf, Is.False, "A direct call bypassed the locked button.");
-            home.PlayLevel(0);
+            Course selected = null;
+            var chosen = (UnityEvent<Course>)typeof(HomeScreen).GetField("levelChosen", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(home);
+            chosen.AddListener(layout => selected = layout);
+            first.GetComponent<Button>().onClick.Invoke();
             Assert.That(iris.activeSelf, Is.True, "A completed hole must remain replayable.");
+            yield return new WaitUntil(() => selected != null,
+                System.TimeSpan.FromSeconds(5), () => Assert.Fail("The shot did not select a course."));
+            Assert.That(selected, Is.SameAs(course));
+            Assert.That(JsonUtility.ToJson(courses), Is.EqualTo(contentBefore));
         }
 
         private static void AssertPlayableHoles(HomeScreen home, int unlocked)
         {
             using var serialized = new SerializedObject(home);
             var levels = serialized.FindProperty("levels");
+            var courses = ServiceProvider.Config.Courses;
+            Assert.That(levels.arraySize, Is.EqualTo(courses.Count));
             for (int i = 0; i < levels.arraySize; i++)
             {
                 var node = (LevelNode)levels.GetArrayElementAtIndex(i).objectReferenceValue;
+                Assert.That(node.Course, Is.SameAs(courses[i]));
+                Assert.That(Field<TMP_Text>(node, "number").text, Is.EqualTo($"Hole {i + 1}"));
                 Assert.That(node.GetComponent<Button>().IsInteractable(), Is.EqualTo(i < unlocked), $"Hole {i + 1}");
             }
         }
@@ -167,7 +201,7 @@ namespace Golfie.Economy.Tests
             PlayerPrefs.DeleteKey(_prefix + SaveKeys.Diamonds.Name);
             PlayerPrefs.DeleteKey(_prefix + SaveKeys.Experience.Name);
             PlayerPrefs.DeleteKey(_prefix + SaveKeys.Stickers.Name);
-            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Stars(0).Name);
+            PlayerPrefs.DeleteKey(_prefix + SaveKeys.Course(_firstCourseId).BestStars.Name);
             PlayerPrefs.DeleteKey(_prefix + SaveKeys.DailyRewardLastDay.Name);
             PlayerPrefs.DeleteKey(_prefix + SaveKeys.GiftDay.Name);
             PlayerPrefs.DeleteKey(_prefix + SaveKeys.PlayerName.Name);

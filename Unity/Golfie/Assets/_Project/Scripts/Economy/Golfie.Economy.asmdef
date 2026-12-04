@@ -1,7 +1,7 @@
 {
   "name": "Economy",
   "rootNamespace": "Golfie.Economy",
-  "references": ["Unity.Mathematics"],
+  "references": ["Unity.Mathematics", "Courses"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,

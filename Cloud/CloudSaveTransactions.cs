@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Golfie.Courses;
 using Golfie.Economy;
 using EconomyDefinition = Golfie.Economy.Economy;
 using static Golfie.Save.SaveKeys;
@@ -62,7 +63,7 @@ public sealed class CloudSaveTransactions : ITransactionSaveService
         throw new ArgumentException("Expected a progress key.", nameof(key));
     }
 
-    public async ValueTask PrepareAsync(EconomyRequest? request, EconomyDefinition rules)
+    public async ValueTask PrepareAsync(EconomyRequest? request, EconomyDefinition rules, CourseCatalog courses)
     {
         if (request is not EconomyRequest command)
         {
@@ -77,15 +78,17 @@ public sealed class CloudSaveTransactions : ITransactionSaveService
             await ReadAsync([]);
             var receipt = _loaded.Receipt;
             if (receipt.Revision != command.ExpectedRevision || receipt.Attempt.Id == Guid.Empty ||
-                receipt.Attempt.Id != command.AttemptId)
+                receipt.Attempt.Id != command.AttemptId || receipt.Attempt.RulesVersion != rules.Version ||
+                courses.Find(receipt.Attempt.CourseId) == null)
                 return;
             before = _loaded;
         }
 
         ProgressKey<int>[] keys = command.Action switch
         {
-            EconomyAction.Begin when command.Course > 0 => [Stars(command.Course - 1)],
-            EconomyAction.Win => [Stars(before.Receipt.Attempt.Course), Stickers, Experience, Coins, Diamonds],
+            EconomyAction.Begin when courses.Find(command.CourseId) is { Previous: not null } course =>
+                [SaveKeys.Course(course.Id).BestStars, SaveKeys.Course(course.Previous.Id).BestStars],
+            EconomyAction.Win => [SaveKeys.Course(before.Receipt.Attempt.CourseId).BestStars, Stickers, Experience, Coins, Diamonds],
             EconomyAction.Continue => [Diamonds],
             EconomyAction.Undo => [Coins, FreeUndosUsed, LastFreeUndoWeek],
             EconomyAction.HoleMagnet => [Coins, FreeMagnetsUsed, LastFreeMagnetWeek],

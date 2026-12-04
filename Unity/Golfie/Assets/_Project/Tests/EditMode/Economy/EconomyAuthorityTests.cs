@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Golfie.Save;
+using Golfie.Courses;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace Golfie.Economy.Tests
             public string PlayerId => "player";
             public readonly Dictionary<ProgressKey<int>, int> Values = new();
             public EconomyReceipt Last;
+            public IReadOnlyDictionary<ProgressKey<int>, int> LastChanges;
             public TaskCompletionSource<bool> Pending;
 
             public T Load<T>(SaveKey<T> key) where T : notnull
@@ -36,6 +38,7 @@ namespace Golfie.Economy.Tests
 
                 foreach (var change in changes)
                     Values[change.Key] = change.Value;
+                LastChanges = changes;
                 Last = receipt;
                 return true;
             }
@@ -48,6 +51,7 @@ namespace Golfie.Economy.Tests
         }
 
         private EconomyConfig _config;
+        private CourseConfig _catalog;
         private Store _store;
         private DateTimeOffset _now;
 
@@ -55,22 +59,27 @@ namespace Golfie.Economy.Tests
         public void SetUp()
         {
             _config = ScriptableObject.CreateInstance<EconomyConfig>();
+            _catalog = ScriptableObject.CreateInstance<CourseConfig>();
             _store = new Store();
             // One second before Monday UTC, even though the local date is already Monday.
             _now = new DateTimeOffset(2026, 12, 7, 1, 59, 59, TimeSpan.FromHours(2));
         }
 
         [TearDown]
-        public void TearDown() => UnityEngine.Object.DestroyImmediate(_config);
+        public void TearDown()
+        {
+            UnityEngine.Object.DestroyImmediate(_config);
+            UnityEngine.Object.DestroyImmediate(_catalog);
+        }
 
         private EconomyRequest Request(EconomyAction action, string purchase = null, int tier = 0,
-            int course = 0, int moves = 0, int pickups = 0, int stickers = 0) =>
+            int index = 0, int moves = 0, int pickups = 0, int stickers = 0) =>
             new(Guid.NewGuid(), _store.Last.Revision, _config.Economy.Version, action, _store.Last.Attempt.Id,
-                course, moves, pickups, stickers, tier, purchase);
+                action == EconomyAction.Begin ? _catalog.Courses[index].Id : 0, moves, pickups, stickers, tier, purchase);
 
         // Independent invocations must coordinate through the store, even on the same player.
         private ValueTask<EconomyReceipt> Execute(EconomyRequest request, string proof = "accepted") =>
-            new EconomyAuthority(_config.Economy, _store, new Verifier(), () => _now).ExecuteAsync(request, proof);
+            new EconomyAuthority(_config.Economy, _catalog.Courses, _store, new Verifier(), () => _now).ExecuteAsync(request, proof);
 
         private async Task<EconomyReceipt> Apply(EconomyRequest request)
         {
@@ -161,13 +170,17 @@ namespace Golfie.Economy.Tests
 
             await Apply(Request(EconomyAction.Begin));
             var replay = await Apply(Request(EconomyAction.Win, stickers: 3));
+            var course = _catalog.Courses[0];
+            var progress = ((ISaveReader)_store).Progress(course);
+            Assert.That(_store.LastChanges.ContainsKey(SaveKeys.Course(course.Id).BestStars), Is.False);
+            Assert.That(progress.CollectedStickers(new StickerSet(_store.Load(SaveKeys.Stickers))).Bits, Is.EqualTo(3));
             Assert.That(replay.Win.NewStickers, Is.EqualTo(1));
             Assert.That(replay.Win.FirstClear, Is.False);
             Assert.That(_store.Values[SaveKeys.Stickers], Is.EqualTo(0b111111));
-            Assert.That(_store.Values[SaveKeys.Stars(0)], Is.EqualTo(3));
+            Assert.That(_store.Values[SaveKeys.Course(_catalog.Courses[0].Id).BestStars], Is.EqualTo(3));
             Assert.That(_store.Values[SaveKeys.Coins], Is.EqualTo(210));
             Assert.That(_store.Values[SaveKeys.Diamonds], Is.EqualTo(1));
-            await Apply(Request(EconomyAction.Begin, course: 1));
+            await Apply(Request(EconomyAction.Begin, index: 1));
         }
 
         [TestCase(6, 0, 0)]
@@ -177,14 +190,14 @@ namespace Golfie.Economy.Tests
         {
             await Apply(Request(EconomyAction.Begin));
             await Reject(Request(EconomyAction.Win, moves: moves, pickups: pickups, stickers: stickers));
-            Assert.That(_store.Values.ContainsKey(SaveKeys.Stars(0)), Is.False);
+            Assert.That(_store.Values.ContainsKey(SaveKeys.Course(_catalog.Courses[0].Id).BestStars), Is.False);
         }
 
         [Test]
         public async Task LockedCoursesExpiredAttemptsAndMapPurchasesDuringPlayAreRejected()
         {
             _store.Values[SaveKeys.Coins] = 500;
-            await Reject(Request(EconomyAction.Begin, course: 1));
+            await Reject(Request(EconomyAction.Begin, index: 1));
             var first = await Apply(Request(EconomyAction.Begin));
             await Apply(Request(EconomyAction.Begin));
             var expired = new EconomyRequest(Guid.NewGuid(), _store.Last.Revision, _config.Economy.Version,
@@ -260,6 +273,27 @@ namespace Golfie.Economy.Tests
             Assert.That(_store.Values[SaveKeys.GiftDay], Is.EqualTo(1));
             _now = _now.AddDays(-1);
             await Reject(Request(EconomyAction.DailyGift));
+        }
+
+        [Test]
+        public async Task ShorteningToOneGiftRestartsOnTheNextUtcDayAndRepeatsDaily()
+        {
+            _store.Values[SaveKeys.DailyRewardLastDay] = (_now.UtcDateTime - DateTime.UnixEpoch).Days;
+            _store.Values[SaveKeys.GiftDay] = 6;
+            using var asset = new SerializedObject(_config);
+            asset.FindProperty("economy.dailyGifts").arraySize = 1;
+            asset.ApplyModifiedPropertiesWithoutUndo();
+            await Reject(Request(EconomyAction.DailyGift));
+
+            _now = _now.AddDays(1);
+            await Apply(Request(EconomyAction.DailyGift));
+            Assert.That(_store.Values[SaveKeys.GiftDay], Is.EqualTo(1));
+            await Reject(Request(EconomyAction.DailyGift));
+
+            _now = _now.AddDays(1);
+            await Apply(Request(EconomyAction.DailyGift));
+            Assert.That(_store.Values[SaveKeys.Coins], Is.EqualTo(100));
+            Assert.That(_store.LastChanges.ContainsKey(SaveKeys.GiftDay), Is.False);
         }
 
         [Test]

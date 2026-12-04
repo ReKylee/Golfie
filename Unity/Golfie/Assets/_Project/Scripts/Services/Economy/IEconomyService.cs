@@ -1,4 +1,5 @@
 using System;
+using Golfie.Courses;
 using System.Threading.Tasks;
 
 namespace Golfie.Economy
@@ -14,10 +15,10 @@ namespace Golfie.Economy
         public static EconomyRequest RequestDailyGift(this Economy economy, EconomyReceipt last) =>
             new(Guid.NewGuid(), last.Revision, economy.Version, EconomyAction.DailyGift);
 
-        public static EconomyRequest RequestBegin(this Economy economy, EconomyReceipt last, int course)
+        public static EconomyRequest RequestBegin(this Economy economy, EconomyReceipt last, Course course)
         {
             return new EconomyRequest(Guid.NewGuid(), last.Revision, economy.Version, EconomyAction.Begin,
-                last.Attempt.Id, course);
+                last.Attempt.Id, course.Id);
         }
 
         public static EconomyRequest RequestWin(this Economy economy, EconomyReceipt last, int remainingMoves, int coinPickups,

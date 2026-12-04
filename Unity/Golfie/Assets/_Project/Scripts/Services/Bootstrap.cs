@@ -1,5 +1,6 @@
 using _Project.Scripts.Services.Config;
 using _Project.Scripts.Services.Settings;
+using Golfie.Courses;
 using Golfie.Economy;
 using Golfie.Save;
 using Sirenix.OdinInspector;
@@ -19,6 +20,11 @@ namespace _Project.Scripts.Services
 		[SerializeField]
 		[Required]
 		[AssetsOnly]
+		private CourseConfig courses;
+
+		[SerializeField]
+		[Required]
+		[AssetsOnly]
 		private AudioMixer mixer;
 
 		private void Awake()
@@ -32,8 +38,9 @@ namespace _Project.Scripts.Services
 #if UNITY_EDITOR || GOLFIE_DEMO
 			PlayerPrefsSaveService save = new();
 			ServiceProvider.Save = save;
-			ServiceProvider.Config = new ScriptableObjectConfigService(economy);
-			ServiceProvider.Economy = new LocalEconomyService(ServiceProvider.Config.Economy, save);
+			var config = new ScriptableObjectConfigService(economy, courses);
+			ServiceProvider.Config = config;
+			ServiceProvider.Economy = new LocalEconomyService(config.Economy, config.Courses, save);
 #else
 #error Configure the authenticated economy client or define GOLFIE_DEMO for a local-only build.
 #endif

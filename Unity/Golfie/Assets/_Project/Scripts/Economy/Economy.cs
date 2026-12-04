@@ -12,19 +12,13 @@ namespace Golfie.Economy
 	[Serializable]
 	public sealed class Economy
 	{
-		[SerializeField, MinValue(1)] private int version = 1;
-
-		// Provisional until each course is authored and checked against its level prefab.
-		[SerializeField] private bool coursesVerified = false;
-		[SerializeField, TableList] private CourseRules[] courses = CourseRules.CreateDefaults();
+		[SerializeField, MinValue(1)] private int version = 2;
 
 		public int Version => version;
-		public bool CoursesVerified => coursesVerified;
-		public ReadOnlySpan<CourseRules> Courses => courses;
 
 		[Header("Rewards")]
 		[SerializeField] private WinRewards winRewards = WinRewards.CreateDefault();
-		[SerializeField, TableList, RequiredListLength(7)] private Gift[] dailyGifts = Gift.CreateDefaults();
+		[SerializeField, TableList, RequiredListLength(1, int.MaxValue)] private Gift[] dailyGifts = Gift.CreateDefaults();
 
 		public WinRewards WinRewards => winRewards;
 		public ReadOnlySpan<Gift> DailyGifts => dailyGifts;

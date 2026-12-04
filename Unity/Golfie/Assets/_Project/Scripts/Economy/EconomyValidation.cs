@@ -1,6 +1,7 @@
 #if UNITY_EDITOR || GOLFIE_CLOUD
 using System;
 using System.Text.RegularExpressions;
+using Golfie.Courses;
 
 namespace Golfie.Economy
 {
@@ -9,36 +10,47 @@ namespace Golfie.Economy
 		internal static string RelationshipError(this Economy economy)
 		{
 			var club = economy.Club;
+			try
+			{
+				if (club.Count == 0 || !(club.Growth >= 1) || double.IsInfinity(club.Growth) || club.Tier(club.Count).Cost < 1)
+					return "Invalid club price curve.";
+			}
+			catch (ArithmeticException)
+			{
+				return "Check the largest club price.";
+			}
+			return CatalogError(economy.Shop);
+		}
+
+		internal static string RelationshipError(this Economy economy, CourseCatalog courses)
+		{
+			if (courses == null)
+				return "Missing course catalog.";
+			string error = economy.RelationshipError() ?? courses.RelationshipError();
+			if (error != null)
+				return error;
+
 			var rewards = economy.WinRewards;
 			int slots = rewards.Album.StickerSlots;
 			StickerSet assigned = default;
 			try
 			{
-				if (club.Count == 0 || !(club.Growth >= 1) || double.IsInfinity(club.Growth) || club.Tier(club.Count).Cost < 1)
-					return "Invalid club price curve.";
-
-				foreach (CourseRules course in economy.Courses)
+				for (int i = 0; i < courses.Count; i++)
 				{
-					if (course.TwoStarsRemaining < 1 || course.ThreeStarsRemaining <= course.TwoStarsRemaining ||
-						course.MoveLimit <= course.ThreeStarsRemaining || course.CoinPickups < 0)
-						return "Check the move limits, star thresholds and pickups.";
+					var course = courses[i];
+					var stickers = new StickerSet(course.AvailableStickerBits);
+					if (stickers.Count > 3 || !stickers.Fits(slots))
+						return "Assign each course 1-3 stickers from the album.";
 
-					var stickers = new StickerSet(course.StickerBits);
-					if (stickers.Count is < 1 or > 3 || !stickers.Fits(slots) || (assigned.Bits & stickers.Bits) != 0)
-						return "Assign each course 1–3 unique stickers from the album.";
-
-					rewards.ForWin(3, course.CoinPickups, true, assigned, stickers);
+					rewards.ForWin(3, course.AvailableCoinPickups, true, assigned, stickers);
 					assigned = assigned.Union(stickers);
 				}
 			}
 			catch (ArithmeticException)
 			{
-				return "Check the largest club price, course payout and album page size.";
+				return "Check the largest course payout and album page size.";
 			}
-			if (economy.Courses.IsEmpty || assigned.Count != slots)
-				return "Every album sticker must belong to a course.";
-
-			return CatalogError(economy.Shop);
+			return assigned.Count == slots ? null : "Every album sticker must belong to a course.";
 		}
 
 		private static string CatalogError(ShopCatalog shop)

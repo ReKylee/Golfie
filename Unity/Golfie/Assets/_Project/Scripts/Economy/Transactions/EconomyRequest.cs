@@ -24,7 +24,7 @@ namespace Golfie.Economy
         public int RulesVersion { get; }
         public EconomyAction Action { get; }
         public Guid AttemptId { get; }
-        public int Course { get; }
+        public int CourseId { get; }
         public int RemainingMoves { get; }
         public int CoinPickups { get; }
         public int StickerBits { get; }
@@ -34,7 +34,7 @@ namespace Golfie.Economy
 
         [JsonConstructor]
         public EconomyRequest(Guid requestId, long expectedRevision, int rulesVersion, EconomyAction action,
-            Guid attemptId = default, int course = 0, int remainingMoves = 0, int coinPickups = 0,
+            Guid attemptId = default, int courseId = 0, int remainingMoves = 0, int coinPickups = 0,
             int stickerBits = 0, int tier = 0, string purchaseId = null, string evidenceHash = null)
         {
             RequestId = requestId;
@@ -42,7 +42,7 @@ namespace Golfie.Economy
             RulesVersion = rulesVersion;
             Action = action;
             AttemptId = attemptId;
-            Course = course;
+            CourseId = courseId;
             RemainingMoves = remainingMoves;
             CoinPickups = coinPickups;
             StickerBits = stickerBits;
@@ -54,7 +54,7 @@ namespace Golfie.Economy
         internal bool Valid =>
             RequestId != Guid.Empty && ExpectedRevision >= 0 && RulesVersion > 0 &&
             Action >= EconomyAction.Begin && Action <= EconomyAction.Upgrade &&
-            (Action == EconomyAction.Begin || Course == 0) &&
+            (Action == EconomyAction.Begin ? CourseId > 0 : CourseId == 0) &&
             (Action == EconomyAction.Win || (RemainingMoves == 0 && CoinPickups == 0 && StickerBits == 0)) &&
             (Action == EconomyAction.Upgrade || Tier == 0) &&
             (Action == EconomyAction.Buy
@@ -67,14 +67,14 @@ namespace Golfie.Economy
         {
             using var bytes = new MemoryStream();
             using var writer = new BinaryWriter(bytes, new UTF8Encoding(false, true));
-            writer.Write("Golfie.Economy/v1");
+            writer.Write("Golfie.Economy/v2");
             writer.Write(playerId);
             writer.Write(RequestId.ToByteArray());
             writer.Write(ExpectedRevision);
             writer.Write(RulesVersion);
             writer.Write((int)Action);
             writer.Write(AttemptId.ToByteArray());
-            writer.Write(Course);
+            writer.Write(CourseId);
             writer.Write(RemainingMoves);
             writer.Write(CoinPickups);
             writer.Write(StickerBits);

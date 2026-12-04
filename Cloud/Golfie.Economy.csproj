@@ -4,10 +4,12 @@
     <DefineConstants>$(DefineConstants);GOLFIE_CLOUD</DefineConstants>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Economy>../Unity/Golfie/Assets/_Project/Scripts/Economy</Economy>
+    <Courses>../Unity/Golfie/Assets/_Project/Scripts/Courses</Courses>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="$(Economy)/**/*.cs"
-             Exclude="$(Economy)/EconomyConfig.cs" />
+             Exclude="$(Economy)/EconomyConfig.cs;$(Economy)/Rewards/DailyReward/**/*.cs" />
+    <Compile Include="$(Courses)/**/*.cs" Exclude="$(Courses)/CourseConfig.cs" />
   </ItemGroup>
 </Project>

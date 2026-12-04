@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Golfie.Courses;
 using NUnit.Framework;
 using Sirenix.OdinValidator.Editor;
 using UnityEditor;
@@ -12,35 +13,42 @@ namespace Golfie.Economy.Tests
 	public class EconomyConfigTests
 	{
 		private EconomyConfig _config;
+		private CourseConfig _courses;
 
 		[OneTimeSetUp]
 		public void Load()
 		{
 			_config = AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Config/EconomyConfig.asset");
+			_courses = AssetDatabase.LoadAssetAtPath<CourseConfig>("Assets/_Project/Config/CourseConfig.asset");
 			Assert.That(_config, Is.Not.Null);
+			Assert.That(_courses, Is.Not.Null);
 		}
 
 		[Test]
-		public void ShippedEconomyPassesOdinValidation()
+		public void ShippedCoursesAndEconomyPassValidation()
 		{
 			using var runner = new OdinValidationRunner();
-			foreach (var batch in runner.ValidateObject(_config))
+			foreach (var batch in runner.ValidateObject(_config).Concat(runner.ValidateObject(_courses)))
 				if (batch.ErrorCount > 0)
 					Assert.Fail($"{batch.Path} {batch.HighestSeverityResult.Message}");
+			Assert.That(_config.Economy.RelationshipError(_courses.Courses), Is.Null);
 		}
 
-		[TestCase("progression.Growth", 0)]
-		[TestCase("shop.offers.Array.data[0].value.ResourceId", "missing_skin")]
-		[TestCase("shop.offers.Array.data[0].value.ResourceId", ShopOffer.CoinsId)]
-		[TestCase("shop.offers.Array.data[0].key", "club_10")]
-		[TestCase("courses.Array.data[1].StickerBits", 1)]
+		[TestCase("economy.progression.Growth", 0)]
+		[TestCase("economy.shop.offers.Array.data[0].value.ResourceId", "missing_skin")]
+		[TestCase("economy.shop.offers.Array.data[0].value.ResourceId", ShopOffer.CoinsId)]
+		[TestCase("economy.shop.offers.Array.data[0].key", "club_10")]
+		[TestCase("courses.entries.Array.data[1].availableStickerBits", 1)]
+		[TestCase("courses.entries.Array.data[1].id", 101)]
+		[TestCase("courses.entries.Array.data[1].address", "courses/101")]
 		public void OdinFlagsInvalidAuthoredData(string path, object value)
 		{
-			var config = Object.Instantiate(_config);
+			ScriptableObject config = path.StartsWith("courses.", StringComparison.Ordinal)
+				? Object.Instantiate(_courses) : Object.Instantiate(_config);
 			try
 			{
 				using var serialized = new SerializedObject(config);
-				serialized.FindProperty("economy." + path).boxedValue = value;
+				serialized.FindProperty(path).boxedValue = value;
 				serialized.ApplyModifiedPropertiesWithoutUndo();
 
 				using var runner = new OdinValidationRunner();
@@ -56,30 +64,63 @@ namespace Golfie.Economy.Tests
 		public void NewAssetsMatchTheShippedDefaults()
 		{
 			EconomyConfig fresh = ScriptableObject.CreateInstance<EconomyConfig>();
+			CourseConfig freshCourses = ScriptableObject.CreateInstance<CourseConfig>();
 			try
 			{
 				Assert.That(JsonUtility.ToJson(fresh.Economy), Is.EqualTo(JsonUtility.ToJson(_config.Economy)));
+				Assert.That(JsonUtility.ToJson(freshCourses.Courses), Is.EqualTo(JsonUtility.ToJson(_courses.Courses)));
 			}
 			finally
 			{
 				Object.DestroyImmediate(fresh);
+				Object.DestroyImmediate(freshCourses);
 			}
 		}
 
 		[Test]
-		public void VersionedConfigRoundTripsOffersCoursesAndRanks()
+		public void EconomyAndCoursesRoundTripIndependently()
 		{
 			Economy economy = _config.Economy;
 			string json = JsonUtility.ToJson(economy);
 			Assert.That(JsonUtility.ToJson(_config), Is.EqualTo("{\"economy\":" + json + "}"), "All authored fields must belong to Economy.");
 			Economy copy = JsonUtility.FromJson<Economy>(json);
 			Assert.That(copy.Version, Is.EqualTo(economy.Version));
-			Assert.That(copy.CoursesVerified, Is.False);
-			Assert.That(copy.Courses[0].StickerBits, Is.EqualTo(economy.Courses[0].StickerBits));
+			string catalog = JsonUtility.ToJson(_courses.Courses);
+			Assert.That(JsonUtility.ToJson(_courses), Is.EqualTo("{\"courses\":" + catalog + "}"));
+			var courses = JsonUtility.FromJson<CourseCatalog>(catalog);
+			Assert.That(courses.Find(courses[0].Id), Is.SameAs(courses[0]));
+			Assert.That(courses[0].Verified, Is.False);
+			Assert.That(courses[0].AvailableStickerBits, Is.EqualTo(_courses.Courses[0].AvailableStickerBits));
 			Assert.That(copy.Shop.FindOffer("club_10"), Is.EqualTo(economy.Shop.FindOffer("club_10")));
 			Assert.That(copy.Club.Tier(10), Is.EqualTo(economy.Club.Tier(10)));
 			Assert.That(copy.Progression.Evaluate(140), Is.EqualTo(economy.Progression.Evaluate(140)));
 			Assert.That(copy.Progression.Evaluate(32000), Is.EqualTo(economy.Progression.Evaluate(32000)));
+		}
+
+		[Test]
+		public void MovingACourseKeepsItsIdentityAndChangesTheUnlockOrder()
+		{
+			var config = Object.Instantiate(_courses);
+			try
+			{
+				var original = _courses.Courses[0];
+				Assert.That(config.Courses.Find(original.Id).Previous, Is.Null);
+				using var serialized = new SerializedObject(config);
+				serialized.FindProperty("courses.entries").MoveArrayElement(0, 1);
+				serialized.ApplyModifiedPropertiesWithoutUndo();
+
+				var courses = config.Courses;
+				var moved = courses.Find(original.Id);
+				Assert.That(moved, Is.SameAs(courses[1]));
+				Assert.That(moved.Previous, Is.SameAs(courses[0]));
+				Assert.That(courses[1].Address, Is.EqualTo(original.Address));
+				Assert.That(courses[1].AvailableStickerBits, Is.EqualTo(original.AvailableStickerBits));
+				Assert.That(courses[0].Id, Is.EqualTo(_courses.Courses[1].Id));
+			}
+			finally
+			{
+				Object.DestroyImmediate(config);
+			}
 		}
 
 		[Test]

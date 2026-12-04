@@ -10,7 +10,7 @@ namespace Golfie.Economy
     public readonly struct AttemptState
     {
         public Guid Id { get; }
-        public int Course { get; }
+        public int CourseId { get; }
         public int RulesVersion { get; }
         public long StartedAt { get; }
         public int Continues { get; }
@@ -19,12 +19,12 @@ namespace Golfie.Economy
         public string EvidenceHash { get; }
 
         [JsonConstructor]
-        public AttemptState(Guid id, int course, int rulesVersion,
+        public AttemptState(Guid id, int courseId, int rulesVersion,
             long startedAt, int continues = default, int undos = default,
             bool magnetActive = default, string evidenceHash = default)
         {
             Id = id;
-            Course = course;
+            CourseId = courseId;
             RulesVersion = rulesVersion;
             StartedAt = startedAt;
             Continues = continues;
@@ -34,12 +34,12 @@ namespace Golfie.Economy
         }
 
         internal AttemptState Continue(string evidence) =>
-            new(Id, Course, RulesVersion, StartedAt, checked(Continues + 1), Undos, MagnetActive, evidence);
+            new(Id, CourseId, RulesVersion, StartedAt, checked(Continues + 1), Undos, MagnetActive, evidence);
 
         internal AttemptState Undo(string evidence) =>
-            new(Id, Course, RulesVersion, StartedAt, Continues, checked(Undos + 1), MagnetActive, evidence);
+            new(Id, CourseId, RulesVersion, StartedAt, Continues, checked(Undos + 1), MagnetActive, evidence);
 
         internal AttemptState ActivateMagnet(string evidence) =>
-            new(Id, Course, RulesVersion, StartedAt, Continues, Undos, true, evidence);
+            new(Id, CourseId, RulesVersion, StartedAt, Continues, Undos, true, evidence);
     }
 }

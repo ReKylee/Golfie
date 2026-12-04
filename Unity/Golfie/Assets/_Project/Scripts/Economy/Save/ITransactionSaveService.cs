@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Golfie.Economy;
+using Golfie.Courses;
 
 #if !GOLFIE_CLOUD
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Services")]
@@ -23,7 +24,7 @@ namespace Golfie.Save
         /// Fetch the receipt and the keys needed by the request. A null request refreshes
         /// only the receipt after a conflict. Local keys are already available.
         /// </summary>
-        ValueTask PrepareAsync(EconomyRequest? request, Golfie.Economy.Economy rules) => default;
+        ValueTask PrepareAsync(EconomyRequest? request, Golfie.Economy.Economy rules, CourseCatalog courses) => default;
 
         /// <summary>
         /// Apply changed progress and its receipt only if the revision still matches.

@@ -2,30 +2,38 @@ using System.IO;
 using System.Runtime.Serialization.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Golfie.Courses;
 
 namespace Golfie.Economy;
 
 // Load once per approved rules version. Never populate missing fields from client defaults.
 public static class EconomyReader
 {
-    public static Economy FromJson(string json)
+    public static (Economy Economy, CourseCatalog Courses) FromJson(string economyJson, string coursesJson)
     {
-        var root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false });
+        var options = new JsonDocumentOptions { AllowDuplicateProperties = false };
+        var root = JsonNode.Parse(economyJson, documentOptions: options);
         var shop = Required(root, "shop").AsObject();
         ConvertDictionary(shop, "skins");
         ConvertDictionary(shop, "offers");
 
+        var economy = Deserialize<Economy>(root);
+        var courses = Deserialize<CourseCatalog>(JsonNode.Parse(coursesJson, documentOptions: options));
+        Validate(economy, courses);
+        return (economy, courses);
+    }
+
+    private static T Deserialize<T>(JsonNode root)
+    {
         // The [Serializable] contract requires all serialized fields, including private ones.
-        var serializer = new DataContractJsonSerializer(typeof(Economy),
+        var serializer = new DataContractJsonSerializer(typeof(T),
             new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
         using var stream = new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(root));
-        var economy = (Economy)serializer.ReadObject(stream);
-        Validate(economy);
-        return economy;
+        return (T)(serializer.ReadObject(stream) ?? throw new InvalidDataException($"Missing {typeof(T).Name}."));
     }
 
     // Published JSON can bypass Inspector constraints. Check it once before accepting the catalog.
-    private static void Validate(Economy economy)
+    private static void Validate(Economy economy, CourseCatalog courses)
     {
         var curve = economy.Progression;
         if (economy.Version < 1 || curve.InitialRequirement < 1 || curve.Growth < 1 ||
@@ -43,8 +51,8 @@ public static class EconomyReader
             rewards.Coins.TwoStars < rewards.Coins.OneStar || rewards.Coins.ThreeStars < rewards.Coins.TwoStars)
             throw new InvalidDataException("Invalid album or level payouts.");
 
-        if (economy.DailyGifts.Length != 7)
-            throw new InvalidDataException("The daily gift must have seven payouts.");
+        if (economy.DailyGifts.IsEmpty)
+            throw new InvalidDataException("Configure at least one daily gift.");
         foreach (var gift in economy.DailyGifts)
             if (gift.Coins < 0 || gift.Diamonds < 0 || (gift.Coins == 0 && gift.Diamonds == 0))
                 throw new InvalidDataException("Invalid daily gift payout.");
@@ -76,7 +84,7 @@ public static class EconomyReader
             shop.WeekendSkinDiscountPercent is < 0 or > 100 || shop.WeekendBundleBonusPercent < 0)
             throw new InvalidDataException("Invalid shop promotions or Diamond packs.");
 
-        if (economy.RelationshipError() is string error)
+        if (economy.RelationshipError(courses) is string error)
             throw new InvalidDataException(error);
     }
 

@@ -18,7 +18,7 @@ internal static class IntegrityChecks
         using var client = new HttpClient(google);
         var verifier = new PlayIntegrityVerifier(client, Package, new byte[32], new long[] { 12 });
         var request = new EconomyRequest(Guid.NewGuid(), 0, 1, EconomyAction.DailyGift);
-        var attempt = new AttemptState(Guid.NewGuid(), 0, 1, 0);
+        var attempt = new AttemptState(Guid.NewGuid(), 101, 1, 0);
 
         async Task Check(bool expected, Action<JsonNode>? change = null)
         {

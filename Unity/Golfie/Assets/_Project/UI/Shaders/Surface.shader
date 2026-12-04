@@ -1,11 +1,11 @@
-// One procedural shader for every clubhouse material: leather, card stock, brass, enamel,
-// grass, sand, water, holes and soft shadows. Use it on an Image without a sprite; the shape,
-// relief, grain, stitching and outline come from the material, the colour from the Image.
+// Use on a sprite-less Image. The material defines the shape, relief and finish.
+// Add PositionAsUV1 to a centred Image to preserve its local measurements during animation.
 Shader "Golfie/UI/Surface"
 {
     Properties
     {
         [PerRendererData] _MainTex ("Unused", 2D) = "white" {}
+        [HideInInspector] [NoScaleOffset] [NonModifiableTextureData] _NoiseTex ("Grain", 2D) = "gray" {}
         _Color ("Tint", Color) = (1,1,1,1)
 
         [Header(Shape)]
@@ -76,9 +76,13 @@ Shader "Golfie/UI/Surface"
             #pragma multi_compile_local _ UNITY_UI_ALPHACLIP
             #pragma shader_feature_local _GRAIN_NONE _GRAIN_PAPER _GRAIN_LEATHER _GRAIN_METAL _GRAIN_FELT
 
-            #include "GolfieUI.cginc"
+            #include "UnityCG.cginc"
+            #include "UnityUI.cginc"
 
+            float4 _ClipRect;
+            int _UIVertexColorAlwaysGammaSpace;
             half4 _Color;
+            sampler2D _NoiseTex;
             float _Shape, _Radius, _Softness;
             float _Bevel, _BevelStrength, _Occlusion, _Gradient, _Sheen, _Specular, _Gloss;
             float4 _LightDir;
@@ -86,22 +90,93 @@ Shader "Golfie/UI/Surface"
             half4 _StitchColor, _OutlineColor;
             float _StitchInset, _StitchWidth, _StitchDash, _Outline;
 
-            v2f vert(appdata_t v) { return GolfieVert(v, _Color); }
-
-            float Shape(float2 p, float2 halfSize, float radius)
+            struct v2f
             {
-                return _Shape > 0.5 ? SdEllipse(p, halfSize) : SdRoundBox(p, halfSize, radius);
+                float4 vertex : SV_POSITION;
+                half4 color : COLOR;
+                float2 uv : TEXCOORD0;
+                float2 canvas : TEXCOORD1;
+                float2 size : TEXCOORD2;
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            v2f vert(appdata_full v)
+            {
+                v2f o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.vertex = UnityObjectToClipPos(v.vertex);
+                o.canvas = v.vertex.xy;
+                o.uv = v.texcoord.xy;
+                // PositionAsUV1 supplies untransformed corners. Ordinary Images send zero.
+                o.size = 2 * abs(v.texcoord1.xy);
+                if (_UIVertexColorAlwaysGammaSpace && !IsGammaSpace())
+                    v.color.rgb = UIGammaToLinear(v.color.rgb);
+                o.color = v.color * _Color;
+                return o;
+            }
+
+            // Reuse the ellipse gradient or corner offset when lighting the bevel.
+            float ShapeDistance(float2 p, float2 halfSize, float radius, out float2 rim)
+            {
+                if (_Shape > 0.5)
+                {
+                    float2 unit = p / halfSize;
+                    rim = unit / halfSize;
+                    float k = length(unit);
+                    float gradient = length(rim);
+                    return gradient > 1e-8 ? k * (k - 1) / gradient : -min(halfSize.x, halfSize.y);
+                }
+
+                rim = abs(p) - halfSize + radius;
+                return length(max(rim, 0)) + min(max(rim.x, rim.y), 0) - radius;
+            }
+
+            // Walk one quadrant from the top to the side and mirror it. Whole repeats
+            // per half-perimeter join cleanly at the axes, even on a pill or an ellipse.
+            float StitchPhase(float2 p, float2 halfSize, float radius)
+            {
+                float2 h = max(halfSize - _StitchInset, 0.5);
+                float quarter, along;
+                if (_Shape > 0.5)
+                {
+                    float2 q = abs(p) / h;
+                    float k = (h.x - h.y) / (h.x + h.y);
+                    quarter = UNITY_HALF_PI * (h.x + h.y) * 0.5 * (1 + k * k * 0.25);
+                    // First harmonic of ellipse arc length, exact for a circle.
+                    along = (atan2(q.x, q.y) + k * q.x * q.y / max(dot(q, q), 1e-5)) * UNITY_INV_HALF_PI;
+                }
+                else
+                {
+                    float r = max(0, radius - _StitchInset);
+                    float2 side = h - r;
+                    float2 q = abs(p) - side;
+                    quarter = side.x + side.y + r * UNITY_HALF_PI;
+                    UNITY_BRANCH
+                    if (min(q.x, q.y) > 0)
+                        along = side.x + r * atan2(q.x, q.y);
+                    else
+                        along = q.x < q.y ? abs(p.x) : quarter - abs(p.y);
+                    along /= quarter;
+                }
+                float repeats = max(1, floor(2 * quarter / _StitchDash + 0.5));
+                return abs(frac(along * repeats * 0.5) - 0.5);
             }
 
             half4 frag(v2f i) : SV_Target
             {
-                float2 axisU, axisV;
-                float2 size = RectAxes(i.uv, i.local.xy, axisU, axisV);
-                float px = PixelSize(i.local.xy);
+                // Screen-aligned canvas with rotating UI quads. UV gradients give the
+                // screen length of each edge without inverting the full transform.
+                float2 ux = ddx(i.uv), uy = ddy(i.uv);
+                float2 dx = ddx(i.canvas), dy = ddy(i.canvas);
+                float2 pixels = rsqrt(max(ux * ux + uy * uy, 1e-12));
+                float2 size = i.size.x > 0 ? i.size : pixels * length(dx);
+                float px = max(size.x / pixels.x, 1e-4);
                 float2 halfSize = max(size * 0.5 - _Softness, 0.5);
                 float2 p = (i.uv - 0.5) * size;
                 float radius = min(_Radius, min(halfSize.x, halfSize.y));
-                float d = Shape(p, halfSize, radius);
+                float2 rim;
+                float d = ShapeDistance(p, halfSize, radius, rim);
 
                 float coverage = _Softness > 0
                     ? 1 - smoothstep(-_Softness, _Softness, d)
@@ -109,45 +184,59 @@ Shader "Golfie/UI/Surface"
 
                 half3 col = i.color.rgb;
 
-                // Relief: tilt the surface along the distance gradient inside the bevel and light it from the top left.
-                float e = 0.75;
-                float2 g = float2(Shape(p + float2(e, 0), halfSize, radius) - Shape(p - float2(e, 0), halfSize, radius),
-                                  Shape(p + float2(0, e), halfSize, radius) - Shape(p - float2(0, e), halfSize, radius));
-                g /= max(length(g), 1e-5);
-                g = g.x * axisU + g.y * axisV; // into canvas space, so rotated elements keep the screen's light
                 float t = saturate(-d / max(_Bevel, 1e-3));
-                float2 tilt = g * cos(t * 1.5708) * _BevelStrength;
-                float lit = dot(tilt, normalize(_LightDir.xy));
-                col *= 1 + lit * 0.55;
+                half highlight = 0;
+                UNITY_BRANCH
+                if (_BevelStrength != 0 && t < 1 && coverage > 0)
+                {
+                    if (_Shape <= 0.5)
+                        rim = sign(p) * (max(rim.x, rim.y) > 0 ? max(rim, 0) : step(rim.yx, rim));
+                    float2 g = rim * rsqrt(max(dot(rim, rim), 1e-20));
+                    // Keep the light in canvas space when a plate rotates.
+                    float2 light = (ux * dot(dx, _LightDir.xy) + uy * dot(dy, _LightDir.xy)) * pixels;
+                    float lit = dot(g, normalize(light))
+                              * cos(t * UNITY_HALF_PI) * _BevelStrength;
+                    col *= 1 + lit * 0.55;
+                    if (_Specular != 0)
+                        highlight = _Specular * pow(saturate(lit), _Gloss);
+                }
                 col *= lerp(1 - _Occlusion, 1, t);
                 col *= 1 + (i.uv.y - 0.5) * 2 * _Gradient;
-                col *= 1 + _Sheen * (exp(-Sq((i.uv.y - 0.72) * 5)) * 0.8 - (1 - i.uv.y) * 0.4);
-                col += _Specular * pow(saturate(lit), _Gloss);
+                if (_Sheen != 0)
+                {
+                    float sheen = (i.uv.y - 0.72) * 5;
+                    col *= 1 + _Sheen * (exp(-sheen * sheen) * 0.8 - (1 - i.uv.y) * 0.4);
+                }
+                col += highlight;
 
-                #if defined(_GRAIN_PAPER)
-                    float paper = Fbm(p / _GrainScale) - 0.47 + (ValueNoise(p * float2(1.0, 0.15) / _GrainScale) - 0.5) * 0.5;
-                    col *= 1 + paper * _GrainStrength;
-                #elif defined(_GRAIN_LEATHER)
-                    float pebble = (0.42 - Cells(p / _GrainScale)) * 0.9 + (Fbm(p / (_GrainScale * 7)) - 0.47) * 0.6;
-                    col *= 1 + pebble * _GrainStrength;
-                #elif defined(_GRAIN_METAL)
-                    float brushed = ValueNoise(p * float2(0.03, 1) / _GrainScale) + ValueNoise(p * float2(0.008, 0.25) / _GrainScale) - 1;
-                    col *= 1 + brushed * _GrainStrength;
-                #elif defined(_GRAIN_FELT)
-                    float felt = ValueNoise(p / _GrainScale) * 0.6 + ValueNoise(p / (_GrainScale * 0.4)) * 0.4 - 0.5;
-                    col *= 1 + felt * _GrainStrength;
+                #if defined(_GRAIN_PAPER) || defined(_GRAIN_LEATHER) || defined(_GRAIN_METAL) || defined(_GRAIN_FELT)
+                    // Grain.tif packs fine grain, broad variation and leather cells.
+                    // Subtract the weighted channel means (0.5, 0.47, 0.42).
+                    float2 uv = p / (64 * _GrainScale);
+                    #if defined(_GRAIN_PAPER)
+                        half grain = tex2D(_NoiseTex, uv * 2).g + tex2D(_NoiseTex, uv * float2(1, 0.15)).r * 0.5h - 0.72h;
+                    #elif defined(_GRAIN_LEATHER)
+                        half grain = tex2D(_NoiseTex, uv / 3.5).g * 0.6h - tex2D(_NoiseTex, uv).b * 0.9h + 0.096h;
+                    #elif defined(_GRAIN_METAL)
+                        half grain = tex2D(_NoiseTex, uv * float2(0.03, 1)).r + tex2D(_NoiseTex, uv * float2(0.008, 0.25)).r - 1;
+                    #elif defined(_GRAIN_FELT)
+                        half grain = lerp(tex2D(_NoiseTex, uv).r, tex2D(_NoiseTex, uv * 2.5).r, 0.4h) - 0.5h;
+                    #endif
+                    col *= 1 + grain * _GrainStrength;
                 #endif
 
-                if (_StitchWidth > 0)
+                float band = abs(d + _StitchInset) - _StitchWidth * 0.5;
+                UNITY_BRANCH
+                if (_StitchWidth > 0 && band < 1.2 + 0.5 * px)
                 {
-                    // Distance along the edge: the box uses the nearer side, the ellipse its angle.
-                    float along = _Shape > 0.5
-                        ? atan2(p.y, p.x) * (halfSize.x + halfSize.y) * 0.5
-                        : (abs(p.x) - halfSize.x > abs(p.y) - halfSize.y ? p.y : p.x);
-                    float f = abs(frac(along / max(_StitchDash, 1e-3)) - 0.5);
-                    float dash = _StitchDash > 0 ? saturate((0.3 - f) * _StitchDash / px) : 1;
-                    float thread = _StitchDash > 0 ? 0.75 + 0.35 * saturate(1 - f / 0.3) : 1;
-                    float band = abs(d + _StitchInset) - _StitchWidth * 0.5;
+                    half dash = 1, thread = 1;
+                    UNITY_BRANCH
+                    if (_StitchDash > 0)
+                    {
+                        float f = StitchPhase(p, halfSize, radius);
+                        dash = saturate((0.3 - f) * _StitchDash / px);
+                        thread = 0.75 + 0.35 * saturate(1 - f / 0.3);
+                    }
                     col *= 1 - 0.3 * saturate(0.5 - (band - 1.2) / px) * dash;
                     col = lerp(col, _StitchColor.rgb * thread, saturate(0.5 - band / px) * dash * _StitchColor.a);
                 }
@@ -158,7 +247,14 @@ Shader "Golfie/UI/Surface"
                     col = lerp(col, _OutlineColor.rgb, edge * _OutlineColor.a);
                 }
 
-                return GolfieFinish(half4(col, coverage * i.color.a), i);
+                half alpha = coverage * i.color.a;
+                #ifdef UNITY_UI_CLIP_RECT
+                alpha *= UnityGet2DClipping(i.canvas, _ClipRect);
+                #endif
+                #ifdef UNITY_UI_ALPHACLIP
+                clip(alpha - 0.001);
+                #endif
+                return half4(col * alpha, alpha);
             }
         ENDCG
         }

@@ -22,8 +22,8 @@ Shader "Golfie/UI/Iris"
         {
             CGPROGRAM
             #pragma vertex vert
-#pragma fragment frag
-#include "UnityCG.cginc"
+            #pragma fragment frag
+            #include "UnityCG.cginc"
 
             float4 _Circle;
             float _Radius;

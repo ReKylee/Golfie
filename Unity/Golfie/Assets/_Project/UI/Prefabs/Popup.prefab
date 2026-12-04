@@ -337,6 +337,7 @@ GameObject:
   - component: {fileID: 883138144507100522}
   - component: {fileID: 1821918992007787817}
   - component: {fileID: 1775356562033631536}
+  - component: {fileID: 697173172954673217}
   m_Layer: 5
   m_Name: Frame
   m_TagString: Untagged
@@ -401,6 +402,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &697173172954673217
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3798330052188022636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 020ee4c1798a3d243a4b8cbfee6cac2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.PositionAsUV1
 --- !u!1 &4003179992848313057
 GameObject:
   m_ObjectHideFlags: 0
@@ -683,6 +696,7 @@ GameObject:
   - component: {fileID: 247520852598594139}
   - component: {fileID: 725291041971980488}
   - component: {fileID: 6512963969405750764}
+  - component: {fileID: 697173172954673218}
   m_Layer: 5
   m_Name: Page
   m_TagString: Untagged
@@ -747,6 +761,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &697173172954673218
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5924129854040906725}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 020ee4c1798a3d243a4b8cbfee6cac2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.PositionAsUV1
 --- !u!1 &6038597955063982874
 GameObject:
   m_ObjectHideFlags: 0

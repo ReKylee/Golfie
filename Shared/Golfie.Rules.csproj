@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);GOLFIE_CLOUD</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Golfie.Backend" />
+    <InternalsVisibleTo Include="Golfie.Economy.Checks" />
+    <InternalsVisibleTo Include="Golfie.Local" />
+    <InternalsVisibleTo Include="Golfie.Server" />
+  </ItemGroup>
+</Project>

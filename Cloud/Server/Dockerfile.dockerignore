@@ -1,0 +1,11 @@
+**
+!Cloud/Directory.Packages.props
+!Cloud/Backend/**/*.cs
+!Cloud/Backend/Golfie.Backend.csproj
+!Cloud/Server/**/*.cs
+!Cloud/Server/Golfie.Server.csproj
+!Shared/Golfie.Rules.csproj
+!Shared/*.cs
+!Shared/Rules/**/*.cs
+**/bin
+**/obj

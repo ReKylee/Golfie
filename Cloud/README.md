@@ -1,97 +1,127 @@
-# Golfie economy on UGS
+# Golfie backend
 
-The local game runs on a device controlled by the player. Keep its saves separate from live accounts. A patched build can change what the player sees and what the app submits. Only transactions accepted by the backend should affect online balances, ownership, progression or leaderboards.
+[Architecture and cost comparison](Architecture.md) includes the service diagrams, developer reports and storage decisions. The [GDD](../Golfie_GDD/sections/08-technical.typ) proposes Cloud Code. This implementation runs its transaction logic in a portable .NET library and uses ASP.NET Core as the host. Unity Authentication, Remote Config and protected Cloud Save remain part of the design.
 
-## Client responsibilities
+## Build and verify
 
-ISaveService.Load reads typed keys for preferences and confirmed progress, including the latest receipt. Save only accepts preference keys and stages their values for FlushAsync. Neither operation makes a network request. IConfigService exposes each configuration through a typed, read-only property. ScriptableObjectConfigService supplies the bundled economy and course catalog. IEconomyService submits commands. The UI reads player data from the save service and listens for ProgressChanged after a successful commit.
+The [backend](Backend/Golfie.Backend.csproj) references [Golfie.Rules](../Shared/Golfie.Rules.csproj). Unity compiles the same rules from a [local package](../Shared/Rules). Both .NET and [Docker](Server/Dockerfile.dockerignore) can build the server with only `Cloud` and `Shared` present.
 
-An online client should hydrate confirmed values on sign-in, apply server-confirmed changes once per revision and refresh from the server on gaps. Serve UI reads from that cache. Keep online `ITransactionSaveService` writes on the server. The offline demo implements both save and transaction interfaces on a single PlayerPrefs instance.
+Changes confined to the game need no server build or deployment. Approve new Android version codes through `GOLFIE_PLAY_VERSIONS_FILE`. Publish compatible tuning and course data as a rules release. Rebuild and deploy when the server needs changed logic or a new contract.
 
-## Course definitions and progress
+Run from the repository root with .NET 10 and NuGet access.
 
-`CourseCatalog` lists courses in map order. Each `Course` defines a stable ID, a playable content address, move and star thresholds, collectible limits and verification status. The addresses reserve names for future Addressables. Keep the course ID when changing map order or moving a playable asset. Use a new rules version when publishing changes.
+```sh
+dotnet build Cloud/Server -c Release
+dotnet run --project Cloud/Checks -c Release
+dotnet run --project Cloud/Checks -c Release -- economy.json courses.json
+docker build -f Cloud/Server/Dockerfile -t golfie .
+```
 
-`Begin` supplies a stable course ID. The server looks up the course and its predecessor in the approved catalog. The first course is open. For later courses, Cloud Save reads both best scores in one request. A player can replay a completed course even if its position changes. A win uses the course ID from the protected attempt.
+The checks use signed test tokens, a loopback HTTP host, SQLite and simulated Unity and Google responses. Test doubles and SQLite stay outside the serving image.
 
-`SaveKeys.Course(id).BestStars` is a single integer field. The batch includes it only when the score improves. Sticker ownership stays in the shared album. The map can show which stickers a player found on each course by intersecting ownership with the course's sticker set. No serialized course or catalog is written to player storage.
+To run the [PostgreSQL checks](Checks/Server/PostgresChecks.cs), point `GOLFIE_TEST_DATABASE` at an **empty disposable** database named `golfie_test`. The checks create the tables from the EF model and leave test rows in place.
 
-## Shared code
+## Local purchases
 
-Run the offline protocol checks with `dotnet run --project Cloud/Checks/Golfie.Economy.Checks.csproj`. To check an exported release, append `-- economy.json courses.json`. The checks simulate provider responses. They make no network requests.
+The Windows Editor and [Play Mode](../README.md#local-purchases) use the same test wallet. Starting the loopback server exports the current rules. Only the simulator approves provisional courses for test rewards. `Library/GolfieLocal` holds the SQLite ledger and per-player JSON caches. Never import test data into live accounts. Unity Edit Mode tests named `LocalPurchase` cover rejection, concurrency and redelivery after a restart.
 
-Build the library with `dotnet build Cloud/Golfie.Economy.csproj` from the repository root. It includes the shared transaction code, `CloudSaveTransactions` and `PlayIntegrityVerifier`. No endpoints or credentials are deployed. The local demo verifier is restricted to the Editor or a player explicitly built with GOLFIE_DEMO. Never enable `GOLFIE_DEMO` in production.
+## Deploy by role
 
-- Send an `EconomyRequest` with a unique ID, `ExpectedRevision` and `RulesVersion`. Keep the original command until its outcome is known. The authenticated host supplies the store, rules, course catalog, verifier and clock to `EconomyAuthority`.
-- The state retains the active attempt and latest receipt. An exact retry of the last committed command returns its receipt. An older request is stale and cannot change state. Reconcile against confirmed state before starting a new action. Do not silently resubmit a stale command at a newer revision.
+Use separate credentials for database setup, publication and serving. The `schema` command prints SQL without connecting to a database or reading credentials. Set secrets for the other commands through a secret manager. Never include them in a Unity build, image, URL or command line.
 
-## Planned Remote Config workflow
-
-The Unity Remote Config and Deployment packages are not installed. Unity authors each definition separately. Export `JsonUtility.ToJson(config.Economy)` from `EconomyConfig` and `JsonUtility.ToJson(courseConfig.Courses)` from `CourseConfig`. The server calls `EconomyReader.FromJson(economyJson, coursesJson)` to validate both, including each course's sticker assignments against the album. The host must fetch both documents from the same approved release. Only the economy document carries the release version.
-
-1. Use Unity's [Remote Config and Deployment packages](https://docs.unity.com/en-us/remote-config/write-configuration/unity-editor) to publish the JSON settings `economy_v2` and `courses_v2` in the intended environment. In a [Remote Config file](https://docs.unity.com/en-us/remote-config/remote-config-files), put the objects under `entries.economy_v2` and `entries.courses_v2`. Publish a fresh pair whenever either document changes. Keep prior versions available for active attempts.
-2. For client display, [fetch settings](https://docs.unity.com/en-us/remote-config/code-integration) with `await RemoteConfigService.Instance.FetchConfigsAsync(userAttributes, appAttributes)` and read each object with `RemoteConfigService.Instance.appConfig.GetJson(key)`. Keep the bundled pair available for offline play.
-3. In a player-authenticated [Cloud Code module](https://docs.unity.com/en-us/cloud-code/modules/how-to-guides/unity-services-integration), use `IGameApiClient.RemoteConfigSettings.AssignSettingsGetAsync` to fetch both versioned settings in the authenticated project and environment. Pass both values to `EconomyReader.FromJson`. Reject a missing document or an economy version that differs from the selected release. Cache validated settings by project, environment and version. Exclude these keys from player-specific overrides. Never accept a client-supplied catalog or let a player select an older price.
-
-## Backend responsibilities
-
-The following integration is still required before online play. It uses [Unity's recommended services for new projects](https://docs.unity.com/en-us/economy#economy-service-status).
-
-| Service | Responsibility |
+| Setting | Required by |
 | --- | --- |
-| [Unity Authentication](https://docs.unity.com/en-us/authentication/platform-signin/google-play-games) | Link anonymous accounts using a supported identity provider. Google Play Games is one option. Take the account ID from the authenticated Cloud Code execution context. Handle an existing account link without silently overwriting progress. |
-| [Remote Config](https://docs.unity.com/en-us/cloud-code/modules/how-to-guides/unity-services-integration) | Publish immutable, validated versions of the rules. Retain versions pinned by active attempts. Resolve prices, grants and eligibility on the server. Reject an unavailable or stale version before charging. |
-| [Cloud Code](https://docs.unity.com/en-us/cloud-code/server-access-control) | Validate commands, use server UTC and authorize every state transition. Deny direct player writes to economic state and leaderboard scores. Keep service credentials and verification results on the server. |
-| [Protected Cloud Save](https://docs.unity.com/en-us/cloud-save/concepts/player-data) | Store player-readable progress under server write authority. Commit changed keys, the next revision and the receipt together. Keep raw tokens and secrets out of player-readable data. |
+| `GOLFIE_DATABASE` | All except `schema`. Npgsql connection string for one strongly consistent PostgreSQL primary per project/environment. Use a DNS name covered by its certificate and a trusted CA. |
+| `GOLFIE_PROJECT`, `GOLFIE_ENVIRONMENT` | All except `schema`. Unity project and environment UUIDs. |
+| `GOLFIE_CONFIG_KEY_ID`, `GOLFIE_CONFIG_SECRET` | Publisher only. Unity service account with Remote Config API Viewer for this project. |
+| `GOLFIE_UNITY_KEY_ID`, `GOLFIE_UNITY_SECRET` | Serving only. Dedicated Unity service account with only the protected Cloud Save permissions needed. |
+| `GOLFIE_PLAY_PACKAGE`, `GOLFIE_PLAY_SERVICE_ACCOUNT` | Serving and voided-order reports. Android package and dedicated Play service account email. |
+| `GOLFIE_PLAY_CERT_SHA256` | Serving only. Play app signing certificate digest as 64 hex digits. |
+| `GOLFIE_PLAY_VERSIONS_FILE` | Serving only. Path to a server-controlled, read-only file of approved positive Android version codes separated by commas. On Cloud Run, [mount a Secret Manager volume](https://docs.cloud.google.com/run/docs/configuring/services/secrets) tracking `latest`. Publish a new list before rollout, keeping supported older codes. Each instance caches approvals for one minute. Missing or invalid files block verification after cache expiry. |
+| `GOLFIE_CHECKOUT` | Serving only. Defaults to `false`. Blocks preflight for new sales. Verified paid orders remain deliverable. Also disable sales at the store when closing checkout. |
 
-Construct `CloudSaveTransactions` per invocation with the authenticated project, environment and player IDs. Supply an HTTP client with the matching [Cloud Code service token](https://docs.unity.com/en-us/cloud-code/3.1.0/modules/how-to-guides/token-support). Provision the protected `eco_v2_receipt` once per account as a default `EconomyReceipt` (PascalCase, revision zero). Serialize provisioning across workers. A missing [write lock](https://docs.unity.com/en-us/cloud-save/concepts/write-locks) permits an unconditional overwrite. Never recreate or reset a live account's receipt.
+1. For a new database, run `dotnet Golfie.Server.dll schema`. Review the SQL and apply it once in a transaction to the empty database's `public` schema as its owner. For an existing database, compare the tables and constraints with the output before deployment. The server never creates or updates them.
+2. Export `economy.json` with `Golfie.Economy.Editor.EconomyExport.ExportJson(config)` and `courses.json` with `JsonUtility.ToJson(courseConfig.Courses)`. Review both, including course IDs, sale windows, grants and purchase limits. Deploy them as JSON defaults named `economy_v2` and `courses_v2` under `entries` in a Unity [Remote Config file](https://docs.unity.com/en-us/remote-config/remote-config-files). Exclude both keys from player-specific overrides.
+3. Run `dotnet Golfie.Server.dll publish <directory> <version>`. The publisher compares both files with one [Remote Config admin response](https://docs.unity.com/en-us/oas-remote-config-admin/1.0.0), checks the scope and version, validates the rules and appends the pair in a serializable transaction. Retry a serialization conflict after reviewing the latest release. A change or rollback requires a higher version. A different paid grant requires a new uSKU. Retain all archived releases and compatible readers.
+4. Serve with `dotnet Golfie.Server.dll`. All deployments must read the same primary. The runtime role needs SELECT on all Golfie tables, INSERT on accounts and purchases, and UPDATE on the purchase fulfillment flag. Grant the publisher SELECT and INSERT on releases. Neither role needs DELETE or schema changes. Restrict CREATE on the public schema.
 
-Every change to an `eco_v2_*` key must participate in the [atomic protected batch](https://docs.unity.com/en-us/oas-cloud-save-data-client/1.0.0) with the write lock on `eco_v2_receipt`. The limit is 20 keys including the receipt. On conflict, reread the receipt and state.
+### Hosting and credentials
 
-The authority loads the receipt and the keys for the command in one protected read. A skin purchase reads its payment currency and ownership by resource ID. A win first reads the active attempt to select the course, then checks that the receipt and lock still match on the second read. If the revision advances between reads, the authority discards the course data and uses the new receipt to resolve the retry or report a conflict. A stale win needs only the first read. `PrepareAsync(null, rules, courses)` refreshes the receipt alone and clears the previous read set. The shared `ISaveReader.Load(key)` reads prepared values synchronously. Missing progress uses the default from `SaveKeys`. Successful commands write the new receipt and only changed values. When adding a rule that reads a new key, include it in the command's read set. Unrequested reads fail instead of defaulting a balance or ownership flag.
+On Cloud Run, expose HTTPS to the mobile client and authorize players in the API. A Unity token cannot satisfy Google Invoker IAM. Configure ingress and throttling so callers cannot bypass the edge. Cloud Run supplies `K_SERVICE` and `PORT`. Elsewhere Kestrel binds loopback port 8080 and requires a TLS proxy. The Google credential adapter requires an attached Google Cloud identity. Other hosts need their own credential source.
 
-## App integrity
+Enable the IAM Service Account Credentials, Android Publisher and Play Integrity APIs. Give the runtime identity `iam.serviceAccounts.getAccessToken` on the dedicated Play identity only. Link the Play application to the correct Google project and restrict Play Console permissions to that app. The server caches short-lived credentials by audience and refreshes on demand. Restart after rotating the Unity key or changing the app certificate policy.
 
-Select an IEconomyVerifier on the server for each approved distribution channel. Account sign-in, app integrity and payment verification are separate decisions. Reject unsupported channels. Never let a caller select weaker checks.
+Use private database networking and verified TLS. Budget up to eight connections per replica across both serving and overlapping deployments. Set an instance ceiling, an ingress request limit and billing alerts. The API's concurrency and rate limits are per process. Redact tokens, authorization headers and request bodies from logs. Disable outbound URL capture in tracing because Google requires the purchase token in the path. Monitor p95 latency, provider quotas, conflicts, pending orders and initialization failures. `GET /health` checks process liveness only.
 
-### Google Play distribution
+## Player protocol
 
-Obtain a [standard Play Integrity token](https://developer.android.com/google/play/integrity/standard) using `EconomyRequest.Hash("project/environment/player")` with the actual IDs as `requestHash`. Send the token in `proof`, separate from the command. Retries may require a fresh token. Keep tokens out of logs.
+All `/v1` routes require a Unity player access token in the Bearer header. The server checks the signature, issuer, expiry, project and environment. Use `project/environment/player` with canonical UUIDs as the scope for each hash. Send the corresponding [standard Play Integrity token](https://developer.android.com/google/play/integrity/standard) as `proof`. Numeric enums and camelCase JSON follow the shared C# contracts. Request bodies cannot set a player, grant, price or balance.
 
-Construct `PlayIntegrityVerifier` on the server with a dedicated Google-authenticated HTTP client, redirects disabled, the expected package, the 32-byte Play app signing certificate digest and approved version codes. Supply short-lived Google credentials scoped to `playintegrity`. Keep this client separate from the UGS client.
+| Route | Request | Response |
+| --- | --- | --- |
+| GET `/v1/progress` | Returning player | `rulesVersion`, `snapshot` with latest receipt and stored integer values. HTTP 404 for an empty account. |
+| POST `/v1/account` | `proof` for `ProofHash.Account(scope)` | Creates a new account once or returns its current snapshot. |
+| GET `/v1/rules` | Fetch when the approved version changes | `economy` and `courses` from the same approved release. |
+| POST `/v1/commands` | `request`, `proof` for `request.Hash(scope)` using `Golfie.Economy/v4` | `receipt` and absolute changed `values`. Read `receipt.status` even on HTTP 200. |
+| GET `/v1/iap/{catalogListingId}?uSKU={uSKU}` | Check the selected listing and expected item before starting payment | Both identifiers, `available` and obfuscated `accountId` to pass to Google Play. |
+| POST `/v1/iap/redeem` | `catalogListingId`, `uSKU`, original Google Play receipt `Payload` as `evidence`, and `proof` for `ProofHash.Purchase(scope, catalogListingId, uSKU, evidence)` | Both identifiers and either `granted` with receipt and changed values, or `already_granted`. |
 
-The verifier calls [Google's decode API](https://playintegrity.googleapis.com/$discovery/rest?version=v1). It checks the command digest, package, single signing certificate, version, time window (120 seconds old to 10 seconds ahead), `PLAY_RECOGNIZED`, `LICENSED` and `MEETS_DEVICE_INTEGRITY`. It rejects test verdicts. This policy may exclude legitimate players. Test supported devices and plan for signing-key rotation before rollout.
+Every offer requires a unique snake_case `catalogListingId`. Its item has one permanent reverse-domain `uSKU` such as `com.theclub.golfie.ball.01`. The Economy version covers all catalogs in a Remote Config release. Each catalog groups its `offers` under a shared sale `window`. An offer's `__type` distinguishes `WalletOffer` and `IapOffer`. Wallet offers require both `coins` and `diamonds`. Zero means that currency is unused. IAP offers have no price fields. Wallet commands and receipts carry both identifiers. Several listings can share one item's grant. An approved IAP listing cannot be reassigned to another item. Keep paid orders out of gameplay [command batches](https://docs.unity.com/en-us/services/solutions/command-batching).
 
-## Required evidence
+In `economy.json`, `shop.items` contains one definition per `uSKU`, including skins available only in bundles. Each item declares its `__type`. A bundle’s `skins` array contains uSKU strings. Each entry in `shop.catalogs[].offers` carries its `catalogListingId` and the `uSKU` of its grant.
 
-- **Installation.** [Licensing](https://developer.android.com/google/play/integrity/verdicts) signals Play entitlement and can survive uninstall on older devices. It cannot prove payment or the outcome of a shot. [Play automatic protection](https://support.google.com/googleplay/android-developer/answer/10183279) can add an installer check to eligible releases.
-- **Course results.** Win, Continue, Undo and Hole Magnet require an `IGameplayVerifier`. It must resolve evidence by player, attempt and `EvidenceHash`, check continuity with the last accepted action and validate the claimed outcome against the course and rules version. Only then return the SHA-256 digest of the verified bytes. The adapter matches this digest against the unpadded base64url `EvidenceHash`. No gameplay verifier exists yet. Keep `Course.Verified` disabled for each provisional course and offline results pending. Course limits alone cannot prove a win.
-- **Rewarded ads.** Accept [LevelPlay server callbacks](https://docs.unity.com/en-us/grow/levelplay/platform/settings/server-to-server-callback) on a backend endpoint. Verify the provider signature, bind the signed user and event to an eligible pending action, enforce its limits and deduplicate by `EVENT_ID`. Optional placement metadata alone cannot authorize a grant. Acknowledge only after a durable result.
+Use the authenticated account's current revision and active attempt ID. Example of a daily gift for a new account under version 2.
 
-## Real-money purchases
+```json
+{
+  "request": {
+    "requestId": "97d8a029-0680-431c-9453-5c0389a714cb",
+    "expectedRevision": 0,
+    "rulesVersion": 2,
+    "action": 7
+  },
+  "proof": "<fresh Play Integrity token>"
+}
+```
 
-No store is selected. [Unity IAP 5.5+](https://docs.unity.com/en-us/iap/purchasing-controller) can manage several stores through one PurchasingController. Keep one game catalog and map each approved provider and store product ID to its grant. Use localized prices from the selected store. The client cannot specify a grant.
+An exact retry of the latest command returns its receipt with null values. Refresh progress after a lost response, a revision gap or `already_granted`. Use defaults from `SaveKeys` for absent keys. Never retry a spend at a different revision.
 
-- **Native stores.** Send the pending order's [store evidence](https://docs.unity.com/en-us/iap/receipt-validation) to a trusted backend. Select a configured IPurchaseVerifier and check the app, purchase state, product and account binding. Apple provides signed StoreKit transaction data via OrderInfo.Apple.jwsRepresentation. For Google Play, pass the `Payload` from the unified receipt to the verifier. It extracts the purchase token from the nested json field and queries Google. Ignore any payment claims in the payload. Only the Google verifier is implemented.
-- **Unity direct-to-consumer checkout.** Prefer the [Cloud Code fulfillment integration](https://docs.unity.com/en-us/iap/payment-providers/cloud-code-fulfillment). Cloud Code validates the purchase event. Restrict the grant endpoint to trusted invocations. For an [external webhook](https://docs.unity.com/en-us/iap/payment-providers/implement-backend), verify Unity's signed event first. Match the paid order to the expected project, environment, account and catalog. Map all delivery paths for that order to the same Unity order ID. Mark it fulfilled after the durable grant.
+On HTTP 401 refresh the login. On 429 or 503 back off with jitter and retry the original request with fresh proof. On 409 inspect the error. `retry_order` means contention, `open_account` requires initialization and `fulfillment_blocked` requires investigation. Never confirm an order on rejection or an uncertain outcome.
 
-Handle native orders in OnPurchasePending. Keep the order pending while verification or persistence is unavailable. Call ConfirmPurchase only after the server reports a durable grant or confirms that the same purchase was already granted to this account. Handle confirmation failure via OnPurchaseConfirmed. Redelivery must never grant again. Do not fulfill deferred or failed orders.
+## Unity IAP 5.6.2 on Google Play
 
-Deduplicate across players by the canonical provider and verified purchase key. Never use the notification ID, raw evidence hash for a renewable signature, client request ID or player ID as the unique purchase identity. Bind the grant to the verified account. No purchase fulfillment or global ledger is deployed.
+The serving adapter supports single-unit Google Play consumables and non-consumables. [Unity's remote validation flow](https://docs.unity.com/en-us/iap/receipt-validation) sends the store payload to Golfie. The [Unity Orders API](https://docs.unity.com/en-us/iap/payment-providers/implement-backend) is a separate integration for third-party payment providers. [Google Play Console sets the native price](https://docs.unity.com/en-us/iap/payment-providers/configure-remote-catalog). Golfie requires the Google Play product ID to match the approved item's uSKU. Unity IAP owns the [catalog listing ID](https://docs.unity.com/en-us/iap/catalog-schema) for native checkout.
 
-### Optional Google Play verifier
+[Google Play supports discounts](https://developer.android.com/google/play/billing/one-time-product-multi-purchase-options-offers) for one-time products through eligible offers selected with an `offerToken` at checkout. Unity IAP 5.6.2 reads the single backward-compatible one-time offer in `ProductDetailsConverter`. Its `BillingClient` only selects offer tokens for subscriptions. A second Remote Catalog listing cannot select a Play discount. Keep exactly one Play listing per uSKU. Display the current localized store price for that listing and stop checkout if it changes.
 
-`GooglePlayPurchases` verifies a single unrefunded, unconsumed one-time item through the Android Publisher API. Use a server-authenticated HTTP client with redirects and request-URL logging disabled. Set the checkout account binding to `GooglePlayPurchases.ObfuscatedAccountId` of the project/environment/player scope. The verifier rejects test orders, mismatched accounts and products, rentals, preorders, and quantities other than one. Its result includes a token fingerprint. There is no redemption endpoint or global token ledger yet, so verification alone grants nothing.
+1. Require an available preflight response for the selected listing and expected uSKU. Pass the account ID to `SetObfuscatedAccountId` on the Google store extension. Refresh the binding when the player changes.
+2. Handle `OnPurchasePending` and the pending orders in `OnPurchasesFetched` through the same delivery function. Unity IAP can suppress repeat pending callbacks in one session. Allow one in-flight delivery per transaction and keep unfinished orders retryable. Never log the Google transaction ID or receipt.
+3. Extract the original `Payload` string from `order.Info.Receipt`. Redeem using both identifiers and the signed-in account. [Google verifies payment, product ID and account](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2). The approved rules establish which Unity listings belong to the verified uSKU. Google does not attest the Unity listing ID. The order ledger binds the token fingerprint to the account and both identifiers. The server records the grant before acknowledging it.
+4. For consumables, only after `granted` or `already_granted`, call [`ConfirmPurchase(pendingOrder)`](https://docs.unity.com/en-us/iap/purchases). This consumes the product on Google Play and allows repurchase. Check the result of `OnPurchaseConfirmed` for failure. Retry confirmation without granting locally. For non-consumables, Google has already acknowledged the grant. Refresh Unity with `FetchPurchases` to retrieve the confirmed order and avoid a second acknowledgement. Never run preflight again to decide whether an existing paid order deserves delivery.
 
-1. [Unity IAP](https://docs.unity.com/en-us/iap/purchases) delivers a `PendingOrder` for fulfillment. Send its [store receipt](https://docs.unity.com/en-us/iap/receipt-validation) to the backend. The Unity transaction ID helps trace the order. It cannot establish payment.
-2. [Verify with Google](https://developer.android.com/google/play/billing/security) using the [one-time purchase API](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.productsv2/getproductpurchasev2). Require `PURCHASED`, the expected package, product, quantity and matching obfuscated account binding. Google's `PENDING` means payment is incomplete. Derive the grant from the server catalog.
-3. Uniquely bind the Play `purchaseToken` to one account across all players. Keep a durable fulfillment record through retries, restarts and account changes. A per-player batch cannot enforce cross-account uniqueness. Use a transactional store or a globally unique reservation with crash recovery and an idempotent per-player grant.
-4. Confirm the Unity order only after fulfillment. Coordinate consumption or acknowledgement with the store adapter and retry interrupted confirmations without granting again. Reconcile [refunds and revoked purchases](https://developer.android.com/google/play/billing/lifecycle/one-time).
+The online shop requires both IDs in the player's Remote Catalog when loading prices and again before checkout. A local `.ucat`, an Economy release or a cached Play price alone cannot enable a listing. Unity IAP 5.6.2 can reuse cached Google Play prices when a store query omits a product. Its public API does not report how old the price is. Verify pricing and failure behavior on a device before enabling sales.
 
-Leave each online grant disabled until its required verifier and persistence path are in place. Do not substitute a client callback, a player-supplied ID or a local save for missing evidence.
+Keep the original listing and uSKU in Unity Remote Catalog during recovery. Close sales through Economy rules. Load the catalog before fetching purchases. The SDK reconstructs Google orders by store product ID and can classify an acknowledged order as confirmed if the product type is unknown. Missing or ambiguous listings can prevent recovery.
 
-## Before enabling live accounts
+## Online attempts
 
-- Replace provisional course limits with authored data and verify gameplay evidence before approving course rewards.
-- Test competing writes from different workers, including the first write, and recovery after a lost response. Confirm that direct player writes and stale commands have no effect.
-- Test invalid and unavailable proof, cross-account purchase claims, duplicate callbacks, interrupted confirmations and refunds in isolated environments. Confirm that missing proof cannot activate the demo path.
+Send Begin with the course ID. The server checks approval and unlock status and issues an attempt ID tied to the rules version. Keep both for Win, Continue, Undo and Hole Magnet. Wait for confirmation of paid actions. Win reports the course ID, remaining moves, coin pickups and new sticker bits.
+
+The server checks Play Integrity, the active attempt, move and pickup limits, and the stored Continue count. It computes the payout and commits progress with the receipt.
+
+The course's `verified` field enables online attempts. It does not certify individual wins. The server trusts the client about reaching the hole, collecting pickups and when an Undo or Continue is needed. A fabricated result within the limits can pass. Leave courses unapproved until the team accepts that risk or adds gameplay checks.
+
+## Offline wins
+
+If the connection drops during an online attempt, queue its Win with the original attempt ID and rules version. For new attempts without a connection, `PrepareOffline` issues six ordered tickets while online. Only approved courses already unlocked in confirmed progress qualify. Each `OfflineWin` uses one ticket. Reconnect to replenish an exhausted batch. Spending, boosters, Continues and daily gifts require a connection.
+
+The client saves the queue alongside confirmed progress in a per-account JSON file. Pending wins pay nothing and unlock nothing. On reconnect, refresh the account, check receipts for an already accepted win and submit outstanding claims in order with fresh proof. Only a win with a matching active attempt or unused ticket can move to a newer revision. If the account no longer matches, pause for review. The player can retry or explicitly discard the conflicting result. Tickets limit outstanding claims and prevent reuse. They cannot prove a win.
+
+## Recovery and launch gates
+
+- An unlocked initial Cloud Save write can overwrite progress. A durable claim allows one attempt. If the response is lost, refresh progress. If the receipt remains absent, isolate the account and investigate before any repair. Never automatically remove claims, clear receipts or restore one store independently.
+- Reserve each verified order under its provider/token fingerprint. Commit the grant, next receipt and recovery marker in one protected batch, then complete the ledger entry. Before replacing a marker, reconcile its order. Competing writers must hold the same receipt lock.
+- [Consumption also acknowledges a Google purchase](https://developer.android.com/google/play/billing/lifecycle/one-time). Golfie's separate acknowledgement costs an extra API call and protects a delivered order from the acknowledgement deadline if the client disconnects. An acknowledged or consumed order must match a completed ledger row. The server stores no raw token for background retries.
+- Run `dotnet Golfie.Server.dll voided-orders` regularly with read-only database access. It matches [Google Play voids](https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.voidedpurchases/list) seen within 30 days against the ledger. Review the hash, listing ID, uSKU, status and UTC time. Reports over 30 pages fail. This command never deducts currency.
+- Keep checkout disabled until staged purchase, refund and account-link tests pass. Monitor and reconcile interrupted grants and acknowledgements. Back up both stores and rehearse coordinated recovery.
+- Unity's production bootstrap still needs Unity Authentication, an open backend account and a Play Integrity token provider. Enable the checkout adapter only after those are available. The production verifier rejects Google test purchases. The six provisional courses cannot earn live rewards while they remain unapproved. LevelPlay callbacks, leaderboard writes and automatic refund policy are separate work. Never enable `GOLFIE_DEMO` for live accounts.

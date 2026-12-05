@@ -4,7 +4,7 @@
 
 == Shop <shop>
 
-The shop opens from the level map and sells skins, Club upgrades (@club), coin bundles, diamond packs and offers. Boosters
+The shop opens from the level map and sells skins, Club upgrades (@club), currency packs and special offers. Boosters
 are bought during a level.
 
 #table(
@@ -25,27 +25,30 @@ add their own trail and hole sound. Skins never change physics.
   table(
     columns: (1fr, 1fr, 1fr),
     align: right,
-    [Coin bundle], [Price #gem], [Coins per #gem],
-    ..coin-bundles.map(((g, c)) => ([#fmt(c)], [#g], [#calc.round(c / g)])).flatten(),
+    [Mixed pack #coin], [Bonus #gem], [Price],
+    ..mixed-packs.map(((c, p)) => ([#fmt(c)], [#calc.quo(c, coins-per-bonus-diamond)], [\$#p])).flatten(),
   ),
   table(
     columns: (1fr, 1fr, 1fr),
     align: right,
-    [Diamond pack], [Price], [Price of 10 #gem],
+    [Diamonds], [Price], [Price of 10 #gem],
     ..diamond-packs.map(((g, p)) => ([#g], [\$#p], [\$#fixed2(p / g * 10)])).flatten(),
   ),
 )
+
+At \$#diamond-packs.first().at(1), the mixed pack gives half the diamonds of the diamond-only pack. Each mixed pack includes
+one bonus diamond per #coins-per-bonus-diamond base coins. Larger packs give more of each currency per dollar.
 
 #table(
   columns: (auto, 1fr, auto),
   [Offer], [Contents], [Price],
   [Starter Pack], [30 #gem, #fmt(1250) #coin and an exclusive ball skin. Offered once, for 72 hours after level #level-count is first won.], [\$1.99],
   [Skin bundle], [An Epic ball skin, an Epic club skin and 30 #gem. Offered for 7 days when new skins arrive.], [\$4.99],
-  [Weekend deal], [An Epic skin at 30% off, or a coin bundle with 50% extra], [varies],
+  [Weekend deal], [An Epic skin at 30% off, or a mixed pack with 50% extra coins and the same diamonds], [varies],
   [No Ads], [Removes interstitials and banners for good. Rewarded ads stay.], [\$3.99],
 )
 
-Nothing random is sold. Dollar amounts are planning estimates. Unity IAP displays the current store's localised prices.
+Nothing random is sold. US prices are estimates. Live checkout is still planned and will show the store's local price.
 
 == Price check <price-check>
 
@@ -55,7 +58,6 @@ Nothing random is sold. Dollar amounts are planning estimates. Unity IAP display
   [All Club upgrades and coin skins], [#fmt(all-coins) #coin, about #calc.round(sessions-to(all-coins)) sessions],
   [All diamond skins], [#all-gems #gem, about #calc.ceil((all-gems - album-pages) / gems-per-week) weeks of gifts and ads],
   [Cheapest diamond skin], [#cheapest-gem-skin #gem, about #calc.ceil((cheapest-gem-skin - album-pages) / gems-per-week) weeks of gifts and ads],
-  [Everything, bought with money], [about #calc.round(all-gems + all-coins / coins-per-gem-best) #gem, or \$#fixed2(diamond-packs.slice(1).map(p => p.at(1)).sum()) for the #diamond-packs.slice(1).map(p => str(p.at(0))).join(", ", last: " and ") packs],
 )
 
 == Ads <ads>

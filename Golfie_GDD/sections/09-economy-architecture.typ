@@ -56,9 +56,9 @@
 #pagebreak(weak: true)
 = Economy architecture <architecture>
 #set par(justify: false)
-== Services in the offline game <wiring>
+== Services in the offline demo <wiring>
 
-In the Editor and offline demo, `Bootstrap` wires three services into `ServiceProvider`.
+`Bootstrap` loads the Addressable Economy Config and sets up `ServiceProvider`.
 On the first visit of the day, `HomeScreen` requests the gift if no hole is in progress. `CurrencyLabel` reads the balance from the save and updates when it changes.
 
 #diagram(519)[
@@ -67,7 +67,7 @@ On the first visit of the day, `HomeScreen` requests the gift if no hole is in p
       [Exposes Courses and Economy from separate bundled assets.]),
     (165, lilac, "Submit actions", "IEconomyService", "LocalEconomyService",
       [Forwards an EconomyRequest to the authority and returns its EconomyReceipt.]),
-    (330, mint, "Read progress", "ISaveService", "PlayerPrefsSaveService",
+    (330, mint, "Read progress", "ISaveService", "ProfileSaveService",
       [Loads typed keys, stages preferences and raises ProgressChanged after a commit.]),
   ) {
     at(x, 0, tag(title, c))
@@ -81,7 +81,7 @@ On the first visit of the day, `HomeScreen` requests the gift if no hole is in p
   #for (x, c, label, name, note) in (
     (0, blue, "Rules", "CourseCatalog and Economy", [The map and the authority read the same course and reward definitions.]),
     (165, gold, "Proof", "IEconomyVerifier", [The local DemoVerifier accepts every claim. It cannot prove a win.]),
-    (330, mint, "Commit", "ITransactionSaveService", [The same PlayerPrefsSaveService instance writes progress and the receipt.]),
+    (330, mint, "Commit", "ITransactionStore", [ProfileSaveService writes progress and the receipt to the same file.]),
   ) {
     down(x + 78, 262, 21, c: c)
     card(x, 283, 156, 98, c, label, name, note, size: 10pt)
@@ -95,7 +95,7 @@ On the first visit of the day, `HomeScreen` requests the gift if no hole is in p
 ]
 
 #strip(mint, "Write access", [
-  `SaveKeys` names the typed keys. `ISaveService.Save` accepts a `PreferenceKey<T>` such as volume. Only the transaction path writes `ProgressKey<T>` values such as coins, XP or ownership. The Editor's "Add 10 Coins" shortcut is excluded from player builds.
+  `SaveKeys` names the typed keys. `ISaveService.Save` accepts a `PreferenceKey<T>` such as volume. Only the transaction path writes `ProgressKey<T>` values such as coins, XP or ownership. Play Mode uses the local test server's wallet.
 ])
 #nav(1)
 
@@ -118,30 +118,30 @@ The map numbers holes in the order set in the Inspector. Tapping a `LevelNode` r
   }
   #card(0, 61, 229, 124, blue, "Map order", [CourseCatalog #arrow #("Course[]")],
     [Each *Course* has a stable ID, a content address and a verification flag. *TryScore* checks moves left, coin pickups and sticker IDs against that course's limits and computes the stars earned.])
-  #card(257, 61, 229, 124, mint, "Earnings", "WinRewards and Gift[]",
-    [*XpRewards*, *CoinRewards* and *AlbumRewards* produce a *WinPayout*. *StickerSet* identifies new stickers and completed pages. One or more *Gift* entries define the daily cycle.])
+  #card(257, 61, 229, 124, mint, "Earnings", "WinRewards and daily gifts",
+    [*XpRewards*, *CoinRewards* and *AlbumRewards* produce a *WinPayout*. *StickerSet* identifies new stickers and completed pages. *Currency* is one typed integer. *DailyGift* and *Bundle* each set Coin and Diamond payouts directly.])
   #card(0, 199, 229, 124, lilac, "Progression", "Progression and ClubUpgrades",
-    [Saved XP maps to a *Rank* and level progress. The saved club tier selects a *ClubTier* with a price and aiming guide. The catalog defines the curve and tiers.])
-  #card(257, 199, 229, 124, coral, "During a hole", "BoosterOffer and ContinueOffer",
-    [Undo and Hole Magnet each have a price and free-use allowance. Continue defines the extra moves and the diamond cost by use. *AttemptState* tracks uses during play.])
-  #card(0, 336, 229, 124, coral, "Shop", "ShopCatalog",
-    [A purchase ID selects a *ShopOffer*. Its resource ID names a *Skin* or coins. *Currency* pairs a *CurrencyType* with an amount. The catalog also defines diamond packs and *TimedOffer* values.])
+    [Saved XP maps to a *Rank* and level progress. *ClubTier* sets guide length and bounces. *ClubUpgrades* computes Coin prices and sets the unlock tiers for portal and wind previews and the gold finish.])
+  #card(257, 199, 229, 124, coral, "During a hole", "Booster and Continue",
+    [Undo and Hole Magnet each use a *Booster* asset with a Coin price and free uses. *Continue* sets the extra moves and Diamond prices by use. *AttemptState* tracks uses during play.])
+  #card(0, 336, 229, 124, coral, "Shop", "ShopCatalog and ShopOffer",
+    [Each listing points to a *ShopItem*. A *WalletOffer* charges Coins, Diamonds or both. An *IapOffer* uses the store’s localized price. Both the catalog and offer must be open (@shop).])
   #card(257, 336, 229, 124, gold, "Advertising", "AdPolicy",
     [Defines placement limits and rewards. An ad policy cannot confirm an ad view. A future server callback must verify the event before granting its reward.])
 ]
 
-#strip(coral, "Buying a skin", [
-  If a player buys a skin through one offer, `Buy` rejects a second offer for the same skin before charging them. The offer ID selects the price. The skin ID determines ownership. Coin bundles can be bought repeatedly.
+#strip(coral, "Item definitions", [
+  Each `Item` asset has a unique uSKU. Boosters, Continue and Club upgrades have no shop listing. A plain `ShopItem` grants permanent ownership. A `Skin` specifies the ball or club slot, rarity and Addressable visual. A `Bundle` grants currency and optional skins.
 ])
 #strip(mint, "Course progress", [
-  `save.Progress(course)` returns a read-only `CourseProgress`. A first clear with two stars, two pickups and one new sticker pays *#(T.star-coins.at(1) + 2 * T.coins-per-pickup) coins* and *#win-xp(2, first: true, stickers: 1) XP*. A one-star replay leaves `SaveKeys.Course(id).BestStars` untouched. A new sticker updates the shared album.
+  `save.Load(SaveKeys.BestStars(course.Id))` reads the course's highest star count. A first clear with two stars, two pickups and one new sticker pays *#(T.star-coins.at(1) + 2 * T.coins-per-pickup) coins* and *#win-xp(2, first: true, stickers: 1) XP*. A one-star replay leaves `SaveKeys.BestStars(id)` untouched. A new sticker updates the shared album.
 ])
 #nav(2)
 
 #pagebreak()
 == Transaction decisions and retries <decision>
 
-`EconomyRequests` gives each new command an ID and includes the rules version and last saved revision. The left column follows a successful request. The branches on the right leave the save unchanged.
+`EconomyRequest` gives each new command an ID and includes the rules version and last saved revision. The left column follows a successful request. The branches on the right leave the save unchanged.
 
 #diagram(463)[
   #for (i, c, title, note, outcome, reason) in (
@@ -174,27 +174,27 @@ The map numbers holes in the order set in the Inspector. Tapping a `LevelNode` r
 #pagebreak()
 == Planned connections to Unity Gaming Services <deployment>
 
-The online game would keep the client interfaces and run `EconomyAuthority` in Cloud Code. Solid outlines show existing library code. Dashed outlines show connections still to build.
+The GDD proposes Cloud Code. The current backend hosts `EconomyAuthority` in ASP.NET Core. The Remote Config export defines each reward once in `shop.items`. Offers in `shop.catalogs` specify a unique `catalogListingId`, the item’s `uSKU` and a sale window. Wallet offers include both currency costs. Unity IAP and the store supply real-money prices. Dashed outlines mark connections to configure or build.
 
 #diagram(477)[
   #at(0, 0, tag("On the player's device", blue))
   #for (x, title, note) in (
     (0, "IConfigService", [Fetch the matching course and economy definitions. Keep the bundled pair for offline play.]),
-    (165, "IEconomyService", [Send the command and fresh proof to an authenticated Cloud Code endpoint.]),
+    (165, "IEconomyService", [Send commands and fresh proof to the authenticated HTTPS API.]),
     (330, "ISaveService", [Cache confirmed account values. Apply each revision once. Reload if a revision is missing.]),
   ) {
     card(x, 18, 156, 95, blue, "Online client", title, note, future: true)
   }
   #down(243, 113, 40, c: lilac)
   #at(0, 129, tag("On the server", lilac))
-  #card(0, 153, 486, 67, lilac, "Planned UGS host", "Authentication and Cloud Code",
-    [Take the player, project and environment from the authenticated context. Supply server UTC, the approved rules, the verifier and a save adapter scoped to this invocation.], future: true)
+  #card(0, 153, 486, 67, lilac, "Backend host", "ASP.NET Core and Unity Authentication",
+    [Validate the player’s Unity token and its project and environment. Load the approved rules and use server UTC, a verifier and a save adapter for this request.])
   #down(243, 220, 19, c: lilac)
   #pill(0, 239, 486, 32, lilac, "EconomyAuthority.ExecuteAsync")
   #for (x, c, label, name, note, provider, detail) in (
-    (0, blue, "Rules reader", "EconomyReader", [FromJson validates both definitions together.], "Remote Config", [Publish both under one rules version. Keep the versions active attempts need.]),
+    (0, blue, "Rules reader", "EconomyReader", [FromJson validates both definitions together.], "Remote Config", [Publish both under one rules version. Keep versions for active attempts and pending orders.]),
     (165, gold, "Proof contract", "IEconomyVerifier", [The host chooses an approved verifier for the platform.], "Evidence providers", [Connect app and gameplay checks. Reject missing or invalid evidence.]),
-    (330, mint, "Transaction adapter", "CloudSaveTransactions", [Implements ITransactionSaveService for protected data.], "Cloud Save", [Provision each account once. Deny client writes to progress and scores.]),
+    (330, mint, "Transaction adapter", "CloudSaveTransactions", [Implements ITransactionStore for protected data.], "Cloud Save", [Provision each account once. Deny client writes to progress and scores.]),
   ) {
     down(x + 78, 271, 18, c: c)
     card(x, 289, 156, 81, c, label, name, note, size: 10pt)
@@ -207,45 +207,45 @@ The online game would keep the client interfaces and run `EconomyAuthority` in C
   The adapter submits changed keys in one protected batch with a write lock on the existing `eco_v2_receipt`. The lock prevents competing workers from overwriting each other. Return the receipt to the client and refresh its cache from confirmed data.
 ])
 
-An offline PlayerPrefs flush is best effort. Never promote local balances, receipts or ownership into an online account. See @security for the release requirements.
+The client caches confirmed progress and pending requests in a separate JSON profile for each account. Never grant rewards from cached balances or receipts. See @security for the release requirements.
 #nav(4)
 
 #pagebreak()
 == Verifying game actions and store purchases <proof>
 
-Spending diamonds on a skin uses the game rules. Buying diamonds with real money requires proof of payment from the store. The Google Play adapters are replaceable and have no live connection. Dashed outlines show missing integrations.
+Before checkout, match the selected listing and uSKU, check eligibility and refresh the displayed price. Paid orders use `PurchaseAuthority.RedeemAsync` separately from gameplay. Closing a sale blocks new orders. Pending orders keep their original grants.
 
 #diagram(460)[
   #at(0, 0, tag("Game actions and virtual purchases", gold))
   #at(251, 0, tag("Store purchases", coral))
   #card(0, 22, 235, 90, gold, "Authority calls", "IEconomyVerifier",
     [Inputs include the authenticated player, command, request hash, attempt and fresh proof. A retry can refresh proof without changing the command.])
-  #card(251, 22, 235, 90, coral, "Planned IAP integration", "Unity IAP pending order",
-    [Send provider evidence for the signed-in account. A transaction ID alone cannot prove payment. Leave the order unconfirmed until fulfillment.], future: true)
+  #card(251, 22, 235, 90, coral, "Checkout adapter", "Unity IAP pending order",
+    [Send the listing ID, uSKU, receipt and fresh app proof. Confirm delivery only after the backend durably records the grant.])
   #down(117, 112, 18, c: gold)
   #down(368, 112, 18, c: coral)
   #card(0, 130, 235, 98, gold, "Google Play implementation", "PlayIntegrityVerifier",
     [Checks a fresh verdict bound to the request hash, package, signing certificate and app version. Requires a recognized app, a license and device integrity.])
-  #card(251, 130, 235, 98, coral, "Store verification", "GooglePlayPurchases",
-    [Implements *IPurchaseVerifier*. Checks the token with Google and matches the paid product and quantity to the signed-in account.])
+  #card(251, 130, 235, 98, coral, "Separate checks", "PurchaseAuthority",
+    [*ProofHash.Purchase* binds proof to the player, listing, uSKU and receipt. Google Play verifies the purchase and account. The verified uSKU determines the grant.])
   #down(117, 228, 18, c: gold)
   #down(368, 228, 18, c: coral)
-  #card(0, 246, 235, 98, gold, "Gameplay implementation needed", "IGameplayVerifier",
-    [Required for Win, Undo, Hole Magnet and Continue. Verify evidence against the attempt history and match its digest to the command. App integrity alone cannot prove a shot.], future: true)
-  #card(251, 246, 235, 98, coral, "Verified result", "VerifiedPurchase",
-    [Binds provider, purchase key, player and product. The Google adapter hashes the purchase token for the key. Verification grants no inventory.])
+  #card(0, 246, 235, 98, gold, "Course replay", "GameplayVerifier",
+    [For Win, Undo, Hole Magnet and Continue, the server replays the submitted inputs against the course geometry and checks the attempt history and digest.])
+  #card(251, 246, 235, 98, coral, "Global reservation", "PurchaseDbContext",
+    [The ledger binds each purchase token to one account, listing, uSKU and rules version. A repeated delivery never grants the item twice.])
   #down(117, 344, 18, c: gold)
   #down(368, 344, 18, c: coral)
   #card(0, 362, 235, 98, mint, "Decision", "Resume the transaction",
     [Online play requires fresh proof and a course marked `Verified`. All bundled courses remain provisional. Begin, Abandon, Buy, Upgrade and DailyGift need no gameplay digest.])
-  #card(251, 362, 235, 98, mint, "Planned fulfillment", [Reserve #arrow grant #arrow confirm],
-    [Record the provider and purchase key across accounts. Save the catalog grant before confirming the order. If confirmation fails, retry it without granting again.], future: true)
+  #card(251, 362, 235, 98, mint, "Grant and recovery", "CloudSaveTransactions",
+    [Commit the payout, receipt and `eco_last_purchase` together. Finish the order in the ledger. After a crash, finish the marked order before replacing it.])
 ]
 
 #strip(gold, "Rewarded ads", [
   The backend would verify the signature on each LevelPlay callback and check the placement limits. A repeated event ID must never pay twice.
 ])
 
-Production builds remain blocked until the authenticated client is connected. The backend also needs a way to reconcile refunds and revoked purchases.
-#link("https://github.com/ReKylee/Golfie/blob/7c09da9ac148ea19b17c6791a61d79a971d8bf38/Cloud/README.md")[Backend integration checklist]
+Production builds need an authenticated client. Checkout is disabled by default. The backend reports voided orders for review. Refunds still need a reconciliation policy.
+See `Cloud/README.md` for the integration checklist.
 #nav(5)

@@ -141,9 +141,9 @@
   (slot: "Club", count: 2, price: 30, icon: gem),
   (slot: "Club", count: 1, price: 50, icon: gem),
 )
-#let coin-bundles = ((10, 1250), (25, 3500), (60, 9000)) // diamonds, coins
+#let mixed-packs = ((1250, 0.99), (3500, 2.49), (9000, 5.99)) // base coins, US dollars
 #let diamond-packs = ((10, 0.99), (55, 4.99), (120, 9.99), (260, 19.99)) // diamonds, US dollars
-#let coins-per-gem-best = calc.max(..coin-bundles.map(((g, c)) => c / g))
+#let coins-per-bonus-diamond = 250
 #let skin-cost(icon) = skins.filter(s => s.icon == icon).map(s => s.count * s.price).sum()
 #let all-coins = upgrades.last().total + skin-cost(coin)
 #let all-gems = skin-cost(gem)

@@ -8,13 +8,12 @@ The projections use the team's #economy-sheet and the default daily gifts (@dail
 
 #table(
   columns: (auto, 1fr, 1fr),
-  [Currency], [Earned by], [Spent on],
-  [Coins #coin (soft)], [Level wins, coins on the course, daily gift, rewarded ads], [Club upgrades, boosters, skins],
-  [Diamonds #gem (hard)], [Album pages, day #gift-days of the daily gift, rewarded ads, purchases], [Skins, Continues, coin bundles],
+  [Currency], [Sources], [Spent on],
+  [Coins #coin (soft)], [Level wins, course pickups, gifts, ads, purchases], [Club upgrades, boosters, skins],
+  [Diamonds #gem (hard)], [Album pages, day #gift-days of the daily gift, rewarded ads, purchases], [Skins, Continues],
 )
 
-Coins can never be turned into diamonds. One diamond is worth about #(T.level-win-coins + pickup-coins) coins, the same
-as an average win.
+Players cannot exchange one currency for the other. The session estimates exclude purchases.
 
 == Coins per session
 
@@ -54,7 +53,7 @@ $#T.upgrade-base times #T.upgrade-growth^(n-1)$ coins (@club).
   [Source or sink], [Diamonds], [Times per session], [Per session],
   ..gem-income.map(((name, each, times)) => ([#name], [#each], [#times], [#r3(each * times)])).flatten(),
   ..gem-spend.map(((name, each, times)) => ([#name], [-#each], [#times], [-#r3(each * times)])).flatten(),
-  table.cell(colspan: 3)[*Left for skins and coin bundles*], [*#r3(gems-net)*],
+  table.cell(colspan: 3)[*Left for skins*], [*#r3(gems-net)*],
 )
 
 This is a player who watches the ads, and it comes to about #calc.round(gems-per-week) diamonds a week. Album pages are

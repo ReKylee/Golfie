@@ -487,7 +487,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29f057e776df2094b973011b35712029, type: 3}
   m_Name:
-  m_EditorClassIdentifier: UI::Golfie.UI.PressFeedback
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.PressFeedback
   pressedScale: 0.9
 --- !u!114 &7894265918457807739
 MonoBehaviour:
@@ -500,7 +500,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2cb5651568f3ad246a241a05528bb55f, type: 3}
   m_Name:
-  m_EditorClassIdentifier: UI::Golfie.UI.LevelNode
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.LevelNode
   button: {fileID: 7463791964805841662}
   hole: {fileID: 8573936378808753101}
   flag: {fileID: 7706879408113982502}

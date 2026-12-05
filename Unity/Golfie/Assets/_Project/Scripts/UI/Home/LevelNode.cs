@@ -1,5 +1,4 @@
 using Golfie.Courses;
-using Golfie.Save;
 using LitMotion;
 using LitMotion.Extensions;
 using Sirenix.OdinInspector;
@@ -49,15 +48,16 @@ namespace Golfie.UI
 			button.onClick.AddListener(select);
 		}
 
-		internal void Show(CourseProgress progress, bool previousCompleted, bool next, float revealDuration)
+		internal void Show(Course course, int bestStars, int previousBestStars, bool next, float revealDuration)
 		{
-			bool justWon = progress.Completed && !_raised && Course?.Id == progress.Course.Id;
-			Course = progress.Course;
-			_raised = progress.Completed;
-			button.interactable = progress.CanPlay(previousCompleted);
+			bool completed = bestStars > 0;
+			bool justWon = completed && !_raised && Course?.Id == course.Id;
+			Course = course;
+			_raised = completed;
+			button.interactable = course.IsUnlocked(bestStars, previousBestStars);
 
 			_motions.Cancel();
-			float height = progress.Completed ? raisedHeight : _loweredHeight;
+			float height = completed ? raisedHeight : _loweredHeight;
 			if (justWon)
 				_motions.Add(LMotion.Create(flag.sizeDelta.y, height, 0.8f).WithEase(Ease.OutBack)
 									.WithDelay(revealDuration)

@@ -101,6 +101,9 @@ crashlytics-build.properties
 # /Assets/AddressableAssetsData/OSX/addressables_content_state.bin
 /[Aa]ssets/AddressableAssetsData/*/addressables_content_state.bin
 /[Aa]ssets/AddressableAssetsData/*/addressables_content_state.bin.meta
+/[Aa]ssets/AddressableAssetsData/*/ScriptsOnlyCache.yaml
+/[Aa]ssets/AddressableAssetsData/*/ScriptsOnlyCache.yaml.meta
+/[Aa]ssets/AddressableAssetsData/Android.meta
 /[Aa]ssets/AddressableAssetsData/link.xml
 /[Aa]ssets/AddressableAssetsData/link.xml.meta
 /[Aa]ssets/Addressables_Temp/

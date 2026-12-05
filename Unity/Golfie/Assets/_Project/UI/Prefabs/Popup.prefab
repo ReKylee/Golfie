@@ -535,7 +535,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 6275501109518739270}
-        m_TargetAssemblyTypeName: Golfie.UI.Popup, UI
+        m_TargetAssemblyTypeName: Golfie.UI.Popup, Golfie.UI
         m_MethodName: Close
         m_Mode: 0
         m_Arguments:
@@ -683,7 +683,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0bf76c518852fa840a665262b7150d7d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UI::Golfie.UI.Popup
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.Popup
   panel: {fileID: 9133427229031923340}
 --- !u!1 &5924129854040906725
 GameObject:
@@ -1158,7 +1158,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 6275501109518739270}
-        m_TargetAssemblyTypeName: Golfie.UI.Popup, UI
+        m_TargetAssemblyTypeName: Golfie.UI.Popup, Golfie.UI
         m_MethodName: Close
         m_Mode: 0
         m_Arguments:
@@ -1180,5 +1180,5 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29f057e776df2094b973011b35712029, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UI::Golfie.UI.PressFeedback
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.PressFeedback
   pressedScale: 0.9

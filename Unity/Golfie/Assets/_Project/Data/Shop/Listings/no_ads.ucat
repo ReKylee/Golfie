@@ -1,0 +1,18 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/purchasing-catalog.schema.json",
+  "uSKU": "com.theclub.golfie.no.ads",
+  "type": "NonConsumable",
+  "productDetails": [
+    {
+      "title": "No Ads",
+      "description": "Remove banners and interstitial ads permanently. Rewarded ads stay available.",
+      "language": "en-US"
+    }
+  ],
+  "pricing": [
+    {
+      "currencyCode": "USD",
+      "amount": 3.99
+    }
+  ]
+}

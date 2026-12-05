@@ -1,0 +1,10 @@
+{
+  "name": "Golfie.Purchasing",
+  "rootNamespace": "Golfie.Purchasing",
+  "references": [
+    "Golfie.Economy",
+    "Unity.Purchasing",
+    "Unity.Services.Core",
+    "Unity.Services.Authentication"
+  ]
+}

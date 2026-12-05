@@ -1,0 +1,13 @@
+{
+  "name": "Golfie.Editor",
+  "rootNamespace": "Golfie.Editor",
+  "references": [
+    "Golfie.Courses",
+    "Golfie.Economy",
+    "Golfie.UI",
+    "Golfie.Services"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

@@ -9,7 +9,7 @@ namespace Golfie.Economy
     {
         private readonly EconomyAuthority _authority;
 
-        public LocalEconomyService(Economy economy, CourseCatalog courses, ITransactionSaveService store)
+        public LocalEconomyService(Economy economy, CourseCatalog courses, ITransactionStore store)
         {
             _authority = new EconomyAuthority(economy, courses, store, new DemoVerifier());
         }
@@ -20,8 +20,7 @@ namespace Golfie.Economy
         // The local demo has no independent evidence of a win or app integrity.
         private sealed class DemoVerifier : IEconomyVerifier
         {
-            public ValueTask<bool> VerifyAsync(string playerId, EconomyRequest request, string requestHash,
-                AttemptState attempt, string proof) => new(true);
+            public ValueTask<bool> VerifyAsync(string requestHash, string proof) => new(true);
         }
     }
 }

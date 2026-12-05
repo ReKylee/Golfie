@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0e324704b8b4458932b273a115518fe, type: 3}
+  m_Name: CourseConfig
+  m_EditorClassIdentifier: Golfie.Courses::Golfie.Courses.CourseConfig
+  courses:
+    entries:
+    - id: 101
+      address: courses/101
+      verified: 0
+      moveLimit: 6
+      minMovesLeftForTwoStars: 1
+      minMovesLeftForThreeStars: 3
+      availableCoinPickups: 5
+      availableStickerBits: 3
+    - id: 102
+      address: courses/102
+      verified: 0
+      moveLimit: 6
+      minMovesLeftForTwoStars: 1
+      minMovesLeftForThreeStars: 3
+      availableCoinPickups: 5
+      availableStickerBits: 4
+    - id: 103
+      address: courses/103
+      verified: 0
+      moveLimit: 6
+      minMovesLeftForTwoStars: 1
+      minMovesLeftForThreeStars: 3
+      availableCoinPickups: 5
+      availableStickerBits: 24
+    - id: 104
+      address: courses/104
+      verified: 0
+      moveLimit: 6
+      minMovesLeftForTwoStars: 1
+      minMovesLeftForThreeStars: 3
+      availableCoinPickups: 5
+      availableStickerBits: 224
+    - id: 105
+      address: courses/105
+      verified: 0
+      moveLimit: 6
+      minMovesLeftForTwoStars: 1
+      minMovesLeftForThreeStars: 3
+      availableCoinPickups: 5
+      availableStickerBits: 256
+    - id: 106
+      address: courses/106
+      verified: 0
+      moveLimit: 6
+      minMovesLeftForTwoStars: 1
+      minMovesLeftForThreeStars: 3
+      availableCoinPickups: 5
+      availableStickerBits: 1536

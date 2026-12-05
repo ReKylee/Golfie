@@ -3,7 +3,7 @@ using Golfie.Save;
 using UnityEngine;
 using UnityEngine.Audio;
 
-namespace _Project.Scripts.Services.Settings
+namespace Golfie.Services
 {
 	public sealed class SettingsService : ISettingsService
 	{

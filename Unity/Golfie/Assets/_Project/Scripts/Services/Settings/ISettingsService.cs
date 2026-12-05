@@ -1,6 +1,6 @@
 using UnityEngine.Audio;
 
-namespace _Project.Scripts.Services.Settings
+namespace Golfie.Services
 {
 	public interface ISettingsService
 	{

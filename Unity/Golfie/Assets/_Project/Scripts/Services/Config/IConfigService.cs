@@ -1,11 +1,11 @@
 using Golfie.Courses;
 using Golfie.Economy;
 
-namespace _Project.Scripts.Services.Config
+namespace Golfie.Services
 {
 	public interface IConfigService
 	{
-		Economy Economy { get; }
+		Economy.Economy Economy { get; }
 		CourseCatalog Courses { get; }
 	}
 }

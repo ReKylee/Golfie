@@ -1,0 +1,643 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e92bb2872e344c5392fd5dce456174e6, type: 3}
+  m_Name: CoreShop
+  m_EditorClassIdentifier: Golfie.Economy::Golfie.Economy.ShopCatalog
+  window:
+    start: 0
+    startUtcTicks: 0
+    courseId: 0
+    hours: 0
+  offers:
+  - rid: 371860447280234573
+  - rid: 371860447280234574
+  - rid: 371860447280234575
+  - rid: 371860447280234576
+  - rid: 371860447280234577
+  - rid: 371860447280234578
+  - rid: 371860447280234579
+  - rid: 371860447280234580
+  - rid: 371860447280234581
+  - rid: 371860447280234582
+  - rid: 371860447280234583
+  - rid: 371860447280234584
+  - rid: 371860447280234585
+  - rid: 371860447280234586
+  - rid: 371860447280234587
+  - rid: 371860447280234588
+  - rid: 371860447280234589
+  - rid: 371860447280234590
+  - rid: 371860447280234591
+  - rid: 371860447280234592
+  - rid: 371860447280234593
+  - rid: 371860447280234594
+  - rid: 371860447280234595
+  - rid: 371860447280234596
+  - rid: 371860447280234597
+  - rid: 371860447280234598
+  - rid: 371860447280234599
+  - rid: 371860447280234600
+  - rid: 371860447280234601
+  - rid: 371860447280234602
+  - rid: 371860447280234603
+  - rid: 371860447280234604
+  - rid: 371860447280234605
+  - rid: 371860447280234606
+  - rid: 371860447280234607
+  - rid: 371860447280234608
+  - rid: 371860447280234609
+  - rid: 371860447280234610
+  - rid: 371860447280234611
+  - rid: 371860447280234612
+  references:
+    version: 2
+    RefIds:
+    - rid: 371860447280234573
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: f31d650b8ace489f9a25223cf9fd53d9, type: 2}
+        catalogListingId: ball_01
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 400
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234574
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 608ea281a050400682926994370aa95e, type: 2}
+        catalogListingId: ball_02
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 400
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234575
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 08bf69c6528d44f587547f948123d76f, type: 2}
+        catalogListingId: ball_03
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 400
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234576
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 8b65daf72e114e6bbab9ccaede366855, type: 2}
+        catalogListingId: ball_04
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 400
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234577
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 7932e57faaba4ca5a9b99b0335f82c20, type: 2}
+        catalogListingId: ball_05
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 400
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234578
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: fd64b08ca03f42d4a057017a046dfa07, type: 2}
+        catalogListingId: ball_06
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 400
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234579
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 001beda392544035bdb9c2740d88d086, type: 2}
+        catalogListingId: ball_07
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 400
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234580
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 10654087d9e2439b950187b3cd10feea, type: 2}
+        catalogListingId: ball_08
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 400
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234581
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: d68c7db933fc47a5b88a38827a8f00e8, type: 2}
+        catalogListingId: ball_09
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1000
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234582
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 16757625cefd44119995613a2d20ee25, type: 2}
+        catalogListingId: ball_10
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1000
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234583
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 25073e8ac6634e229ac80218df184ddc, type: 2}
+        catalogListingId: ball_11
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1000
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234584
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 6ecc5422151044c6abd623ed409b15eb, type: 2}
+        catalogListingId: ball_12
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1000
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234585
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 69c82c723ddb4e64ab104736046636fd, type: 2}
+        catalogListingId: ball_13
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1000
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234586
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 7370e07cbdcc45cfac59ae0014404627, type: 2}
+        catalogListingId: ball_14
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1000
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234587
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 8ed9452ba84e41f690363b41dbe8716f, type: 2}
+        catalogListingId: ball_15
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 25
+    - rid: 371860447280234588
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 88811522cd5047eda6e8a2352d5e95ce, type: 2}
+        catalogListingId: ball_16
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 25
+    - rid: 371860447280234589
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 17fad305bae04f5abe1e3fc69ed56784, type: 2}
+        catalogListingId: ball_17
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 25
+    - rid: 371860447280234590
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 784f33ba2fb341c99a7d01c242709215, type: 2}
+        catalogListingId: ball_18
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 25
+    - rid: 371860447280234591
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: b60792d61f7e43c9a05df8ec8c586b99, type: 2}
+        catalogListingId: ball_19
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 40
+    - rid: 371860447280234592
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 0d61fffa0a1d4e9aa6be87634c74d15b, type: 2}
+        catalogListingId: ball_20
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 40
+    - rid: 371860447280234593
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: e00233b80c5a4af8975faaae5a5cc699, type: 2}
+        catalogListingId: club_01
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 500
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234594
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: af4464cc3bb245fc96aeed7a205bebef, type: 2}
+        catalogListingId: club_02
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 500
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234595
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: ac356d900f2a45d68b5838ab21171fac, type: 2}
+        catalogListingId: club_03
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 500
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234596
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: bfd882d3056844ad9d116d896ab8b017, type: 2}
+        catalogListingId: club_04
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 500
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234597
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 0a56d42fde4741769b167085a04c6d6f, type: 2}
+        catalogListingId: club_05
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1250
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234598
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 84c2ca6a0a6f46ca879997cf08fab142, type: 2}
+        catalogListingId: club_06
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1250
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234599
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: a6f3706ba4494134806b1985fef810b9, type: 2}
+        catalogListingId: club_07
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 1250
+        diamonds:
+          type: 1
+          amount: 0
+    - rid: 371860447280234600
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 6229b05b2070493989610ac836dc8cba, type: 2}
+        catalogListingId: club_08
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 30
+    - rid: 371860447280234601
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: a0ec35faf7cc4c3bba0d1a0c291b6046, type: 2}
+        catalogListingId: club_09
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 30
+    - rid: 371860447280234602
+      type: {class: WalletOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 4937b12d67494055aa11b0211b866903, type: 2}
+        catalogListingId: club_10
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+        coins:
+          type: 0
+          amount: 0
+        diamonds:
+          type: 1
+          amount: 50
+    - rid: 371860447280234603
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: a168f9300c3a442189cf58ebf0a8dc7f, type: 2}
+        catalogListingId: coin_bundle_small
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+    - rid: 371860447280234604
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 87d7f69f23c841b180de61b130e8ca3b, type: 2}
+        catalogListingId: coin_bundle_medium
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+    - rid: 371860447280234605
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 2c9f124d192f46569e228f873be1caa7, type: 2}
+        catalogListingId: coin_bundle_large
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+    - rid: 371860447280234606
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 8460999decdc4276adfe1fecf06b486a, type: 2}
+        catalogListingId: diamonds_small
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+    - rid: 371860447280234607
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: f58c3e8b48aa45e6806d6a91346bda8a, type: 2}
+        catalogListingId: diamonds_medium
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+    - rid: 371860447280234608
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: a822922f91f64e0881e015e9bb7e5da0, type: 2}
+        catalogListingId: diamonds_large
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+    - rid: 371860447280234609
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 9fc0a15f0e394248aa5964c5f7452404, type: 2}
+        catalogListingId: diamonds_xl
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0
+    - rid: 371860447280234610
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: d2b7766f134a4a0eb37c6add7d9ac150, type: 2}
+        catalogListingId: starter_pack
+        window:
+          start: 2
+          startUtcTicks: 0
+          courseId: 106
+          hours: 72
+    - rid: 371860447280234611
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: 905b640affc2460f8727bb1851dc08ab, type: 2}
+        catalogListingId: skin_bundle
+        window:
+          start: 1
+          startUtcTicks: 0
+          courseId: 0
+          hours: 168
+    - rid: 371860447280234612
+      type: {class: IapOffer, ns: Golfie.Economy, asm: Golfie.Economy}
+      data:
+        item: {fileID: 11400000, guid: f6c1fd18fabb41e385ff8281c316b34a, type: 2}
+        catalogListingId: no_ads
+        window:
+          start: 0
+          startUtcTicks: 0
+          courseId: 0
+          hours: 0

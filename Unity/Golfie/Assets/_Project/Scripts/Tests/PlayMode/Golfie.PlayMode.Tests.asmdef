@@ -1,0 +1,26 @@
+{
+  "name": "Golfie.PlayMode.Tests",
+  "rootNamespace": "Golfie.Tests",
+  "references": [
+    "Golfie.Courses",
+    "Golfie.Economy",
+    "Golfie.Purchasing",
+    "Golfie.Services",
+    "Golfie.UI",
+    "Unity.Addressables",
+    "Unity.ResourceManager",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "UNITY_EDITOR"
+  ]
+}

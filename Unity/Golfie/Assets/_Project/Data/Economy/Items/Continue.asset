@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b0e5751b47e9431780f36c531792b5c3, type: 3}
+  m_Name: Continue
+  m_EditorClassIdentifier: Golfie.Economy::Golfie.Economy.Continue
+  uSku: com.theclub.golfie.continue
+  displayName: Continue
+  extraMoves: 5
+  prices:
+  - {type: 1, amount: 1}
+  - {type: 1, amount: 2}
+  - {type: 1, amount: 3}

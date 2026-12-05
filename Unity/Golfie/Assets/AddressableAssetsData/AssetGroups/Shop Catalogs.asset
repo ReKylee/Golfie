@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Shop Catalogs
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Shop Catalogs
+  m_GUID: 3767fc879c743f0468cf645d2306fa78
+  m_SerializeEntries:
+  - m_GUID: 5072ac7f3f90494abb84715aedb32de6
+    m_Address: Assets/_Project/Data/Config/EconomyConfig.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a47a3c9a32cf4f01aa92ed799c9bf0ce
+    m_Address: Assets/_Project/Data/Shop/Catalogs/CoreShop.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 7a87f321ab6cd724eabaca5381d7d29a, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 52f888d4b7ca1224a98022286f8ab017, type: 2}
+    - {fileID: 11400000, guid: 4c66bd6646a811f4a837a1d1ce330446, type: 2}
+    m_SchemaDisplayOrder:
+    - Shop Catalogs_BundledAssetGroupSchema
+    - Shop Catalogs_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

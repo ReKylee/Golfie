@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe3aae4056a449ce921d736e132551d5, type: 3}
+  m_Name: EconomyConfig
+  m_EditorClassIdentifier: Golfie.Economy::Golfie.Economy.EconomyConfig
+  economy:
+    version: 2
+    winRewards:
+      Xp:
+        Completion: 40
+        AdditionalStar: 20
+        FirstCompletion: 40
+        NewSticker: 20
+      Coins:
+        OneStar: {type: 0, amount: 50}
+        TwoStars: {type: 0, amount: 100}
+        ThreeStars: {type: 0, amount: 150}
+        PerPickup: {type: 0, amount: 5}
+      Album:
+        StickerSlots: 11
+        StickersPerPage: 5
+        DiamondsPerPage: {type: 1, amount: 1}
+    dailyGifts:
+    - coins: {type: 0, amount: 50}
+      diamonds: {type: 1, amount: 0}
+    - coins: {type: 0, amount: 75}
+      diamonds: {type: 1, amount: 0}
+    - coins: {type: 0, amount: 100}
+      diamonds: {type: 1, amount: 0}
+    - coins: {type: 0, amount: 125}
+      diamonds: {type: 1, amount: 0}
+    - coins: {type: 0, amount: 150}
+      diamonds: {type: 1, amount: 0}
+    - coins: {type: 0, amount: 200}
+      diamonds: {type: 1, amount: 0}
+    - coins: {type: 0, amount: 0}
+      diamonds: {type: 1, amount: 1}
+    undo: {fileID: 11400000, guid: c76aec9076fc40788723a9a3b420285c, type: 2}
+    holeMagnet: {fileID: 11400000, guid: 0a396c33949245078989244d4a945b11, type: 2}
+    continues: {fileID: 11400000, guid: 68d4f0c210824ad79e455525374c0faa, type: 2}
+    progression:
+      InitialRequirement: 100
+      Growth: 50
+      MaximumRequirement: 800
+      titles:
+      - Title: Caddie
+        BadgeColor: {r: 0.65882355, g: 0.4392157, b: 0.24705882, a: 1}
+      - Title: Junior Member
+        BadgeColor: {r: 0.6039216, g: 0.6392157, b: 0.67058825, a: 1}
+      - Title: Member
+        BadgeColor: {r: 0.83137256, g: 0.6627451, b: 0.24313726, a: 1}
+      - Title: Senior Member
+        BadgeColor: {r: 0.24313726, g: 0.49803922, b: 0.3529412, a: 1}
+      - Title: Club Captain
+        BadgeColor: {r: 0.18431373, g: 0.30980393, b: 0.56078434, a: 1}
+      - Title: Club Champion
+        BadgeColor: {r: 0.5568628, g: 0.17254902, b: 0.22745098, a: 1}
+      - Title: Tour Pro
+        BadgeColor: {r: 0.03, g: 0.45, b: 0.48, a: 1}
+      - Title: Tour Champion
+        BadgeColor: {r: 0.43, g: 0.24, b: 0.67, a: 1}
+      - Title: Major Winner
+        BadgeColor: {r: 0.76, g: 0.27, b: 0.08, a: 1}
+      - Title: Golf Legend
+        BadgeColor: {r: 0.15, g: 0.17, b: 0.28, a: 1}
+    club: {fileID: 11400000, guid: fc32e700cd8f4a3ea60de60ad9a2a0f1, type: 2}
+    shop:
+      catalogs:
+      - {fileID: 11400000, guid: a47a3c9a32cf4f01aa92ed799c9bf0ce, type: 2}
+    ads:
+      ShopReward: {type: 1, amount: 1}
+      ShopClaimsPerDay: 1
+      UndosPerDay: 3
+      WinDoublesPerDay: 10
+      GiftDoublesPerDay: 1
+      InterstitialsPerDay: 8
+      MinimumWins: 12
+      MinimumInstallDays: 2
+      LevelsBetweenAds: 3
+      SecondsBetweenAds: 150
+      AdFreeDaysAfterPurchase: 30

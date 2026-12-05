@@ -99,7 +99,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29f057e776df2094b973011b35712029, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UI::Golfie.UI.PressFeedback
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.PressFeedback
   pressedScale: 0.9
 --- !u!114 &3997684774745861745
 MonoBehaviour:
@@ -112,7 +112,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 046d181fa3488ed44880228a5cd36ea6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Currency::Golfie.UI.CurrencyLabel
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.CurrencyLabel
   currency: 0
   label: {fileID: 8385200233784576506}
 --- !u!1 &299762450661806558

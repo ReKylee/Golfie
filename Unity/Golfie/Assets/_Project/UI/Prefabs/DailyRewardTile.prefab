@@ -1059,7 +1059,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 66ada028d001442e98921ca3a20b8f37, type: 3}
   m_Name:
-  m_EditorClassIdentifier: UI::Golfie.UI.Rewards.DailyRewardTile
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.Rewards.DailyRewardTile
   heading: {fileID: 1033}
   amount: {fileID: 1073}
   coin: {fileID: 1041}

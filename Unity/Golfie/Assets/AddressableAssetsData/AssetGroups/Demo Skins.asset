@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Demo Skins
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Demo Skins
+  m_GUID: d412fec4ec47a6d428e55cd8904a8926
+  m_SerializeEntries:
+  - m_GUID: 2525fc98cdceca2409aace1d0738aeef
+    m_Address: Assets/_Project/Art/Skins/Club.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 4fe995a834b926e428073472b5fa56da
+    m_Address: Assets/_Project/Art/Skins/Ball.prefab
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 7a87f321ab6cd724eabaca5381d7d29a, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 96681eecf0b3aa3438fbf57dcdc5ae2c, type: 2}
+    - {fileID: 11400000, guid: 23f3922ed43a1704bb0cf52ae1dc9db6, type: 2}
+    - {fileID: 11400000, guid: ee2cca11e696d5d4585023d105e4de43, type: 2}
+    m_SchemaDisplayOrder:
+    - Demo Skins_ContentDirectoryGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

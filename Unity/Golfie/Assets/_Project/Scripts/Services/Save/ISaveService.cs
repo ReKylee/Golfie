@@ -14,7 +14,7 @@ namespace Golfie.Save
 		void Save<T>(PreferenceKey<T> key, T value) where T : notnull;
 
 		/// <summary>
-		///     Persists pending writes. Atomicity depends on the backend.
+		///     Persists staged device preferences. Progress is committed separately.
 		/// </summary>
 		ValueTask FlushAsync(CancellationToken cancellationToken = default);
 	}

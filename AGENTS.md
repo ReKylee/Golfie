@@ -1,84 +1,67 @@
-# AGENTS.md — context for AI coding tools
+# Working on Golfie
 
-AI tools read this file before working on the repo. Keep it short, true and up to date.
-Claude Code reads it through `CLAUDE.md`, which contains one line: `@AGENTS.md`.
-**Refer to 'Golfie_GDD.typ' for any graphs, diagrams, and game-specifics implementation.**
+Golfie is a portrait Android puzzle mini-golf game. The submission calls for six hand-built levels. The map, shop and reward presentation are implemented. Playable courses and the Club aim guide remain in development; the GDD describes their intended behavior.
 
-## Project and sources
+## Before editing
 
-Golfie is a hybrid-casual puzzle mini-golf game for Android, played in portrait with one thumb from a third-person camera behind the ball. The player drags back from the ball to aim, releases to shoot, and looks for a route to the hole through portals, buttons, doors and wind fields before running out of moves. The submission has 6 levels.
+- Check `git status` and the relevant diff. Read the code, callers, assets and tests. Check `Unity/Golfie/ProjectSettings/ProjectVersion.txt` and `Unity/Golfie/Packages/manifest.json`; verify APIs against the installed versions using official documentation.
+- Use [README.md](README.md) for setup, [pitch.md](pitch.md) for the concept and [Golfie_GDD.typ](Golfie_GDD/Golfie_GDD.typ) for gameplay and terminology. Remote Config owns runtime tuning; update the economy sheet and [common.typ](Golfie_GDD/common.typ) when documenting changed values. Check the code before saying a feature works.
+- Follow the latest applicable entry in [DECISIONS.md](DECISIONS.md). Older Snake Post entries record coursework history; their game rules do not apply to Golfie.
+- Use Ponytail for implementation and review. Fix the root cause with the smallest complete change. Remove obsolete files and callers within scope. Preserve unrelated work.
 
-- `pitch.md` is the short version of the game and `README.md` the project overview.
-- `Golfie_GDD/` is the **game-design document**: Typst sources in `Golfie_GDD.typ`, `common.typ` (all shared numbers) and `sections/`, built into `Golfie_GDD.pdf`. Use it for intended gameplay, terminology and constraints. It is **not** an implementation specification and does not prescribe code structure.
-- The economy sheet linked from the GDD holds the tuning numbers. Its inputs and the constants in `common.typ` must agree.
-- `DECISIONS.md` records the team's decisions. Follow the latest applicable one. Entries up to 2026-11-18 were made for an earlier game, Snake Post: ignore their game rules, but the technical ones still describe the code (async `ISaveService`, assembly definitions, uGUI with LitMotion, daily reset at 00:00 UTC). The team writes the reasoning; AI may only fix the wording.
-- `Scratch.md` is rough notes, so do not treat it as a decision.
-- Read the relevant material and existing code, callers, tests and project settings before editing. Prefer working behavior and confirmed decisions over speculative prose. Flag material conflicts; otherwise choose a sensible implementation without asking about every unspecified detail.
-- Do not rewrite the GDD to justify an implementation or treat tentative design ideas as locked requirements. Keep documentation changes within the requested scope.
+## Code and asset ownership
 
-The Unity project is `Unity/Golfie` (Unity 6, URP, Input System, uGUI, Addressables, LitMotion). First-party content is in `Assets/_Project`, with the scenes `Bootstrap` (creates the services) and `Game`. Check the actual editor version and package manifest before relying on a package.
-
-## Gameplay vocabulary
-
-| Term | Meaning |
+| Location | Responsibility |
 | --- | --- |
-| **Level / Attempt** | A hand-made course with a move limit. An attempt is one play of it; retrying starts a new one. |
-| **Move** | One shot. |
-| **Stars** | 1–3 per level, from the moves left when the ball drops. |
-| **Puzzle component** | Portal, Button, Door or Wind Field. Say it in full, because "component" alone means a Unity component. |
-| **Booster** | Undo a shot or Hole Magnet, bought with Coins during a level. |
-| **Continue** | Extra moves in the same attempt after running out, for a rewarded ad or Diamonds. |
-| **Club / Aim guide** | Club upgrades extend the aim guide, the dotted line that previews the ball's path. |
-| **Coins / Diamonds** | Soft and hard currency. Coins never become Diamonds. |
-| **Sticker / Album** | A collectible hidden in a level. Every 5 stickers fill an album page. |
-| **XP** | Earned on every win and for new stickers, and ranked on the leaderboard. |
-| **Skin** | A cosmetic look for the ball or the club. Never changes physics. |
+| `Unity/Golfie/Assets/_Project/Scripts/Courses`, `Unity/Golfie/Assets/_Project/Scripts/Economy` | Native Unity authoring, content relationships and presentation |
+| `Shared/Contracts` | Engine-free definitions, shared progression rules, Cloud Code request/result types and typed save keys |
+| `Unity/Golfie/Assets/_Project/Scripts/Services` | Unity Authentication, Cloud Save, economy command creation, settings, IAP and Analytics |
+| `Unity/Golfie/Assets/_Project/Scripts/Editor` | Build configuration, structured Remote Config authoring and native deployment |
+| `Unity/Golfie/Assets/_Project/Data` | Presentation, item assets and native IAP listings |
+| `Cloud/Economy` | Cloud Code C# module: trusted economy rules, protected writes and store verification |
+| `Cloud/Economy.Tests` | Server rule, replay, concurrency and purchase verification tests |
 
-Use these terms consistently, but **do not create separate class hierarchies or state models just to mirror UI labels**.
+Unity imports `Shared/Contracts` as the engine-free `com.theclub.golfie.contracts` package. Cloud Code includes those sources and must build without Unity installed. Neither Unity nor the contract package references the server implementation. Definition DTOs use serializable public fields shared by Unity and the SDK; keep Unity and Odin dependencies out of Shared. `EconomyConfig` is a native ScriptableObject containing one `EconomyDefinition` plus nonserialized shared indexes. Its bundled defaults are a snapshot resolved from local Remote Config resources. Instantiate it per player and apply the latest assigned definition from the durable session cache; never mutate the authored asset during play or maintain another item/rank list.
 
-## Engineering approach
+Use `Item` directly for generic products; subclasses must add content fields or behavior. Resolve native item assets through their existing Addressables uSKU address. `CourseCatalog` is the course collection ScriptableObject and owns its cached ID lookup. Remote Config's modular `.rc` files own economic values, XP curves, ranks, Club tiers and course rules. Each Core or event catalog owns its Items and Offers; there is no per-item resource or second aggregate item array. Offers and inventory grants may reference an item from another catalog in the same manifest; every target must exist in that graph. Closing a catalog's sale window must retain its owned content. An `EconomyManifest` pins their immutable resource keys. Its `Resources` and `Compose` methods assemble the canonical graph, and `EconomyIndex` supplies the shared validation and indexes. Do not add another tuning model or field-copy exporter.
 
-- Follow Ponytail's practical YAGNI discipline: understand the real workflow, reuse existing code, prefer C# and Unity's built-in facilities, then implement the smallest complete solution. Simplicity must never remove requested behavior, validation, or a necessary test.
-- Prefer cohesive, domain-oriented code for the ball and shot, levels and puzzle components, boosters, economy, progression, shop and ads. Avoid generic technical layers and classes whose only purpose is forwarding calls.
-- Unity-native by default: GameObjects, MonoBehaviours, Prefabs, ScriptableObjects, and appropriate Unity physics APIs. A data-oriented design does not require ECS/DOTS. Adopt Jobs, Burst, custom simulation, or additional packages only for a demonstrated need.
-- Levels are prefabs assembled from reusable puzzle component prefabs, linked in the Inspector, plus one authored definition for the level's rules. A new level must not need new code. Prefer one authoritative definition for each level, skin and Club upgrade.
-- Keep **one owner for each mutable state**. Treat authored definitions as read-only during play; attempt state belongs to the attempt and resets with it; persistent progress belongs to the save/profile. Do not mirror Unity transforms, duplicate inventories, or invent registries and caches without a reason.
-- Separate domains through small, explicit APIs. Use direct references and calls for ordinary dependencies. `ServiceProvider` is the only service locator; do not add others. Add events, interfaces, or shared coordination only when concrete interactions require them.
-- Prefer composition and ordinary C# types. Use MonoBehaviours for Unity-facing state and lifecycle; plain C# for rules that benefit from independent testing. Split components when responsibilities genuinely differ, not to enforce a component count.
-- Design for mobile responsiveness and maintainability. Avoid repeated searches, `GetComponent`, and avoidable allocations in hot loops; cache references or inject them at setup. Profile representative Android devices before adding complex optimizations. LINQ and allocations outside hot paths are fine when clear.
-- Treat backend services, IAP, ads, and cloud features as integration choices to make when implementing those features. Do not install SDKs or commit to a provider based only on the GDD.
+## Data ownership and execution
 
-## Gameplay behavior and correctness
+- `Bootstrap` wires services through `ServiceProvider` and opens the map from cached data. Keep startup independent of service availability. Do not add another service locator.
+- `ISaveService` owns confirmed critical progress, the account cache and durable pending commands. `UnitySaveService` reads protected player data directly through Unity Cloud Save. Only Cloud Code writes balances, ownership, progress and transaction records.
+- `ISettingsService` reads and writes local settings directly through PlayerPrefs. Settings never enter the critical save or the server command queue.
+- `IEconomyService` defines gameplay actions and eligibility. `EconomyService` creates commands from the captured current assignment or active attempt; `EconomyConfig` owns rule lookups. UI prices, rewards and eligibility use that assignment. Native assets supply visuals, names and content addresses. Use an ability ID with `UseAbility`; do not add a separate command kind per ability.
+- Cloud Code executes account mutations in the official player scope. Public stateless endpoints obtain identity from Unity's execution context and invoke the service-only player entry. Keep the scope check, revision checks, deduplication records and the protected batch together.
+- Preserve the original batch ID and command payload across uncertain retries. Offline permits and retained definitions bound offline claims. Pending rewards cannot fund purchases or unlock courses. Never upload a local balance or silently discard an uncertain operation.
+- Published manifests and domain resources are immutable. Fork only changed resources and pin them from a new manifest. The integer `golfie_economy` selects its version; Game Overrides may change that selection. Retain the manifest and all its parts while active attempts, offline permits or unresolved purchase authorizations need them. A pending payment can outlive the offline permit lifetime.
+- The authorized Editor window edits canonical `.rc` resources, checks the JSON schema and shared `EconomyIndex`, and rebuilds bundled defaults. Use official Unity CLI export for remote reads and public Unity Deployment APIs for publishing. Preview pull conflicts, preserve unsaved work, verify immutable keys and publish domains before their manifest and active pointer. Capture the project/environment throughout the operation. Keep these tools in the Editor assembly. Publication must also check native Addressables identities and usable Skin visuals for offered products and inventory grants; virtual currency products do not need a prefab. Service-testing windows call the real interfaces or existing isolated fixtures and must never grant cloud value, auto-enable consent or confirm an unverified order.
+- Development and production use the same service code. Environment values select the deployment. Compile manual result tools only for the Editor or development builds. The trusted `development` Cloud Code context may honor `golfie_require_integrity=false` for Editor/service tests; all other environments require integrity. A client value cannot relax that policy. Keep course approval and real provider verification intact.
+- Each item owns its uSKU. `OfferDefinition` from Remote Config is the sole listing model; the client uses its purchase kind and resolves presentation by uSKU. Test authored asset identities and references; do not add a duplicate editor economy validator. Remote Catalog IDs and the store's localized price must match before checkout. Each checkout authorization is single-use, bound to its account, flow ID, listing and immutable rules version, and limited by the sale window. Preserve unresolved provider evidence and receipt deduplication. Confirm a Unity IAP order only after its verified grant is durably recorded; expose paid rejections for operator review.
 
-- A shot uses one move. A ball that crosses the edge of the course returns to where the shot was taken from, and the move stays used.
-- Move limits, star requirements, prices and payouts are authored configuration. Do not hard-code them or infer them from examples in the GDD. A level won after a Continue earns 1 star at most.
-- Portals work both ways and keep the ball's speed and direction. Buttons are pressed once and stay pressed. A door never closes on the ball.
-- The aim guide must match the path of the real shot for as far as it reaches.
-- Boosters are bought and used during a level and never stocked or sold in the shop. Undo a shot restores the ball, puzzle components, coins, stickers and the move. Hole Magnet stays on until the level is finished or retried.
-- Coins and stickers count only when the attempt that collected them finishes the level. Replays pay coins and XP again. A sticker in the album does not reappear in its level and is never removed.
-- A new attempt starts with fresh state. Do not rely on scene loading to reset gameplay or leave active effects or subscriptions behind.
-- Avoid duplicate rewards and repeated purchase fulfillment. When real-money purchasing or online balances are implemented, validate transactions with the authoritative service and never trust client-submitted balances.
-- No ads or shop popups during a level, except the ad a player asks for to get an Undo. Pause gameplay when a blocking UI is shown.
-- Write focused tests for consequential rules and regressions. Test observable behavior and edge cases, rather than reproducing illustrative GDD calculations verbatim.
+CCD activation is deferred until billing and bucket setup are complete. Keep the current core assets local. Future event content uses native remote AssetBundle groups and the project's remote Addressables catalog, with the same uSKU addresses. Publish and verify content through the native CCD workflow before activating its economy manifest; do not add a catalog URL or another content model to each economy catalog.
 
-## C# and Unity conventions
+## Gameplay rules
 
-- Follow conventions already established in code: PascalCase for types/methods/properties; `IName` for interfaces; `_camelCase` for private fields, plain camelCase for `[SerializeField]` fields, locals and parameters; Allman braces.
-- **Namespaces:** new code uses `Golfie.<Domain>` (e.g. `Golfie.Levels`), with editor and test code under the same root. Existing files still use `_Project.Scripts.<Folder>`; do not rename them as a side effect of another task. Namespace boundaries follow cohesive domains, not every folder level. Name public MonoBehaviour/ScriptableObject files after their types; keep small related helpers together when clearer.
-- Assembly definitions are `Golfie.<Domain>.asmdef`, one per long-lived domain (`Services`, `Currency`, `Meta` and `UI` so far).
-- Prefer `[SerializeField] private` for Inspector configuration. Expose only the API other code actually needs. Do not add `[FormerlySerializedAs]` routinely; use it only when a field rename must preserve important existing scene, prefab, or asset values.
-- Respect Unity lifecycle and ownership: initialize required references once, pair subscriptions with unsubscriptions, and avoid hidden initialization order assumptions. Use `[RequireComponent]` or validation when they prevent real errors.
-- ScriptableObject definitions are assets, not mutable containers. Keep attempt state such as moves left, undo history and active boosters in runtime objects.
-- Use named configuration for values designers will tune; simple mathematical literals and self-evident constants do not need ceremonial wrappers. Use supported C# and Unity APIs for the actual installed editor version.
-- Comments explain intent, non-obvious constraints, and pitfalls. Remove dead/commented-out code. Log actionable failures with context; avoid per-frame log noise.
-- Preserve asset GUIDs and `.meta` files when adding, renaming, or moving Unity assets. Use the Editor where useful, but safe file operations are allowed if references and metadata remain valid. Do not make the user perform Editor steps that available tools can do.
+- Author each level as a prefab with Inspector-linked puzzle components and one course definition. Tune move limits, star thresholds, prices and payouts in Unity Remote Config. A new level should need no new code.
+- One shot costs one move. Going out of bounds returns the ball to the shot's origin and still costs the move. The Club's aim guide must match the real shot. Skins never affect physics.
+- Portals work both ways and preserve speed and direction. Buttons stay pressed. Doors never close on the ball. Use *puzzle component* for a Portal, Button, Door or Wind Field.
+- Buy and use boosters during the attempt. Never stock them or sell them in the shop. Undo restores the ball, puzzle state, pickups and move. Hole Magnet lasts until completion or retry. A Continue adds moves and caps the win at one star. Reset attempt state and effects on retry without relying on a scene reload.
+- Bank pickups only on a win. Replays earn Coins and XP. Owned stickers stay in the album and disappear from the course. Coins never convert to Diamonds.
+- Pause for blocking UI. Keep the shop and ads out of active play except for a requested rewarded Undo.
 
-## Working practices and tools
+## Implementation and verification
 
-- Use `@Ponytail` for implementation and architectural reviews when available; apply its simplicity-first principles even when the plugin cannot be invoked. Prefer built-in Unity features over a new dependency or bespoke abstraction.
-- For documentation and project communication, avoid the patterns in `tropes.md` and use `the-writing-whip` when available. Keep prose direct, do not invent rules or numbers the team has not decided, and do not let stylistic tooling override technical accuracy.
-- After changing the GDD sources, rebuild the PDF with `typst compile Golfie_GDD/Golfie_GDD.typ`.
-- Before edits, inspect relevant code paths, assets, tests, and Git changes. Preserve unrelated work and keep changes reviewable. Fix root causes rather than patching symptoms in multiple places.
-- Do not change packages, project settings, build profiles, or backend configuration incidentally. Change them when the feature needs it, and explain the reason.
-- Run the smallest meaningful verification available (Edit Mode/Play Mode tests, scene check, or device profiling as appropriate). Never claim a Unity test, Editor validation, or Android build ran unless it did; report any remaining manual steps precisely.
-- Never commit secrets or generated Unity caches. Keep `.meta` files alongside their assets. Do not stage, commit, or discard the user's work unless requested.
+- Give every mutable value one owner. Prefer native Unity physics, prefabs, uGUI, LitMotion and Odin authoring. Avoid duplicate state, parallel simulations, forwarding wrappers and speculative abstractions.
+- Small leaf definitions are values: RewardDefinition, ClubTierDefinition, RankDefinition, RgbaColor and GrantDefinition are structs. Collection-owning definitions and mutable account state remain classes. Snapshot copies must still clone their arrays. Preserve authored color components exactly.
+- Let Unity SDKs handle their transport formats. Required JSON serialization belongs beside its domain type in a `*.Serialization.cs` file. Avoid custom object reconstruction or general serialization pipelines.
+- Wire dependencies explicitly, cache references and pair subscriptions with cleanup. Build ID, SKU and listing dictionaries once when definitions load, with explicit invalidation when their source changes. Avoid repeated catalog searches, scene scans and allocations in hot loops. Profile on representative devices before adding complexity.
+- Use `Golfie.<Domain>` namespaces and explicit assembly references. Match local formatting and Allman braces. Use PascalCase for types and members, `_camelCase` for private state and `camelCase` for serialized fields and parameters. Keep XML summary tags on separate lines; explain non-obvious invariants in comments.
+- Preserve asset GUIDs, serialized references and `.meta` files. Match MonoBehaviour and ScriptableObject filenames to their types. Use `FormerlySerializedAs` only when a rename must preserve authored values.
+- Test consequential rules at the narrowest useful scope. Mark NUnit fixtures `Unit`, `Integration` or `System`. Keep server authority tests in `Cloud/Economy.Tests`; UI tests consume explicit confirmed snapshots and must not invent another economy implementation.
+- Run affected Unity Edit or Play Mode tests and inspect affected UI in the actual Game view. Run `dotnet test Cloud/Economy.Tests/GolfieEconomy.Tests.csproj -c Release` for server changes. Real-service tests use disposable accounts in the development environment. Report what ran and what remains unverified.
+
+## Documentation and Git
+
+Use Writing Whip. Keep the README focused on setup, current features and project links. Edit `DECISIONS.md` only when asked; record the team's choices without inventing agreement. Keep GDD changes in scope and rebuild with `typst compile Golfie_GDD/Golfie_GDD.typ`.
+
+Never stage, commit, discard unrelated work or rewrite shared history or open PR branches without permission. Flag destructive actions first. Group commits by purpose and use conventional commit messages. Never commit secrets or generated caches. Never mention AI or LLMs in commit messages or pull requests.

@@ -64,7 +64,8 @@ Each level hides 1 to 3 stickers, and the number does not follow the level order
 
 == Building a level <level-asset>
 
-Each level is a prefab assembled from puzzle component prefabs, with a `LevelDefinition` ScriptableObject for its move
-limit, star thresholds and sticker IDs. Buttons and portals are linked to their targets in the Inspector. An Editor
-validator checks for broken links, illegal overlaps, unreachable star thresholds and duplicate sticker IDs. It also
-replays a recorded best route, made with the starting aim guide and no boosters, to prove that 3 stars are possible.
+Each level is a prefab assembled from puzzle component prefabs. CourseCatalog holds its stable ID and content
+address; Remote Config owns the move limit, star thresholds and allowed sticker bits. Buttons and portals are linked
+to their targets in the Inspector. Before a course is approved for rewards, its authored layout must be checked for
+broken links, illegal overlaps and unreachable stickers, and a recorded route must demonstrate three stars with
+the starting aim guide and no boosters. This gameplay validation remains to be implemented.

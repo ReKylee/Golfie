@@ -1,0 +1,21 @@
+Milestone 5: a faster game, measured
+
+Find the biggest performance problem in your game on a real Android phone, fix it, and prove the fix with numbers. Everything you need was in Lesson 5; the steps and the tools are in the Lesson 5 slides.
+
+    Measure before (20): a Profiler screenshot from a real phone (Development Build), with the numbers written down: frame ms, GC Alloc, batches or texture MB.
+    Fix one problem (25): the biggest problem you measured, fixed in code or in import settings, visible in your branch's commits.
+    Measure after (20): same phone, same moment in the game, same tool. Better numbers.
+    PERFORMANCE.md (15): in the repo root: the phone model, the problem (what the player sees), the cause, the fix, a before/after table and both screenshots.
+    Textures for Android (10): your 3 biggest textures have a sensible Max Size, an Android ASTC override, and mipmaps off for 2D sprites.
+    Decide the frame rate (10): Application.targetFrameRate set on purpose in code, and a dated DECISIONS.md entry that says which frame rate and why.
+
+Same phone, same moment, same tool, or the before and after can't be compared.
+What to submit
+
+One submission per team. You must be in your team's group on Moodle to submit. Due Thursday 03.12 at 23:59.
+
+In your team repo: everything above, on a branch named milestone-5. Don't commit to that branch after the deadline. Everyone commits under their own name.
+
+Here on Moodle, submit as text: your team name and the link to your repo.
+
+Graded on what's there, by the list above: full points if an item is there, half if part of it is missing, 0 if it's missing. My comments tell you what to improve.

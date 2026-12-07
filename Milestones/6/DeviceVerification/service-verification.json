@@ -1,0 +1,44 @@
+﻿{
+    "verifiedUtc":  "2026-12-07T04:58:41Z",
+    "rulesVersion":  8,
+    "environment":  "development",
+    "virtualPurchase":  {
+                            "listing":  "ball_01",
+                            "adminSeededFixture":  true,
+                            "coinsBefore":  450,
+                            "price":  400,
+                            "coinsAfter":  50,
+                            "revisionBefore":  2,
+                            "revisionAfter":  3,
+                            "entitlementAfter":  1,
+                            "serverConfirmedIndependently":  true
+                        },
+    "coldOffline":  {
+                        "forceStoppedBeforeLaunch":  true,
+                        "appDataPreserved":  true,
+                        "defaultNetwork":  "none",
+                        "sameCachedIdentity":  true,
+                        "coins":  50,
+                        "entitlement":  1,
+                        "rulesVersion":  8,
+                        "shopBrowse":  true,
+                        "purchaseButtonsDisabled":  true
+                    },
+    "reconnect":  {
+                      "automatic":  true,
+                      "sameIdentity":  true,
+                      "freshServerSession":  true,
+                      "revision":  3,
+                      "coins":  50,
+                      "entitlement":  1,
+                      "pending":  0,
+                      "conflict":  false,
+                      "wifiRestored":  true,
+                      "mobileDataRestored":  true
+                  },
+    "limits":  [
+                   "No Google store transaction or provider setup was attempted.",
+                   "No course completion/reward was attempted; course approval remains a separate gate.",
+                   "Consent-scoped Analytics ingestion was independently verified through the native Unity SDK and dashboard, not by enabling consent on the phone."
+               ]
+}

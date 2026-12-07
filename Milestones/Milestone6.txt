@@ -1,0 +1,23 @@
+Milestone 6: your game gets a backend
+
+Give your game a real backend: players sign in, their progress is saved in the cloud and comes back after a reinstall, and you can tune the game's numbers without a new build. Everything you need was in Lesson 6; the steps and the code are in the Lesson 6 slides.
+
+    Linked (10): your Unity project is linked to your team's own UGS project, and the development environment is set in code.
+    Sign-in (10): anonymous sign-in at start, in Bootstrap, before the first scene. Show the Player ID on the Settings screen.
+    Cloud save (20): Cloud Save behind ISaveService. Your real game progress is saved and loaded, not a test key.
+    Remote Config (10): at least 3 values from Remote Config in the development environment, fetched in Bootstrap after sign-in, with your ScriptableObject value as the default.
+    Offline (15): the game starts and plays in airplane mode, and progress syncs when it's back online.
+    Account (15): username and password sign-up and sign-in, plus a 30–60 second video: reinstall the app, sign in, and your progress is back. Put the video link in your README.
+    Data flow v2 (10): an updated data-flow diagram in the README, showing the local save, sign-in and Cloud Save.
+    Your conflict rule (10): a dated DECISIONS.md entry that says which save wins when the phone and the cloud disagree, and why.
+
+Use the development environment while you build. Never put secrets or passwords in the repo.
+What to submit
+
+One submission per team. You must be in your team's group on Moodle to submit. Due Thursday 10.12 at 23:59.
+
+In your team repo: everything above, on a branch named milestone-6. Don't commit to that branch after the deadline. Everyone commits under their own name.
+
+Here on Moodle, submit as text: your team name and the link to your repo.
+
+Graded on what's there, by the list above: full points if an item is there, half if part of it is missing, 0 if it's missing. My comments tell you what to improve.

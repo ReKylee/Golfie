@@ -2,19 +2,18 @@
 
 = Economy <economy>
 
-The tables follow the team's #economy-sheet. One session is one level won, and replays count.
+The projections use the team's #economy-sheet and the default daily gifts (@daily-gift). Each win counts as one session, including replays.
 
 == Currencies
 
 #table(
   columns: (auto, 1fr, 1fr),
-  [Currency], [Earned by], [Spent on],
-  [Coins #coin (soft)], [Level wins, coins on the course, daily gift, rewarded ads], [Club upgrades, boosters, skins],
-  [Diamonds #gem (hard)], [Album pages, day 7 of the daily gift, rewarded ads, purchases], [Skins, Continues, coin bundles],
+  [Currency], [Sources], [Spent on],
+  [Coins #coin (soft)], [Level wins, course pickups, gifts, ads, purchases], [Club upgrades, boosters, skins],
+  [Diamonds #gem (hard)], [Album pages, day #gift-days of the daily gift, rewarded ads, purchases], [Skins, Continues],
 )
 
-Coins can never be turned into diamonds. One diamond is worth about #(T.level-win-coins + T.pickup-coins) coins, the same
-as an average win.
+Players cannot exchange one currency for the other. The session estimates exclude purchases.
 
 == Coins per session
 
@@ -27,7 +26,10 @@ as an average win.
   table.cell(colspan: 3)[*Left for Club upgrades and skins*], [*#r1(coins-net)*],
 )
 
-Doubling a win's coins with an ad is left out, because no price depends on it. Club upgrade $n$ costs
+#let weekly-savings = T.weekly-free-uses * (T.undo-price + T.magnet-price)
+The sheet assumes every booster use costs coins. The weekly refill (@boosters) saves up to #weekly-savings coins,
+about #calc.round(weekly-savings / (7 * T.sessions-per-day)) per session over #(7 * T.sessions-per-day) sessions.
+The sheet also excludes doubled win rewards from ads. Club upgrade $n$ costs
 $#T.upgrade-base times #T.upgrade-growth^(n-1)$ coins (@club).
 
 == Checks <economy-checks>
@@ -51,8 +53,8 @@ $#T.upgrade-base times #T.upgrade-growth^(n-1)$ coins (@club).
   [Source or sink], [Diamonds], [Times per session], [Per session],
   ..gem-income.map(((name, each, times)) => ([#name], [#each], [#times], [#r3(each * times)])).flatten(),
   ..gem-spend.map(((name, each, times)) => ([#name], [-#each], [#times], [-#r3(each * times)])).flatten(),
-  table.cell(colspan: 3)[*Left for skins and coin bundles*], [*#r3(gems-net)*],
+  table.cell(colspan: 3)[*Left for skins*], [*#r3(gems-net)*],
 )
 
 This is a player who watches the ads, and it comes to about #calc.round(gems-per-week) diamonds a week. Album pages are
-left out because each one pays only once.
+left out because each one pays only once. Account XP follows @account-progression and has no currency exchange.

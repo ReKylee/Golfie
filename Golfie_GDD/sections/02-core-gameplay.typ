@@ -118,16 +118,15 @@ authored for each level. Holing the ball on the last move still wins.
 == Retry and Continue <continue>
 
 Retrying is free and there are no lives. A Continue adds #T.continue-moves moves to the same attempt. The first one costs
-a rewarded ad or 1 #gem, whichever the player picks, and later ones in the same attempt cost 2 #gem and then 3 #gem. A
-level won after a Continue earns 1 star at most, because otherwise stars and leaderboard places could be bought.
+a rewarded ad or #T.continue-prices.first() #gem. The next two cost #T.continue-prices.at(1) #gem and #T.continue-prices.at(2) #gem. An attempt can use up to #T.continue-prices.len() Continues. Winning after a Continue pays at most one star and uses that star count for coins and XP.
 
-Coins and stickers count only when the attempt that collected them finishes the level. After a lost attempt they are back
+Each coin pickup is worth #T.coins-per-pickup coins. Coins and stickers count only when the attempt that collected them finishes the level. After a lost attempt they are back
 on the course.
 
 == Boosters <boosters>
 
-Both booster buttons are at the bottom of the screen from the moment the level starts. One tap buys the booster with coins
-and uses it, whenever the ball is at rest. Boosters are never sold in the shop or carried between levels.
+Both buttons appear at the bottom of the screen when the level starts. With the ball at rest, tap a booster to use it.
+Free uses come first. After that, each tap costs coins. Boosters are never stocked or sold in the shop.
 
 #table(
   columns: (auto, 1.2fr, 1fr, auto),
@@ -136,5 +135,6 @@ and uses it, whenever the ball is at rest. Boosters are never sold in the shop o
   [Hole Magnet], [A ball that stops next to the hole is pulled in without using a move. Stays on until the level is finished or retried.], [While the magnet is on, animated magnetic rings replace the price], [#T.magnet-price #coin],
 )
 
-The first 3 Undos and the first Hole Magnet are free. A player who cannot afford an Undo can watch an ad for one instead
-(@ads).
+Players start with #T.free-undos free Undos and #T.free-magnets free use of Hole Magnet. Every Monday at 00:00 UTC,
+the server tops up each allowance to #T.weekly-free-uses free use if it falls below that amount. Players keep any
+unused starting allowance. Missed weeks do not accumulate. A player who cannot afford an Undo can watch an ad for one (@ads).

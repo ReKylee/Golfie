@@ -1,0 +1,298 @@
+﻿{
+    "measurementDateUtc":  "2026-12-07",
+    "device":  "Google Pixel 6 Pro",
+    "androidVersion":  17,
+    "resolution":  "1440x3120",
+    "graphicsApi":  "OpenGL ES 3.2",
+    "profile":  "Android Development",
+    "managedCodeVariant":  "Instrumented",
+    "scriptDebugging":  false,
+    "deepProfile":  false,
+    "buildId":  "build_c43739cd3367",
+    "apkSha256":  "CB9FDB7B36B9CA33BBF92CD99879E76894DA9E77FC9625E192A70C03D681D43F",
+    "collection":  {
+                       "assetPath":  "Assets/_Project/Settings/AndroidOpenGLES.graphicsstate",
+                       "guid":  "120093ae5527aa24fbddf7a9e22faab1",
+                       "platform":  "Android",
+                       "api":  "OpenGLES3",
+                       "qualityLevelName":  "Mobile",
+                       "variantCount":  20,
+                       "totalGraphicsStateCount":  0,
+                       "startupAction":  2,
+                       "warmupAsync":  false,
+                       "warmupProgressivelyLimit":  -1,
+                       "cacheMissTracing":  false,
+                       "variants":  [
+                                        {
+                                            "shader":  "TextMeshPro/Mobile/Distance Field",
+                                            "keywords":  [
+
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Surface",
+                                            "keywords":  [
+                                                             "UNITY_UI_CLIP_RECT",
+                                                             "_GRAIN_NONE"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Hidden/Internal-GUITexture",
+                                            "keywords":  [
+
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Surface",
+                                            "keywords":  [
+                                                             "_GRAIN_PAPER"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Fairway",
+                                            "keywords":  [
+
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Surface",
+                                            "keywords":  [
+                                                             "UNITY_UI_CLIP_RECT",
+                                                             "_GRAIN_PAPER"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Surface",
+                                            "keywords":  [
+                                                             "_GRAIN_LEATHER"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Sprites/Default",
+                                            "keywords":  [
+
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "TextMeshPro/Mobile/Distance Field",
+                                            "keywords":  [
+                                                             "UNITY_UI_CLIP_RECT"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Skybox/Procedural",
+                                            "keywords":  [
+                                                             "_SUNDISK_SIMPLE"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Pennant",
+                                            "keywords":  [
+
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "UI/Default",
+                                            "keywords":  [
+                                                             "UNITY_UI_CLIP_RECT"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Hidden/Universal/CoreBlit",
+                                            "keywords":  [
+
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "TextMeshPro/Mobile/Distance Field",
+                                            "keywords":  [
+                                                             "UNDERLAY_ON"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Surface",
+                                            "keywords":  [
+                                                             "_GRAIN_METAL"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Iris",
+                                            "keywords":  [
+
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Surface",
+                                            "keywords":  [
+                                                             "UNITY_UI_CLIP_RECT",
+                                                             "_GRAIN_LEATHER"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Surface",
+                                            "keywords":  [
+                                                             "_GRAIN_NONE"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "Golfie/UI/Surface",
+                                            "keywords":  [
+                                                             "_GRAIN_FELT"
+                                                         ],
+                                            "stateCount":  0
+                                        },
+                                        {
+                                            "shader":  "UI/Default",
+                                            "keywords":  [
+
+                                                         ],
+                                            "stateCount":  0
+                                        }
+                                    ]
+                   },
+    "nativeStartupEvidence":  "Parallel PSO creation not supported on this device. GraphicsStateCollection.WarmUp will fallback to shader variant warmup!",
+    "capture":  {
+                    "workload":  "First Shop opening after process launch, with native startup warmup",
+                    "targetIsEditor":  false,
+                    "recordedFrames":  300,
+                    "analyzedFrames":  299,
+                    "cpuFrameMs":  {
+                                       "min":  5.925,
+                                       "p25":  16.517,
+                                       "median":  16.686,
+                                       "p75":  16.83,
+                                       "p95":  17.14,
+                                       "max":  138.662,
+                                       "mean":  17.172
+                                   },
+                    "mainActiveMs":  {
+                                         "min":  2.556,
+                                         "p25":  5.652,
+                                         "median":  6.189,
+                                         "p75":  6.835,
+                                         "p95":  8.111,
+                                         "max":  138.643,
+                                         "mean":  6.922
+                                     },
+                    "renderActiveMs":  {
+                                           "min":  1.211,
+                                           "p25":  4.203,
+                                           "median":  4.857,
+                                           "p75":  5.515,
+                                           "p95":  6.795,
+                                           "max":  10.901,
+                                           "mean":  4.849
+                                       },
+                    "gpuFrameMs":  {
+                                       "min":  9.504,
+                                       "p25":  14.684,
+                                       "median":  15.545,
+                                       "p75":  16.561,
+                                       "p95":  18.947,
+                                       "max":  30.239,
+                                       "mean":  15.714
+                                   },
+                    "gcAllocBytes":  {
+                                         "min":  0.0,
+                                         "p25":  0.0,
+                                         "median":  0.0,
+                                         "p75":  0.0,
+                                         "p95":  40.0,
+                                         "max":  967687.0,
+                                         "mean":  6221.0
+                                     },
+                    "hiccupFrames":  2,
+                    "gcFrames":  19,
+                    "spikes":  [
+                                   {
+                                       "frame":  141,
+                                       "cpuMs":  138.662,
+                                       "mainActiveMs":  138.643,
+                                       "renderActiveMs":  2.518,
+                                       "gpuMs":  20.532,
+                                       "gcAllocBytes":  576596,
+                                       "bottleneck":  "cpu",
+                                       "overBudget":  true,
+                                       "hiccup":  true
+                                   },
+                                   {
+                                       "frame":  163,
+                                       "cpuMs":  64.284,
+                                       "mainActiveMs":  64.268,
+                                       "renderActiveMs":  3.171,
+                                       "gpuMs":  20.26,
+                                       "gcAllocBytes":  967687,
+                                       "bottleneck":  "cpu",
+                                       "overBudget":  true,
+                                       "hiccup":  true
+                                   },
+                                   {
+                                       "frame":  169,
+                                       "cpuMs":  19.693,
+                                       "mainActiveMs":  19.683,
+                                       "renderActiveMs":  2.495,
+                                       "gpuMs":  12.786,
+                                       "gcAllocBytes":  62384,
+                                       "bottleneck":  "cpu",
+                                       "overBudget":  true,
+                                       "hiccup":  false
+                                   },
+                                   {
+                                       "frame":  188,
+                                       "cpuMs":  18.054,
+                                       "mainActiveMs":  6.531,
+                                       "renderActiveMs":  5.952,
+                                       "gpuMs":  14.9,
+                                       "gcAllocBytes":  0,
+                                       "bottleneck":  "none",
+                                       "overBudget":  true,
+                                       "hiccup":  false
+                                   },
+                                   {
+                                       "frame":  77,
+                                       "cpuMs":  17.697,
+                                       "mainActiveMs":  6.146,
+                                       "renderActiveMs":  5.482,
+                                       "gpuMs":  13.313,
+                                       "gcAllocBytes":  0,
+                                       "bottleneck":  "none",
+                                       "overBudget":  true,
+                                       "hiccup":  false
+                                   }
+                               ]
+                },
+    "shaderProgramSamples":  {
+                                 "first":  0,
+                                 "last":  299,
+                                 "framesRead":  300,
+                                 "gpuProgramSampleCount":  0,
+                                 "gpuProgramTotalMs":  0.0,
+                                 "samples":  [
+
+                                             ]
+                             },
+    "limitations":  [
+                        "Driver caches were already warm; timing is not a clean first-install A/B comparison.",
+                        "The native collection contains actual OpenGL ES shader variants and zero PSO states; Vulkan warmup was not measured.",
+                        "Short instrumented captures do not establish Release performance, thermal endurance or performance on other devices.",
+                        "First activation and content-completion hitches remain, independently of shader creation."
+                    ]
+}

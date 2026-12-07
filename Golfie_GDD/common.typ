@@ -31,12 +31,16 @@
   sessions-per-day: 6,
   daily-gift-avg: 100, // coins per day over the 7-day streak below
   daily-gift-times: 0.17, // once a day ÷ ~6 sessions
-  pickup-coins: 25, // coins lying in a level (5 × 5)
+  coins-per-pickup: 5,
+  pickups-per-session: 5, // projection average; placement belongs to each course
   pickup-times: 1,
   // Coins out
   undo-price: 50,
+  free-undos: 3,
   undo-times: 0.15, // about 1 level in 7
   magnet-price: 200,
+  free-magnets: 1,
+  weekly-free-uses: 1, // refill floor for each booster
   magnet-times: 0.05, // about 1 level in 20
   // Upgrade curve: the Club
   upgrade-base: 100,
@@ -44,11 +48,12 @@
   upgrade-count: 10,
   // Diamonds
   stickers-per-page: 5,
-  daily-gem: 2, // day 7, doubled with an ad
+  album-page-gem: 1,
+  daily-gem: 1, // day 7 before the optional ad
   daily-gem-times: 0.024, // once a week ÷ ~42 sessions
   ad-gem: 1,
   ad-gem-times: 0.17, // once a day ÷ ~6 sessions
-  continue-gem: 1,
+  continue-prices: (1, 2, 3), // diamonds by use within the attempt
   continue-gem-times: 0.05, // 1 level in 20
   // Level rules
   continue-moves: 5,
@@ -56,22 +61,45 @@
   level-count: 6,
   sticker-total: 11,
   // XP
-  star-xp: (10, 20, 30),
-  sticker-xp: 5,
+  win-xp: 40,
+  extra-star-xp: 20,
+  first-clear-xp: 40,
+  sticker-xp: 20,
+  first-level-xp: 100,
+  xp-step: 50,
+  xp-cap: 800,
 )
+
+#let win-xp(stars, first: false, stickers: 0) = if stars == 0 { 0 } else {
+  T.win-xp + T.extra-star-xp * (stars - 1) + (if first { T.first-clear-xp } else { 0 }) + T.sticker-xp * stickers
+}
+#let xp-next(level) = calc.min(T.first-level-xp + T.xp-step * (level - 1), T.xp-cap)
+#let ramp-length = calc.quo(T.xp-cap - T.first-level-xp + T.xp-step - 1, T.xp-step)
+#let xp-at(level) = {
+  let completed = level - 1
+  let ramp = calc.min(completed, ramp-length)
+  calc.quo(ramp * (2 * T.first-level-xp + (ramp - 1) * T.xp-step), 2) + (completed - ramp) * T.xp-cap
+}
+#let ranks = (
+  (1, "Caddie"), (2, "Junior Member"), (4, "Member"), (7, "Senior Member"),
+  (11, "Club Captain"), (16, "Club Champion"),
+  (22, "Tour Pro"), (29, "Tour Champion"), (37, "Major Winner"), (46, "Golf Legend"),
+)
+#let pickup-coins = T.coins-per-pickup * T.pickups-per-session
 
 #let level-count = T.level-count
 #let sticker-total = T.sticker-total
 #let album-pages = calc.quo(sticker-total, T.stickers-per-page) // full pages
 
-// Coins on days 1–6 of the daily gift. Day 7 gives a diamond, then the streak starts again at day 1.
+// The default schedule pays coins on the days below and diamonds on the final day.
 #let daily-gift = (50, 75, 100, 125, 150, 200)
-#assert(daily-gift.sum() / 7 == T.daily-gift-avg, message: "daily gift average must match T")
+#let gift-days = daily-gift.len() + 1
+#assert(daily-gift.sum() / gift-days == T.daily-gift-avg, message: "daily gift average must match T")
 
 #let coin-income = (
   ("Level won, average (1, 2 or 3 stars pay " + T.star-coins.map(str).join(", ", last: " or ") + ")", T.level-win-coins, T.level-wins-per-session),
   ("Daily gift, average of the streak (once in about " + str(T.sessions-per-day) + " sessions)", T.daily-gift-avg, T.daily-gift-times),
-  ("Coins picked up in the level", T.pickup-coins, T.pickup-times),
+  ("Coins picked up in the level", pickup-coins, T.pickup-times),
 )
 #let coin-spend = (
   ("Undo a shot (about 1 level in 7)", T.undo-price, T.undo-times),
@@ -92,10 +120,10 @@
 
 #let gem-income = (
   ("Diamond ad in the shop (once in about " + str(T.sessions-per-day) + " sessions)", T.ad-gem, T.ad-gem-times),
-  ("Daily gift, day 7, doubled with an ad (once in about 42 sessions)", T.daily-gem, T.daily-gem-times),
+  ("Daily gift, day " + str(gift-days) + ", doubled with an ad (once in about " + str(gift-days * T.sessions-per-day) + " sessions)", 2 * T.daily-gem, T.daily-gem-times),
 )
 #let gem-spend = (
-  ("Continue paid with a diamond (1 level in 20)", T.continue-gem, T.continue-gem-times),
+  ("Continue paid with a diamond (1 level in 20)", T.continue-prices.first(), T.continue-gem-times),
 )
 #let gems-in = sum-rows(gem-income)
 #let gems-out = sum-rows(gem-spend)
@@ -113,9 +141,9 @@
   (slot: "Club", count: 2, price: 30, icon: gem),
   (slot: "Club", count: 1, price: 50, icon: gem),
 )
-#let coin-bundles = ((10, 1250), (25, 3500), (60, 9000)) // diamonds, coins
+#let mixed-packs = ((1250, 0.99), (3500, 2.49), (9000, 5.99)) // base coins, US dollars
 #let diamond-packs = ((10, 0.99), (55, 4.99), (120, 9.99), (260, 19.99)) // diamonds, US dollars
-#let coins-per-gem-best = calc.max(..coin-bundles.map(((g, c)) => c / g))
+#let coins-per-bonus-diamond = 250
 #let skin-cost(icon) = skins.filter(s => s.icon == icon).map(s => s.count * s.price).sum()
 #let all-coins = upgrades.last().total + skin-cost(coin)
 #let all-gems = skin-cost(gem)

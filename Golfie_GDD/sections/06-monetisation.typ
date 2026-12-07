@@ -4,8 +4,12 @@
 
 == Shop <shop>
 
-The shop opens from the level map and sells skins, Club upgrades (@club), coin bundles, diamond packs and offers. Boosters
-are bought during a level.
+The shop opens from the level map and sells skins, currency packs and special offers. Club upgrades are described in
+@club; boosters are bought during a level.
+
+The current Core catalog defines one ball skin, one club skin, three mixed currency packs, four Diamond packs and the
+Starter Pack. Published products must have usable native content. The larger skin collection below is a design target;
+additional skins and seasonal offers stay out of the active catalog until their assets are complete.
 
 #table(
   columns: (auto, 1fr, 1fr, 1fr, 1fr),
@@ -25,29 +29,36 @@ add their own trail and hole sound. Skins never change physics.
   table(
     columns: (1fr, 1fr, 1fr),
     align: right,
-    [Coin bundle], [Price #gem], [Coins per #gem],
-    ..coin-bundles.map(((g, c)) => ([#fmt(c)], [#g], [#calc.round(c / g)])).flatten(),
+    [Mixed pack #coin], [Bonus #gem], [Price],
+    ..mixed-packs.map(((c, p)) => ([#fmt(c)], [#calc.quo(c, coins-per-bonus-diamond)], [\$#p])).flatten(),
   ),
   table(
     columns: (1fr, 1fr, 1fr),
     align: right,
-    [Diamond pack], [Price], [Price of 10 #gem],
+    [Diamonds], [Price], [Price of 10 #gem],
     ..diamond-packs.map(((g, p)) => ([#g], [\$#p], [\$#fixed2(p / g * 10)])).flatten(),
   ),
 )
 
+At \$#diamond-packs.first().at(1), the mixed pack gives half the diamonds of the diamond-only pack. Each mixed pack includes
+one bonus diamond per #coins-per-bonus-diamond base coins. Larger packs give more of each currency per dollar.
+
 #table(
   columns: (auto, 1fr, auto),
   [Offer], [Contents], [Price],
-  [Starter Pack], [30 #gem, #fmt(1250) #coin and an exclusive ball skin. Offered once, for 72 hours after level #level-count is first won.], [\$1.99],
+  [Starter Pack], [30 #gem, #fmt(1250) #coin and the Core catalog's common ball skin. Offered once, for 72 hours after level #level-count is first won.], [\$1.99],
   [Skin bundle], [An Epic ball skin, an Epic club skin and 30 #gem. Offered for 7 days when new skins arrive.], [\$4.99],
-  [Weekend deal], [An Epic skin at 30% off, or a coin bundle with 50% extra], [varies],
+  [Weekend deal], [An Epic skin at 30% off, or a mixed pack with 50% extra coins and the same diamonds], [varies],
   [No Ads], [Removes interstitials and banners for good. Rewarded ads stay.], [\$3.99],
 )
 
-Nothing random is sold. Real-money prices come from Google Play.
+The Starter Pack has an authored offer. The skin bundle, weekend deal and No Ads rows are future designs and are not
+published products. Nothing random is sold. US prices are estimates; Unity IAP supplies the localized store price.
+The checkout and server-verification code is implemented, while Google Play provisioning and live purchase tests remain pending.
 
 == Price check <price-check>
+
+These totals describe the complete planned skin collection, rather than the smaller current Core catalog.
 
 #table(
   columns: (1fr, auto),
@@ -55,10 +66,12 @@ Nothing random is sold. Real-money prices come from Google Play.
   [All Club upgrades and coin skins], [#fmt(all-coins) #coin, about #calc.round(sessions-to(all-coins)) sessions],
   [All diamond skins], [#all-gems #gem, about #calc.ceil((all-gems - album-pages) / gems-per-week) weeks of gifts and ads],
   [Cheapest diamond skin], [#cheapest-gem-skin #gem, about #calc.ceil((cheapest-gem-skin - album-pages) / gems-per-week) weeks of gifts and ads],
-  [Everything, bought with money], [about #calc.round(all-gems + all-coins / coins-per-gem-best) #gem, or \$#fixed2(diamond-packs.slice(1).map(p => p.at(1)).sum()) for the #diamond-packs.slice(1).map(p => str(p.at(0))).join(", ", last: " and ") packs],
 )
 
 == Ads <ads>
+
+Ads are not integrated in the current build. The placements and limits below are the planned design; rewarded-ad grants
+must be verified before they can affect critical progress.
 
 #table(
   columns: (auto, 1fr, auto, auto),
@@ -66,7 +79,7 @@ Nothing random is sold. Real-money prices come from Google Play.
   [Rewarded], [Out-of-moves screen], [+#T.continue-moves moves], [First Continue of an attempt],
   [Rewarded], [Result screen after a win], [Level coins doubled], [10 a day],
   [Rewarded], [Daily gift], [Coins or diamond doubled], [1 a day],
-  [Rewarded], [Shop], [1 #gem], [1 a day],
+  [Rewarded], [Shop], [#T.ad-gem #gem], [1 a day],
   [Rewarded], [During a level, when the player cannot afford an Undo], [One Undo], [3 a day],
   [Interstitial], [Between a win and the next level], [None], [8 a day],
   [Banner], [Level map and shop], [None], [],
@@ -78,11 +91,10 @@ Apart from the rewarded Undo, no ad appears during a level. An interstitial is s
 - 3 levels and 150 seconds have passed since the last ad of any kind
 - the player has not bought No Ads, or anything else in the last 30 days
 
-These values come from Remote Config.
+When ads are integrated, Remote Config will own their placement limits. Ads and purchases grant zero account XP.
 
 == Audience and privacy <ads-compliance>
 
-The game is rated for players aged 13 and up but will attract younger ones, so it has a neutral age screen. Under-13s get
+The game targets ages 13 and up. The planned ad integration includes a neutral age screen. Under-13s get
 no personalised ads and no advertising ID, and their purchases are behind a parental gate. A certified consent platform
-asks EEA, UK and Swiss players before any ad request. The Play listing needs the Data safety form, the ads declaration, a
-content rating and a privacy policy that names Unity and every ad partner.
+asks EEA, UK and Swiss players before any ad request. Disclose privacy, ads and content ratings to each store. Name Unity and all ad partners in the privacy policy.

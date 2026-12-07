@@ -73,7 +73,7 @@
     row-gutter: 7pt,
     align: (right, left),
     text(fill: ctp.subtext0.rgb)[Team], [Kylee Benisty and Peleg Ben Dor],
-    text(fill: ctp.subtext0.rgb)[Date], [1 December 2026],
+    text(fill: ctp.subtext0.rgb)[Date], [7 December 2026],
     text(fill: ctp.subtext0.rgb)[Platform], [Android, portrait, one thumb, 3D third-person camera (Unity 6)],
     text(fill: ctp.subtext0.rgb)[See also], [#economy-sheet],
   )
@@ -91,3 +91,4 @@
 #include "sections/06-monetisation.typ"
 #include "sections/07-screens.typ"
 #include "sections/08-technical.typ"
+#include "sections/09-economy-architecture.typ"

@@ -1,0 +1,20 @@
+Milestone 4: a loop, an economy, and real art
+
+Your game now plays, pays and spends. Everything you need was in Lesson 4; the step-by-step slides are in the Lesson 4 slides. Using AI is optional: if you prefer to write the code yourself, do exactly the same milestone by hand.
+
+    Playable loop (20): on the phone, play a level, win or lose, and go back to Home with the reward added. A Win button stand-in is fine until your real win code exists.
+    Config through a service (20): an EconomyConfig asset, IConfigService registered in Bootstrap after Save, and screens read Services.Config.Economy. No economy numbers (rewards, prices) left in your scripts.
+    A sink (15): an upgrade or similar, bought with coins, priced by the curve from your config, and remembered after closing the app.
+    Economy sheet (15): your team's copy of the economy sheet, filled in with your own numbers, both checks say Yes, linked in your README.md.
+    Looks like a game (20): Home with real art (background, buttons, coin icon) and an app icon. List where the art comes from in CREDITS.md.
+    Decide (10): one new DECISIONS.md entry, for example your growth number and why.
+
+What to submit
+
+One submission per team. You must be in your team's group on Moodle to submit. Due Thursday 26.11 at 23:59.
+
+In your team repo: everything above, on a branch named milestone-4. Don't commit to that branch after the deadline. Everyone commits under their own name.
+
+Here on Moodle, submit as text: your team name and the link to your repo.
+
+Graded on what's there, by the list above: full points if an item is there, half if part of it is missing, 0 if it's missing. My comments tell you what to improve.

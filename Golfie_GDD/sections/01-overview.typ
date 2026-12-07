@@ -15,7 +15,7 @@ level: Undo a shot takes back the last shot, and Hole Magnet stays on for the re
 next to the hole.
 
 Between levels, coins buy Club upgrades that extend the aim guide. Coins and diamonds buy ball and club skins. Every
-#T.stickers-per-page stickers found fill an album page, which pays one diamond.
+#T.stickers-per-page stickers found fill an album page, which pays #T.album-page-gem diamond. XP advances the account level and earns titles and badges (@account-progression).
 
 == Audience and goals
 
@@ -48,4 +48,5 @@ Between levels, coins buy Club upgrades that extend the aim guide. Coins and dia
   [Club], [The player's club. Its upgrades extend the aim guide.],
   [Aim guide], [The dotted line that previews the ball's path],
   [Sticker, album], [A collectible hidden in a level, and the book it goes into],
+  [Account level], [The player's level across all courses, based on total XP],
 )

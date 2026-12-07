@@ -1,3 +1,4 @@
+using Golfie.Contracts;
 using Google.Apis.AndroidPublisher.v3;
 using Google.Apis.PlayIntegrity.v1;
 using Google.Apis.Services;
@@ -34,7 +35,7 @@ public sealed partial class GooglePlayServices
             var credentialsTask = _api.SecretManager.GetSecret(context, "GOLFIE_GOOGLE_CREDENTIALS");
             var policyTask = _api.SecretManager.GetSecret(context, "GOLFIE_PLAY_POLICY");
             await Task.WhenAll(credentialsTask, policyTask);
-            string settingsHash = Golfie.Contracts.RequestFingerprint.AccountId(credentialsTask.Result.Value + policyTask.Result.Value);
+            string settingsHash = RequestFingerprint.AccountId(credentialsTask.Result.Value + policyTask.Result.Value);
             if (_verification != null && _environment == environment && _settingsHash == settingsHash)
             {
                 _expiresAt = DateTimeOffset.UtcNow.AddMinutes(5);

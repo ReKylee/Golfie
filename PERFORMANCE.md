@@ -1,68 +1,53 @@
 # Android performance
 
-Home and warm Shop browsing stayed near the 60 fps target on the Pixel 6 Pro. The first Shop opening had a 203 ms frame, including 190 ms of UI shader-program creation. Native startup shader warmup removed on-demand shader-program creation from the subsequent first-open capture. First activation and content completion still produced visible hitches; they are not described as resolved.
+The first Shop opening fell from **148.637 ms to 73.464 ms** on the Pixel 6 Pro, a 50.6% reduction. Creating the Unity IAP controller during that interaction cost 94.761 ms. The controller now initializes once when the authenticated account is bound; pending purchases recover after save synchronization. Shop metadata still loads on demand.
 
-## Device and capture conditions
+## Capture conditions
 
-The current captures use a Google Pixel 6 Pro, Android 17/API 37, 1440 x 3120, Unity 6000.6.8f1, ARM64 IL2CPP, and the Android Development profile's Instrumented managed-code variant. Script debugging and deep profiling were disabled. Remote Config assigned economy manifest 8. Measurements were taken on 7 December 2026.
+Measured on 7 December 2026 with Unity's native Player Profiler over USB: Pixel 6 Pro, Android 17/API 37, 1440 x 3120, OpenGL ES 3.2 on Mali-G78. Both APKs used Unity 6000.6.8f1, ARM64 IL2CPP, OptimizeSpeed and the Android Development profile's Instrumented variant. Script debugging and deep profiling were off.
 
-The selected renderer was OpenGL ES 3.2 on Mali-G78. Unity first probes Vulkan, but the existing Android compatibility filter rejects this Pixel 6 model and selects OpenGL ES. That filter was preserved.
+Both captures opened Shop for the first time after restarting the app process. They used the same player at revision 16, rules version 13, 350 Coins and 480 XP, with nine shop cards. Reinstalling each APK preserved app data. Driver caches were warm. Google Play billing was unconfigured, so these measurements cover browsing and metadata loading, not a completed real-money checkout.
 
-Each native Unity Profiler capture recorded 300 Player frames. The summary excludes the first partial frame and analyzes 299 frames. These are short, approximately five-second samples with a 60 fps cap. They do not establish Release performance, sustained thermal behavior, or performance on other phones. GPU frame timing was available; detailed GPU sample profiling was not enabled.
+## Measurements
 
-## Observed frame costs
+| First Shop opening | Before | After |
+| --- | ---: | ---: |
+| CPU frame | 148.637 ms | 73.464 ms |
+| `ShopPopup.OnEnable` | 123.835 ms | 27.827 ms |
+| IAP controller construction during Shop | 94.761 ms | No call |
+| GC allocated in frame | 396,226 B | 436,539 B |
+| Draw calls | 46 | 46 |
+| SetPass calls | 42 | 42 |
+| Texture memory | 71.639 MiB | 71.639 MiB |
 
-| Workload | CPU median (ms) | CPU p95 (ms) | CPU maximum (ms) | Mean GC bytes/frame | Peak GC bytes/frame |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Home idle, before startup warmup | 16.679 | 17.101 | 17.841 | 1 | 64 |
-| First Shop opening, before startup warmup | 16.686 | 17.202 | 202.891 | 6,255 | 970,375 |
-| Warm Shop categories and scrolling | 16.667 | 17.121 | 18.478 | 672 | 129,854 |
-| First Shop opening, native startup warmup enabled | 16.686 | 17.140 | 138.662 | 6,221 | 967,687 |
+The controller work moved to account startup; it was not eliminated. This capture shows a CPU improvement, while allocation in the opening frame increased by 40,313 B. The later native catalog callback still produced a 77.958 ms frame, above the 16.7 ms target.
 
-Median GC allocation was zero in every capture, but first activation and interaction allocated memory. Warm browsing included Skins, Packs and All selections and drag gestures. The visible catalog contained the available virtual-currency listings. Real-money listings without valid Google Play metadata remained unavailable; this is not a measurement of a configured real-money storefront.
-
-The post-warmup GPU median was 15.545 ms and p95 was 18.947 ms. Small CPU timing differences around 16.667 ms include frame-cap jitter; the fraction barely exceeding that threshold is not treated as a dropped-frame percentage.
-
-[Baseline counters and capture details](Milestones/6/DeviceVerification/profiler-baseline.json) and [startup-warmup evidence](Milestones/6/DeviceVerification/shader-warmup.json) retain the measurements. Raw binary Profiler captures and diagnostic logs remain in the ignored verification output.
-
-## Native startup warmup
-
-[AndroidOpenGLES.graphicsstate](Unity/Golfie/Assets/_Project/Settings/AndroidOpenGLES.graphicsstate) contains the 20 shader variants recorded from the actual phone's Home and Shop views. It contains no Vulkan PSO states. Unity imported it as Android/OpenGLES3 at the Mobile quality level.
-
-Graphics Settings selects that collection with Collection Startup Behavior set to Warmup, Warmup Asynchronously disabled, and Warmup After Showing First Scene disabled. Trace mode and cache-miss tracing are off. No runtime warmup component or global shader warmup was added.
-
-The native startup log confirms that parallel PSO creation is unsupported on this device and that GraphicsStateCollection uses shader-variant warmup. This is Unity's documented fallback for legacy graphics APIs; see the [Unity 6.6 GraphicsStateCollection reference](https://docs.unity.com/en-us/engine/6000.6/script-reference/unityengine/rendering/graphicsstatecollection) and [Graphics Settings reference](https://docs.unity.com/en-us/engine/6000.6/manual/unity-editor/editor-settings-reference/comp-manager-group/class-graphics-settings).
-
-The slow baseline frame created clipped variants of Golfie/UI/Surface for paper, leather and no grain, TextMeshPro/Mobile/Distance Field, and UI/Default. Their Shader.CreateGPUProgram samples totaled 189.701 ms. All were present in the recorded collection. The post-change first-open capture contained zero Shader.CreateGPUProgram samples across all recorded frames and threads; maximum render-thread active time was 10.901 ms, compared with 196.994 ms in the baseline capture.
-
-The device's driver caches were already warm during the post-change run. These timings are not a clean first-install A/B comparison. The verified claims are the actual recorded collection, native warmup before the first scene, and absence of on-demand shader-program creation in that first-open capture. Vulkan warmup and other devices remain unmeasured.
-
-## Remaining first-use costs
-
-The post-warmup opening frame took 138.662 ms. ShopPopup.OnEnable accounted for 96.448 ms, including 93.746 ms without finer child markers and 270,038 allocated bytes. The first touch also initialized an Input System device, taking 11.946 ms and allocating 156,656 bytes.
-
-A later content-completion frame took 64.284 ms. AsyncOperation.InvokeCompletionEvent accounted for 59.570 ms and 898,530 allocated bytes, with a further 3.466 ms and 68,660 bytes in logging. Without deeper method instrumentation, these measurements do not attribute the unmarked time to a specific SDK or project method. They establish the remaining first-use work rather than a sustained scrolling cost.
-
-The initial observed online launch began at 04:44:00 UTC; the first protected account binding was observed at 04:44:23 UTC. That interval includes service initialization and network activity. It is not a precise time-to-interactive benchmark, and the much shorter Android activity-start measurement is not presented as full game readiness.
-
-## Phone verification
-
-The installed development app completed a real virtual-currency purchase through Cloud Code. An independent privileged Cloud Save read confirmed the resulting balance and item ownership. A later cold launch with no default internet network loaded the same cached player, wallet, manifest and owned item; Shop browsing remained available with purchasing disabled. Automatic reconnection retained the confirmed state without pending commands or a conflict.
-
-[Service verification details](Milestones/6/DeviceVerification/service-verification.json) and the [offline Shop capture](Milestones/6/DeviceVerification/shop-offline.png) retain that evidence. Courses are deliberately unapproved, so these checks do not claim an offline gameplay result was awarded. Real Google Play payment testing remains deferred.
-
-| Home on the phone | Shop after the confirmed purchase |
+| Native Profiler before | Native Profiler after |
 | --- | --- |
-| ![Home on Pixel 6 Pro](Milestones/6/DeviceVerification/home.png) | ![Owned item in the phone Shop](Milestones/6/DeviceVerification/shop-owned.png) |
+| ![Pixel Player opening frame, 148.64 ms](Milestones/5/profiler-before.png) | ![Pixel Player opening frame, 73.46 ms](Milestones/5/profiler-after.png) |
 
-## Earlier texture import measurement
+The selected zero-based frame indices are 34 and 32; the Profiler toolbar displays 35 and 33. [Recorded counters, markers and artifact hashes](Milestones/5/profiler.json) retain the native output. The baseline APK's recorded source snapshot included uncommitted changes, so its SHA-256 identifies the tested artifact. The after APK was built from `cea73f1`; [the IAP change](https://github.com/ReKylee/Golfie/commit/9bc202b) contains the fix.
 
-The retained Milestone 5 comparison measured Home before and after texture import changes on the same Pixel 6 Pro. Loaded Texture2D memory fell from 17.476 MiB to 14.701 MiB, a 2.775 MiB reduction, with no measurable frame-rate gain. Those absolute memory totals belong to that earlier Home-only capture, not the current Shop workload.
+Each capture covers roughly five seconds. Excluding the initial partial frame, CPU medians were 16.643 and 16.648 ms; p95 values were 17.049 and 17.030 ms. These samples establish the first-opening improvement, not sustained thermal or production performance. The fraction just above 16.667 ms includes frame-cap jitter and is not a dropped-frame rate.
 
-| Android texture | Max size | ASTC block | Mipmaps |
-| --- | ---: | --- | --- |
-| Canopies | 2048 | 6 x 6 | Off |
-| Hazards | 2048 | 5 x 5 | Off |
-| Grain | 512 | 4 x 4 | On |
+## Android textures
 
-Canopies fell from 2.667 MiB to 0.893 MiB and Grain from 1.334 MiB to 0.334 MiB. Grain keeps mipmaps because it is a repeating material texture. The earlier [Profiler before](Milestones/5/profiler-before.png), [Profiler after](Milestones/5/profiler-after.png), [map before](Milestones/5/map-before.png) and [map after](Milestones/5/map-after.png) captures remain available.
+The [native import audit](Milestones/5/textures.json) ranks project textures by Editor-loaded object memory; it does not report phone GPU residency. The largest assets have explicit Android overrides and Read/Write disabled.
+
+| Texture | Imported dimensions | Max size | Android format | Mipmaps |
+| --- | --- | ---: | --- | --- |
+| Canopies | 2048 x 1024 | 2048 | ASTC 6 x 6 | Off |
+| Hazards | 1440 x 1320 | 2048 | ASTC 5 x 5 | Off |
+| Grain | 512 x 512 | 512 | ASTC 4 x 4 | On |
+
+Grain keeps mipmaps because it repeats across material surfaces. Sprite textures do not need them here.
+
+## Allocation and disk work
+
+`CoinRewardEffect` prewarms 12 images in Unity's `ObjectPool<Image>`, stores active flights in a fixed struct array and returns each lease in O(1). The native Play Mode test measured **0 managed bytes** across 64 warmed rent/animate/return cycles on its caller thread. This covers the component's code, not Canvas rebuilds or whole-frame GC. Confirmed rewards trigger the effect; snapshots and pending rewards do not.
+
+Save parsing, detached copies and atomic disk writes run on workers. State adoption, SDK calls and UI events remain on Unity's main thread. Native tests cover publication order, failed writes, interrupted lifetimes and persistence before proof acquisition. See the [test results](Milestones/5/test-results.json).
+
+## Frame target
+
+`Bootstrap.Awake` sets `Application.targetFrameRate = 60`. The [6 December decision](DECISIONS.md#2026-12-06---android-frame-rate) records the responsiveness and battery trade-off.

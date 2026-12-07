@@ -12,20 +12,11 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.UI;
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-using Unity.Profiling;
-#endif
 
 namespace Golfie.UI
 {
 	public sealed class ShopPopup : MonoBehaviour
 	{
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-		private static readonly ProfilerMarker OpenContentMarker = new("Golfie.Shop.OpenContent");
-		private static readonly ProfilerMarker OpenStoreMarker = new("Golfie.Shop.OpenStore");
-		private static readonly ProfilerMarker ItemsReadyMarker = new("Golfie.Shop.ItemsReady");
-		private static readonly ProfilerMarker CreateRowMarker = new("Golfie.Shop.CreateRow");
-#endif
 		[SerializeField, Required] private Popup popup;
 		[SerializeField, Required] private ShopOfferRow template;
 		[SerializeField, Required] private ScrollRect offers;
@@ -66,14 +57,8 @@ namespace Golfie.UI
 			_save.StatusChanged += SaveStatusChanged;
 			_iap.PurchaseDelivered += Delivered;
 			_iap.StatusChanged += StoreStatusChanged;
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-			using (OpenContentMarker.Auto())
-#endif
-				RefreshOffers(true);
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-			using (OpenStoreMarker.Auto())
-#endif
-				LoadPrices();
+			RefreshOffers(true);
+			LoadPrices();
 		}
 
 		private void OnDisable()
@@ -150,9 +135,6 @@ namespace Golfie.UI
 			_itemLoad = Addressables.LoadAssetsAsync<Item>(keys, null, Addressables.MergeMode.Union, false);
 			_itemLoad.Completed += operation =>
 			{
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-				using var marker = ItemsReadyMarker.Auto();
-#endif
 				if (!this || !isActiveAndEnabled || generation != _loadGeneration ||
 					!ReferenceEquals(definition, _economy.Config.Definition)) return;
 				if (operation.Result != null)
@@ -252,9 +234,6 @@ namespace Golfie.UI
 							!item || !InCategory(item is Skin)) continue;
 						if (!_rows.TryGetValue(offer.CatalogListingId, out var row))
 						{
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-							using var marker = CreateRowMarker.Auto();
-#endif
 							string quote = Price(offer);
 							int version = _definition.Version;
 							string listing = offer.CatalogListingId, sku = offer.USku;

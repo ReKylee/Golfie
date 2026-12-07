@@ -7,18 +7,12 @@ using Golfie.Save;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using UnityEngine.Purchasing;
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-using Unity.Profiling;
-#endif
 
 namespace Golfie.Purchasing
 {
     internal sealed partial class UnityIapService : IIapService
     {
         private const double MaxPriceAgeSeconds = 5 * 60;
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-        private static readonly ProfilerMarker CreateControllerMarker = new("Golfie.IAP.CreateController");
-#endif
         private readonly ISaveService _save;
         private readonly PlayIntegrity _integrity;
         private IAuthenticationService _auth;
@@ -46,9 +40,6 @@ namespace Golfie.Purchasing
                 UnityServices.State != ServicesInitializationState.Initialized ||
                 !AuthenticationService.Instance.IsAuthorized || AuthenticationService.Instance.PlayerId != _save.PlayerId)
                 return;
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-            using var marker = CreateControllerMarker.Auto();
-#endif
             var controller = new PurchasingController(GooglePlay.Name);
             _auth = AuthenticationService.Instance;
             _controller = controller;

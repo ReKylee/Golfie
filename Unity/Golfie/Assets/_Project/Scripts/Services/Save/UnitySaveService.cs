@@ -63,7 +63,7 @@ namespace Golfie.Save
         {
             if (string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException(nameof(playerId));
             _integrity = integrity ?? throw new ArgumentNullException(nameof(integrity));
-            _path = Path.Combine(directory, "cloudsave-v5",
+            _path = Path.Combine(directory, "cloudsave-v6",
                 RequestFingerprint.AccountId(environment + "/" + playerId) + ".json");
             _data = PlayerSave.Read(_path, environment, playerId);
             _sessionView = PlayerSave.Copy(_data.Session);
@@ -120,9 +120,9 @@ namespace Golfie.Save
         {
             CheckIdentity();
             if (session != null) _data.RetainLocalDefinitions(session);
-            var keys = session == null ? _readKeys : ReadKeys(session);
-            if (_data.InFlight != null)
-                keys = new HashSet<string>(keys) { SaveKeys.Batches.Name };
+            var sessionKeys = session == null ? _readKeys : ReadKeys(session);
+            var keys = _data.InFlight == null ? sessionKeys :
+                new HashSet<string>(sessionKeys) { SaveKeys.Batches.Name };
             var items = await ReadSnapshotAsync(keys);
             CheckIdentity();
             T Read<T>(SaveKey<T> key) =>
@@ -147,7 +147,7 @@ namespace Golfie.Save
             var history = Read(SaveKeys.Batches) ?? Array.Empty<ProcessedBatch>();
             var batches = new Dictionary<string, ProcessedBatch>(history.Length, StringComparer.Ordinal);
             foreach (var batch in history) batches.Add(batch.Id, batch);
-            Commit(next);
+            Commit(next, sessionKeys);
             _batches = batches;
             _online = true;
             if (session != null) SessionChanged?.Invoke();
@@ -237,12 +237,12 @@ namespace Golfie.Save
             }
         }
 
-        private void Commit(PlayerSave next)
+        private void Commit(PlayerSave next, HashSet<string> sessionKeys = null)
         {
             bool sessionChanged = !ReferenceEquals(next.Session, _data.Session);
             if (sessionChanged) PlayerSave.ValidateDefinitions(next.Session);
             var view = sessionChanged ? PlayerSave.Copy(next.Session) : _sessionView;
-            var keys = sessionChanged ? ReadKeys(next.Session) : _readKeys;
+            var keys = sessionChanged ? sessionKeys ?? ReadKeys(next.Session) : _readKeys;
             int nextSlot = NextOfflineSlot(next);
             next.Write(_path);
             _data = next;

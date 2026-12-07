@@ -51,7 +51,7 @@ namespace Golfie.Save
                 if (Session.Definition == null || Session.Definition.Version < 1 ||
                     Session.RetainedDefinitions == null || Session.RetainedDefinitions.Any(value => value == null || value.Version < 1) ||
                     string.IsNullOrEmpty(Session.ProfileKey) || !Session.ProfileKey.EndsWith("/" + PlayerId, StringComparison.Ordinal) ||
-                    Session.AccountId != RequestFingerprint.AccountId(Session.ProfileKey) || Session.Revision < 0)
+                    Session.AccountId != RequestFingerprint.AccountId(Session.ProfileKey))
                     throw new InvalidDataException("The cached session has invalid identity or rules.");
                 ValidateDefinition(Session.Definition);
                 foreach (var definition in Session.RetainedDefinitions) ValidateDefinition(definition);

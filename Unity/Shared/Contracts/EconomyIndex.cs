@@ -15,7 +15,6 @@ namespace Golfie.Contracts
         public IReadOnlyDictionary<string, AbilityDefinition> Abilities { get; }
         public IReadOnlyDictionary<string, ItemDefinition> Items { get; }
         public IReadOnlyDictionary<string, OfferDefinition> Offers { get; }
-        public IReadOnlyDictionary<string, CatalogDefinition> Catalogs { get; }
         public IReadOnlyDictionary<string, CatalogDefinition> CatalogFor { get; }
 
         public EconomyIndex(EconomyDefinition definition)
@@ -75,12 +74,12 @@ namespace Golfie.Contracts
                     throw new ArgumentException("Abilities need unique IDs/effects and valid prices/use limits; Magnet lasts once per attempt.");
             Abilities = abilities;
 
-            var catalogs = new Dictionary<string, CatalogDefinition>(definition.Catalogs.Length, StringComparer.Ordinal);
+            var catalogIds = new HashSet<string>(definition.Catalogs.Length, StringComparer.Ordinal);
             var items = new Dictionary<string, ItemDefinition>(StringComparer.Ordinal);
             var inventoryKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var catalog in definition.Catalogs)
             {
-                if (catalog == null || !ValidId(catalog.Id) || !catalogs.TryAdd(catalog.Id, catalog) ||
+                if (catalog == null || !ValidId(catalog.Id) || !catalogIds.Add(catalog.Id) ||
                     catalog.Items == null || catalog.Offers == null || !ValidWindow(catalog.Window, courses))
                     throw new ArgumentException("Invalid or duplicate catalog.");
                 foreach (var item in catalog.Items)
@@ -117,7 +116,6 @@ namespace Golfie.Contracts
                         throw new ArgumentException("Invalid shop offer or duplicate listing ID.");
                     catalogFor.Add(offer.CatalogListingId, catalog);
                 }
-            Catalogs = catalogs;
             Offers = offers;
             CatalogFor = catalogFor;
         }

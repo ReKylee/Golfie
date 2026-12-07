@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Golfie.Contracts;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
 namespace Golfie.Save.Tests
@@ -185,6 +186,24 @@ namespace Golfie.Save.Tests
         }
 
         [Test]
+        public void RemovedSessionRevisionDoesNotOverwriteUncertainJournals()
+        {
+            var saved = State();
+            var document = JObject.FromObject(saved);
+            document[nameof(PlayerSave.Session)]["Revision"] = saved.Revision;
+            string previousFormat = document.ToString(Formatting.None);
+            File.WriteAllText(_path, previousFormat);
+            File.WriteAllText(_path + ".bak", previousFormat);
+            byte[] original = File.ReadAllBytes(_path);
+
+            Assert.Throws<JsonSerializationException>(() =>
+                PlayerSave.Read(_path, saved.Environment, saved.PlayerId));
+
+            Assert.That(File.ReadAllBytes(_path), Is.EqualTo(original));
+            Assert.That(File.ReadAllBytes(_path + ".bak"), Is.EqualTo(original));
+        }
+
+        [Test]
         public void InvalidTuningInBothFilesPreservesCommandsForReview()
         {
             var saved = State();
@@ -252,7 +271,7 @@ namespace Golfie.Save.Tests
             var saved = PlayerSave.New("development", "player-a");
             saved.Session = new SessionInfo
             {
-                ProfileKey = profile, AccountId = RequestFingerprint.AccountId(profile), Revision = 10,
+                ProfileKey = profile, AccountId = RequestFingerprint.AccountId(profile),
                 ConfigAssignmentHash = "original-assignment", AssignmentId = "assignment-id",
                 Definition = Definition()
             };

@@ -103,7 +103,6 @@ namespace Golfie.Contracts
         public EconomyDefinition[] RetainedDefinitions { get; set; } = Array.Empty<EconomyDefinition>();
         public string ConfigAssignmentHash { get; set; }
         public string AssignmentId { get; set; }
-        public long Revision { get; set; }
         public long ServerUnixTime { get; set; }
         public string AccountId { get; set; }
         public string ProfileKey { get; set; }

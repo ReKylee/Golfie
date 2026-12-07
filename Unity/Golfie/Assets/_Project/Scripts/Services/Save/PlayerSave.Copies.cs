@@ -43,7 +43,7 @@ namespace Golfie.Save
             Definition = Copy(value.Definition),
             RetainedDefinitions = value.RetainedDefinitions.Select(Copy).ToArray(),
             ConfigAssignmentHash = value.ConfigAssignmentHash, AssignmentId = value.AssignmentId,
-            Revision = value.Revision, ServerUnixTime = value.ServerUnixTime,
+            ServerUnixTime = value.ServerUnixTime,
             AccountId = value.AccountId, ProfileKey = value.ProfileKey, RequiresIntegrity = value.RequiresIntegrity
         };
 

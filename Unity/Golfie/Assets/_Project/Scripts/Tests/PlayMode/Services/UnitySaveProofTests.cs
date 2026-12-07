@@ -11,7 +11,6 @@ using Unity.Services.Core;
 using Unity.Services.Core.Environments;
 using Unity.Services.Core.Environments.Internal;
 using Unity.Services.Core.Internal;
-using UnityEngine;
 using UnityEngine.TestTools;
 
 namespace Golfie.Tests
@@ -54,7 +53,7 @@ namespace Golfie.Tests
             await _auth.SignInAnonymouslyAsync();
             _testPlayer = _auth.PlayerId;
             _directory = Path.Combine(Path.GetTempPath(), "Golfie-SaveProof-" + Guid.NewGuid().ToString("N"));
-            _path = Path.Combine(_directory, "cloudsave-v5",
+            _path = Path.Combine(_directory, "cloudsave-v6",
                 RequestFingerprint.AccountId(Environment + "/" + _testPlayer) + ".json");
             _proofRequests = 0;
             _save = CreateSave();

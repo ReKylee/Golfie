@@ -49,7 +49,7 @@ public sealed partial class PlayerEconomy
         {
             Definition = active.Rules.Definition, RetainedDefinitions = retained.ToArray(),
             ConfigAssignmentHash = active.Assignment.ConfigAssignmentHash, AssignmentId = active.Assignment.AssignmentId,
-            Revision = data.Load(SaveKeys.Revision), ServerUnixTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            ServerUnixTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             AccountId = RequestFingerprint.AccountId(profile), ProfileKey = profile, RequiresIntegrity = active.RequiresIntegrity
         };
     }

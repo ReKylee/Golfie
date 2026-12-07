@@ -20,7 +20,7 @@ namespace Golfie.Save.Tests
         public void SetUp()
         {
             _directory = Path.Combine(Path.GetTempPath(), "Golfie-SaveState-" + Guid.NewGuid().ToString("N"));
-            _path = Path.Combine(_directory, "cloudsave-v5",
+            _path = Path.Combine(_directory, "cloudsave-v6",
                 RequestFingerprint.AccountId(Environment + "/" + Player) + ".json");
         }
 
@@ -98,7 +98,7 @@ namespace Golfie.Save.Tests
 
             // Exercise the real durable-before-publish boundary without a network or a substitute service.
             var commit = typeof(UnitySaveService).GetMethod("Commit", BindingFlags.Instance | BindingFlags.NonPublic);
-            var error = Assert.Throws<TargetInvocationException>(() => commit.Invoke(_save, new object[] { candidate }));
+            var error = Assert.Throws<TargetInvocationException>(() => commit.Invoke(_save, new object[] { candidate, null }));
 
             Assert.That(error.InnerException, Is.InstanceOf<InvalidDataException>());
             Assert.That(error.InnerException.InnerException, Is.InstanceOf<ArgumentException>());
@@ -144,7 +144,7 @@ namespace Golfie.Save.Tests
                 ExpiresAt = data.Offline.ExpiresAt
             };
             typeof(UnitySaveService).GetMethod("Commit", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(_save, new object[] { candidate });
+                .Invoke(_save, new object[] { candidate, null });
 
             var config = UnityEngine.ScriptableObject.CreateInstance<Golfie.Economy.EconomyConfig>();
             try

@@ -71,7 +71,8 @@ internal sealed partial class PlayerData
         string playerId, IEnumerable<string> keys)
     {
         var data = new PlayerData();
-        var requested = keys.Append(SaveKeys.Revision.Name).Distinct(StringComparer.Ordinal).ToArray();
+        // Capture the CAS lock before later pages; an intervening admin write must reject this batch.
+        var requested = keys.Prepend(SaveKeys.Revision.Name).Distinct(StringComparer.Ordinal).ToArray();
         foreach (var chunk in requested.Chunk(EconomyLimits.AtomicKeys))
         {
             var allowed = new HashSet<string>(chunk, StringComparer.Ordinal);

@@ -26,22 +26,7 @@ public sealed class PlayerDataTests
             Id = attemptId, CourseId = "1", RulesVersion = 1, StartedAt = now
         });
         using var http = new HttpClient(handler);
-        var transport = new HttpApiClient();
-        // The official transport has no public HttpClient injection. Replace only this fixture's
-        // private client so the real SDK models, request serialization and response decoding run.
-        var clientField = typeof(HttpApiClient).GetField("<HttpClient>k__BackingField",
-            BindingFlags.Instance | BindingFlags.NonPublic)!;
-        ((HttpClient)clientField.GetValue(transport)!).Dispose();
-        clientField.SetValue(transport, http);
-        var cloudSaveType = typeof(IGameApiClient).Assembly.GetType("Unity.Services.CloudSave.Api.CloudSaveDataApi", true)!;
-        var cloudSave = (ICloudSaveDataApi)Activator.CreateInstance(cloudSaveType, transport)!;
-        var api = new GameApiClient(
-            cloudCodeApi: null!, cloudSaveDataApi: cloudSave, cloudSaveFilesApi: null!,
-            economyConfigurationApi: null!, economyCurrenciesApi: null!, economyInventoryApi: null!,
-            economyPurchasesApi: null!, friendsMessagingApi: null!, friendsNotificationsApi: null!,
-            friendsPresenceApi: null!, friendsRelationshipsApi: null!, leaderboardsApi: null!,
-            lobbyApi: null!, matchmakerTicketsApi: null!, playerAuthApi: null!, playerNamesApi: null!,
-            remoteConfigSettingsApi: null!, secretClient: null!);
+        var api = CreateApi(http);
         var context = new Context();
         var data = await PlayerData.ReadAsync(api, context, context.PlayerId, CloudSaveHandler.ReadKeys);
         var request = new ExecuteBatchRequest
@@ -79,6 +64,85 @@ public sealed class PlayerDataTests
         Assert.That(confirmed.Load(SaveKeys.Coins), Is.EqualTo(50 + result.Results[0].CoinsDelta));
     }
 
+    [Test]
+    public async Task PagedPurchaseReadCannotAuthorizeFromStaleEligibilityWithANewerRevisionLock()
+    {
+        const long now = 1_800_000_000;
+        var definition = EconomyRulesTests.Definition();
+        EconomyRulesTests.SetInventoryBundle(definition, 16);
+        definition.CourseCatalogs[0].Courses = definition.CourseCatalogs[0].Courses.Append(
+            new CourseDefinition { Id = "2", PreviousId = "1", Approved = true, MoveLimit = 6,
+                TwoStarMoves = 1, ThreeStarMoves = 3 }).ToArray();
+        var catalog = definition.Catalogs[0];
+        var offer = catalog.Offers[0];
+        offer.Kind = PurchaseKind.Iap;
+        offer.CoinsPrice = offer.DiamondsPrice = 0;
+        offer.Window = new SaleDefinition { Kind = SaleKind.FirstWin, FirstWinCourseId = "1", DurationSeconds = 60 };
+        catalog.Window = new SaleDefinition { Kind = SaleKind.FirstWin, FirstWinCourseId = "2", DurationSeconds = 60 };
+        var rules = new EconomyRules(definition);
+        var request = new PreparePurchaseRequest
+        {
+            RequestId = Guid.NewGuid().ToString("N"), ExpectedRulesVersion = definition.Version,
+            CatalogListingId = offer.CatalogListingId, USku = offer.USku
+        };
+        var authorizationKey = SaveKeys.PurchaseAuthorizations(request.RequestId);
+        var keys = rules.PurchaseKeys(offer).Append(authorizationKey.Name).Append(SaveKeys.Attempt.Name).ToArray();
+        Assert.That(keys.Append(SaveKeys.Revision.Name).Distinct(StringComparer.Ordinal).Count(), Is.EqualTo(21));
+        var values = rules.Item(offer.USku).Grants.ToDictionary(
+            grant => grant.Key, _ => (object)0, StringComparer.Ordinal);
+        values.Add(SaveKeys.Revision.Name, 4L);
+        int firstWin = checked((int)(now - 10 - SaveKeys.FirstWinEpoch.ToUnixTimeSeconds()));
+        values.Add(SaveKeys.FirstWinTime("1").Name, firstWin);
+        values.Add(SaveKeys.FirstWinTime("2").Name, firstWin);
+        string ownedItem = rules.Item(offer.USku).Grants[0].Key;
+        using var handler = new CloudSaveHandler(values)
+        {
+            // A legitimate administrator grants an item atomically with revision 5 after page 1.
+            AfterFirstRead = state => state.ApplyAdminChange(ownedItem, 1)
+        };
+        using var http = new HttpClient(handler);
+        var api = CreateApi(http);
+        var context = new Context();
+
+        var data = await PlayerData.ReadAsync(api, context, context.PlayerId, keys);
+        PurchaseRules.Prepare(data, rules, request, now, "account");
+
+        Assert.That(await data.CommitAsync(api, context, context.PlayerId), Is.False,
+            "An intervening revision change must reject the whole authorization transaction.");
+        Assert.That(handler.Reads.Select(page => page.Length), Is.EqualTo(new[] { 20, 1 }));
+        Assert.That(handler.Reads[0], Does.Contain(SaveKeys.Revision.Name));
+        Assert.That(data.RevisionLock, Is.EqualTo(CloudSaveHandler.InitialLock));
+
+        var confirmed = await PlayerData.ReadAsync(api, context, context.PlayerId, keys);
+        Assert.That(confirmed.Load(SaveKeys.Revision), Is.EqualTo(5));
+        Assert.That(confirmed.Amount(ownedItem), Is.EqualTo(1));
+        Assert.That(confirmed.Authorizations(authorizationKey), Is.Empty,
+            "A failed atomic write must not leave a purchase authorization behind.");
+        Assert.That(() => PurchaseRules.Prepare(confirmed, rules, request, now, "account"),
+            Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("The purchase is not currently available."));
+        Assert.That(confirmed.Changes, Is.Empty);
+    }
+
+    private static IGameApiClient CreateApi(HttpClient http)
+    {
+        var transport = new HttpApiClient();
+        // The official transport has no public HttpClient injection. Replace only this fixture's
+        // private client so the real SDK models, request serialization and response decoding run.
+        var clientField = typeof(HttpApiClient).GetField("<HttpClient>k__BackingField",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        ((HttpClient)clientField.GetValue(transport)!).Dispose();
+        clientField.SetValue(transport, http);
+        var cloudSaveType = typeof(IGameApiClient).Assembly.GetType("Unity.Services.CloudSave.Api.CloudSaveDataApi", true)!;
+        var cloudSave = (ICloudSaveDataApi)Activator.CreateInstance(cloudSaveType, transport)!;
+        return new GameApiClient(
+            cloudCodeApi: null!, cloudSaveDataApi: cloudSave, cloudSaveFilesApi: null!,
+            economyConfigurationApi: null!, economyCurrenciesApi: null!, economyInventoryApi: null!,
+            economyPurchasesApi: null!, friendsMessagingApi: null!, friendsNotificationsApi: null!,
+            friendsPresenceApi: null!, friendsRelationshipsApi: null!, leaderboardsApi: null!,
+            lobbyApi: null!, matchmakerTicketsApi: null!, playerAuthApi: null!, playerNamesApi: null!,
+            remoteConfigSettingsApi: null!, secretClient: null!);
+    }
+
     private sealed class CloudSaveHandler : HttpMessageHandler
     {
         internal const string InitialLock = "11111111111111111111111111111111";
@@ -88,14 +152,28 @@ public sealed class PlayerDataTests
             SaveKeys.Experience.Name, SaveKeys.Batches.Name
         };
         private readonly Dictionary<string, JToken> _values = new(StringComparer.Ordinal);
-        private readonly HashSet<string> _readKeys = new(ReadKeys, StringComparer.Ordinal);
+        private string _revisionLock = InitialLock;
+        internal readonly List<string[]> Reads = new();
         internal readonly List<JObject> Writes = new();
+        internal Action<CloudSaveHandler>? AfterFirstRead { get; init; }
 
-        internal CloudSaveHandler(AttemptData attempt)
+        internal CloudSaveHandler(AttemptData attempt) : this(new Dictionary<string, object>
         {
-            _values.Add(SaveKeys.Revision.Name, new JValue(4L));
-            _values.Add(SaveKeys.Coins.Name, new JValue(50));
-            _values.Add(SaveKeys.Attempt.Name, JObject.FromObject(attempt));
+            [SaveKeys.Revision.Name] = 4L,
+            [SaveKeys.Coins.Name] = 50,
+            [SaveKeys.Attempt.Name] = attempt
+        }) { }
+
+        internal CloudSaveHandler(IReadOnlyDictionary<string, object> values)
+        {
+            foreach (var pair in values) _values.Add(pair.Key, JToken.FromObject(pair.Value));
+        }
+
+        internal void ApplyAdminChange(string key, int amount)
+        {
+            _values[key] = new JValue(amount);
+            _values[SaveKeys.Revision.Name] = new JValue(_values[SaveKeys.Revision.Name].Value<long>() + 1);
+            _revisionLock = Guid.NewGuid().ToString("N");
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
@@ -103,32 +181,46 @@ public sealed class PlayerDataTests
         {
             Assert.That(request.RequestUri!.AbsolutePath, Does.Contain("/protected/"));
             if (request.Method == HttpMethod.Get)
-                return Response(new JObject
+            {
+                var keys = request.RequestUri.Query.TrimStart('?').Split('&')
+                    .Select(parameter => parameter.Split('=', 2))
+                    .Where(pair => Uri.UnescapeDataString(pair[0]) == "keys")
+                    .SelectMany(pair => Uri.UnescapeDataString(pair[1]).Split(',')).ToArray();
+                Assert.That(keys.Length, Is.InRange(1, EconomyLimits.AtomicKeys));
+                Reads.Add(keys);
+                var response = Response(new JObject
                 {
-                    ["results"] = new JArray(_values.Where(pair => _readKeys.Contains(pair.Key))
-                        .Select(pair => new JObject
-                        {
-                            ["key"] = pair.Key, ["value"] = pair.Value.DeepClone(), ["writeLock"] = InitialLock,
-                            ["created"] = new JObject { ["date"] = "2026-12-07T00:00:00Z" },
-                            ["modified"] = new JObject { ["date"] = "2026-12-07T00:00:00Z" }
-                        })),
+                    ["results"] = new JArray(keys.Where(_values.ContainsKey).Select(key => new JObject
+                    {
+                        ["key"] = key, ["value"] = _values[key].DeepClone(), ["writeLock"] = _revisionLock,
+                        ["created"] = new JObject { ["date"] = "2026-12-07T00:00:00Z" },
+                        ["modified"] = new JObject { ["date"] = "2026-12-07T00:00:00Z" }
+                    })),
                     ["links"] = new JObject { ["next"] = JValue.CreateNull() }
                 });
+                if (Reads.Count == 1) AfterFirstRead?.Invoke(this);
+                return response;
+            }
 
             Assert.That(request.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(request.RequestUri.AbsolutePath, Does.EndWith("/protected/item-batch"));
             var body = JObject.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
             Writes.Add(body);
             var items = (JArray)body["data"]!;
+            var revision = items.Single(item => item.Value<string>("key") == SaveKeys.Revision.Name);
+            if (revision.Value<string>("writeLock") != _revisionLock)
+                return Response(new JObject { ["status"] = 409, ["title"] = "Conflict",
+                    ["detail"] = "The revision write lock changed." }, HttpStatusCode.Conflict);
             foreach (var item in items)
                 _values[item.Value<string>("key")!] = item["value"]!.DeepClone();
+            _revisionLock = Guid.NewGuid().ToString("N");
             return Response(new JObject { ["results"] = new JArray(items.Select(item => new JObject
             {
-                ["key"] = item.Value<string>("key"), ["writeLock"] = InitialLock
+                ["key"] = item.Value<string>("key"), ["writeLock"] = _revisionLock
             })) });
         }
 
-        private static HttpResponseMessage Response(JObject body) => new(HttpStatusCode.OK)
+        private static HttpResponseMessage Response(JObject body, HttpStatusCode status = HttpStatusCode.OK) => new(status)
         {
             Content = new StringContent(body.ToString(Formatting.None), System.Text.Encoding.UTF8, "application/json")
         };

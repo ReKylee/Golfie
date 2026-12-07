@@ -234,9 +234,9 @@ Options: Ship new shop content with an app update / Release it by catalog
 
 Chose: Release it by catalog - We want to add a set of skins for an event
 without making everyone update the game. We'll deliver the assets through
-Cloud Content Delivery and set the sale dates in Remote Config. We'll only
-show a real-money offer if both IDs match in Unity IAP's Remote Catalog
-and the store gives us a price in the player's currency.
+Cloud Content Delivery and set the sale dates in Remote Config. Eligible
+real-money offers remain visible while store metadata loads. Checkout needs
+matching Unity IAP catalog IDs and the store's localized price.
 
 AI: Not Used
 Who: Kylee
@@ -309,6 +309,11 @@ game opens without a connection. Sync the commands in batches. The server
 checks them against its rules and grants each accepted result once. Never
 upload a local wallet balance or let pending rewards fund a purchase.
 
+Retry uncertain batches with the same ID and payload. After a revision
+conflict, read cloud progress and receipts first. Rebase a result once only
+if its original attempt or permit still matches; never reissue spending
+automatically. Keep unresolved commands visible for review.
+
 AI: Not Used
 Who: Kylee
 
@@ -317,7 +322,9 @@ Who: Kylee
 Chose: Remote Config owns independently versioned rules and whole catalogs.
 CoreCatalog contains the default items; event catalogs own their additions
 and may offer core items by uSKU. A manifest pins the exact resource versions.
-Shared types and validation serve both Cloud Code and the client.
+Shared types and validation serve both Cloud Code and the client. Course
+areas group ordered definitions with stable string IDs. CourseCatalog is
+a thin view of its area in the assigned graph, not another rule list.
 
 EconomyConfig supplies bundled defaults and caches the player's latest
 assigned definition. Keep IEconomyService for gameplay actions. Use a visual

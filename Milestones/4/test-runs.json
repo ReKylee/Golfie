@@ -1,0 +1,38 @@
+﻿[
+    {
+        "Evidence":  "EditMode-authoring-repair-results.json",
+        "Status":  "completed",
+        "DurationSeconds":  17.57,
+        "Summary":  {
+                        "total":  28,
+                        "passed":  28,
+                        "failed":  0,
+                        "skipped":  0,
+                        "inconclusive":  0
+                    }
+    },
+    {
+        "Evidence":  "PlayMode-repair-results.json",
+        "Status":  "completed",
+        "DurationSeconds":  20.51,
+        "Summary":  {
+                        "total":  22,
+                        "passed":  21,
+                        "failed":  1,
+                        "skipped":  0,
+                        "inconclusive":  0
+                    }
+    },
+    {
+        "Evidence":  "PlayMode-shop-final-results.json",
+        "Status":  "completed",
+        "DurationSeconds":  2.51,
+        "Summary":  {
+                        "total":  3,
+                        "passed":  3,
+                        "failed":  0,
+                        "skipped":  0,
+                        "inconclusive":  0
+                    }
+    }
+]

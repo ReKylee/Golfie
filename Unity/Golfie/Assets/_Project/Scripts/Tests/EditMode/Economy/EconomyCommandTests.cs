@@ -190,6 +190,46 @@ namespace Golfie.Economy.Tests
             Assert.That(save.Submitted, Is.Null);
         }
 
+        [TestCase(false, 0, false, false)]
+        [TestCase(true, 0, false, true)]
+        [TestCase(true, 1, false, false)]
+        [TestCase(true, 0, true, false)]
+        public async Task OfflinePermitsAdoptNewAssignmentsAfterPendingWorkFinishes(
+            bool assignmentChanged, int pendingCount, bool activeRound, bool shouldRenew)
+        {
+            var retained = EconomyConfigTests.LoadDefinition();
+            var active = EconomyConfigTests.LoadDefinition();
+            if (assignmentChanged) active.Manifest.Version = ++active.Version;
+            var save = new CapturingSave(new SessionInfo
+            {
+                Definition = active,
+                RetainedDefinitions = assignmentChanged ? new[] { retained } : Array.Empty<EconomyDefinition>()
+            }, activeRound ? new AttemptData
+            {
+                Id = Guid.NewGuid().ToString("N"), RulesVersion = retained.Version,
+                CourseId = retained.Courses[0].Id
+            } : null)
+            {
+                PendingCount = pendingCount,
+                Permit = new OfflinePermit
+                {
+                    Id = Guid.NewGuid().ToString("N"), RulesVersion = retained.Version,
+                    Capacity = 6, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
+                }
+            };
+            using var economy = Create(save);
+
+            await economy.PrepareOfflineAsync();
+
+            if (shouldRenew)
+            {
+                Assert.That(save.Submitted, Is.Not.Null);
+                Assert.That(save.Submitted.Kind, Is.EqualTo(CommandKind.PrepareOffline));
+                Assert.That(save.Submitted.RulesVersion, Is.EqualTo(active.Version));
+            }
+            else Assert.That(save.Submitted, Is.Null);
+        }
+
         private static EconomyService Create(CapturingSave save) => new(
             AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Data/Config/EconomyConfig.asset"),
             AssetDatabase.LoadAssetAtPath<CourseCatalog>("Assets/_Project/Data/Config/CourseCatalog.asset"), save);
@@ -216,7 +256,7 @@ namespace Golfie.Economy.Tests
             public bool IsSyncing => HasOfflineAttempt;
             public bool NeedsReview => false;
             public bool HasOfflineAttempt => AbandonResult != null;
-            public int PendingCount => 0;
+            public int PendingCount { get; set; }
             public string SyncMessage => string.Empty;
             public T Load<T>(SaveKey<T> key)
             {

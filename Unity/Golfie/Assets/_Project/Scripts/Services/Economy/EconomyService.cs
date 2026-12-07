@@ -162,8 +162,8 @@ namespace Golfie.Economy
         {
             if (!CanSpend || _save.ActiveAttempt != null) return;
             var permit = _save.Load(SaveKeys.Offline);
-            if (permit != null && permit.ExpiresAt > _save.EstimatedServerUnixTime &&
-                permit.NextSlot < permit.Capacity) return;
+            if (permit != null && permit.RulesVersion == _save.Session.Definition.Version &&
+                permit.ExpiresAt > _save.EstimatedServerUnixTime && permit.NextSlot < permit.Capacity) return;
             await _save.SubmitAsync(CurrentCommand(CommandKind.PrepareOffline));
         }
 

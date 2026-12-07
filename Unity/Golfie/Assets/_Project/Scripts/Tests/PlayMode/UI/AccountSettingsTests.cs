@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Threading.Tasks;
 using Golfie.Services;
-using Golfie.UI;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;

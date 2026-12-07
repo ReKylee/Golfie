@@ -62,7 +62,7 @@ namespace Golfie.Economy.Tests
         public IEnumerator AssignmentChangesGiftAmountsWithoutReplacingUnchangedTiles()
         {
             var config = ShippedConfig;
-            var courses = Configure(config);
+            Configure(config);
             string authoredBefore = JsonUtility.ToJson(config);
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var daily = Field<DailyRewardPopup>(Object.FindAnyObjectByType<HomeScreen>(), "dailyRewardPopup");

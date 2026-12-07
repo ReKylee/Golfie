@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "verifiedUtc": "2026-12-07T20:37:12.0165147Z",
-  "scope": "Verified deployment, A/B payouts, phone offline batching, acknowledgment recovery, stale-client rejection and Analytics ingestion.",
+  "verifiedUtc": "2026-12-07T22:13:33.197600+00:00",
+  "scope": "Cloud Code deployment, authoritative saves, Remote Config, Analytics, account recovery and final Android package/device verification.",
   "projectId": "e2a0973f-0e92-4ae4-b9a7-a3ddcad4a02f",
   "module": {
     "name": "GolfieEconomy",
@@ -793,5 +793,501 @@
     "RetainedDevelopmentRecordsUnchanged": true,
     "ProductionRecordsUnchanged": true,
     "FinishedAtUtc": "2026-12-07T21:01:51.3683748Z"
+  },
+  "finalAndroidPackages": {
+    "verifiedUtc": "2026-12-07T22:05:23.393454+00:00",
+    "passed": true,
+    "packages": [
+      {
+        "mode": "development",
+        "source": "71d7a999f5c6d528a0edbe73131bebc0bb2917eb",
+        "buildId": "build_b18500b170d9",
+        "artifact": "Golfie-Development-final-clean.apk",
+        "bytes": 64322631,
+        "sha256": "66654091AAB5A20E73586496A358ADA4A890FA4902E2899B95736A05E0A20CBF",
+        "errors": 0,
+        "warnings": [
+          {
+            "message": "P:\\Projects\\College\\Unity\\Golfie\\Unity\\Golfie\\Library\\Bee\\artifacts\\Android\\il2cppOutput\\cpp: [Unity.TextMeshPro] - System.Void TMPro.TMP_TextParsingUtilities::.cctor() - Method was given it's own cpp file because it is large and costly to compile"
+          },
+          {
+            "message": "P:\\Projects\\College\\Unity\\Golfie\\Unity\\Golfie\\Library\\Bee\\artifacts\\Android\\il2cppOutput\\cpp: [Unity.TextMeshPro] - System.Void TMPro.TextMeshPro::GenerateTextMesh() - Method was given it's own cpp file because it is large and costly to compile"
+          },
+          {
+            "message": "P:\\Projects\\College\\Unity\\Golfie\\Unity\\Golfie\\Library\\Bee\\artifacts\\Android\\il2cppOutput\\cpp: [Unity.TextMeshPro] - System.Void TMPro.TextMeshProUGUI::GenerateTextMesh() - Method was given it's own cpp file because it is large and costly to compile"
+          },
+          {
+            "message": "Hot Reload was not included in the build because one or more build settings were not supported."
+          }
+        ],
+        "scorecardTypeCount": 1,
+        "scorecardPackedObjectCount": 91,
+        "rewardCoinPackedObjectCount": 8,
+        "nativePoolField": [
+          "UnityEngine.Pool.ObjectPool`1<UnityEngine.UI.Image>"
+        ],
+        "environment": "development",
+        "previewOwners": 3,
+        "itemDependencies": 9,
+        "verifiedPackagedBundles": 12,
+        "symbolArchive": "Golfie-Development-final-clean-0.1.0-v1-IL2CPP.symbols.zip",
+        "symbolArchiveSha256": "4F390C36B46918635E28D24BE43F1DB49C002D1FBD82A8CB9C7137EC72695196",
+        "nativeSymbols": [
+          {
+            "library": "lib_burst_generated.so",
+            "packagedBuildId": "ddcd4819c255f38e",
+            "symbolsBuildId": "ddcd4819c255f38e",
+            "matches": true
+          },
+          {
+            "library": "libc++_shared.so",
+            "packagedBuildId": "b04675a35ad96f8a9dcaa073e3bd31d4536f00ad",
+            "symbolsBuildId": "b04675a35ad96f8a9dcaa073e3bd31d4536f00ad",
+            "matches": true
+          },
+          {
+            "library": "libgame.so",
+            "packagedBuildId": "372eea8760b5a30ca2e66a17c31e21d30231548c",
+            "symbolsBuildId": "372eea8760b5a30ca2e66a17c31e21d30231548c",
+            "matches": true
+          },
+          {
+            "library": "libil2cpp.so",
+            "packagedBuildId": "a2ddbeb1c3d6b7f664f7bbc916bbe33c8c5148fa",
+            "symbolsBuildId": "a2ddbeb1c3d6b7f664f7bbc916bbe33c8c5148fa",
+            "matches": true
+          },
+          {
+            "library": "libmain.so",
+            "packagedBuildId": "132a4dd7fd3d11466ac06c946b11dafb57ea470b",
+            "symbolsBuildId": "132a4dd7fd3d11466ac06c946b11dafb57ea470b",
+            "matches": true
+          },
+          {
+            "library": "libunity.so",
+            "packagedBuildId": "b6d6563112ce68bd",
+            "symbolsBuildId": "b6d6563112ce68bd",
+            "matches": true
+          }
+        ],
+        "problems": []
+      },
+      {
+        "mode": "production",
+        "source": "71d7a999f5c6d528a0edbe73131bebc0bb2917eb",
+        "buildId": "build_33e80129f612",
+        "artifact": "Golfie-Production-final-clean.aab",
+        "bytes": 71369964,
+        "sha256": "3CB370B7F894253BFF370650FC730C34A9F159442A8FFDC8649934B885DDABC9",
+        "errors": 0,
+        "warnings": [
+          {
+            "message": "P:\\Projects\\College\\Unity\\Golfie\\Unity\\Golfie\\Library\\Bee\\artifacts\\Android\\il2cppOutput\\cpp: [Unity.TextMeshPro] - System.Void TMPro.TMP_TextParsingUtilities::.cctor() - Method was given it's own cpp file because it is large and costly to compile"
+          },
+          {
+            "message": "P:\\Projects\\College\\Unity\\Golfie\\Unity\\Golfie\\Library\\Bee\\artifacts\\Android\\il2cppOutput\\cpp: [Unity.TextMeshPro] - System.Void TMPro.TextMeshPro::GenerateTextMesh() - Method was given it's own cpp file because it is large and costly to compile"
+          },
+          {
+            "message": "P:\\Projects\\College\\Unity\\Golfie\\Unity\\Golfie\\Library\\Bee\\artifacts\\Android\\il2cppOutput\\cpp: [Unity.TextMeshPro] - System.Void TMPro.TextMeshProUGUI::GenerateTextMesh() - Method was given it's own cpp file because it is large and costly to compile"
+          },
+          {
+            "message": "Hot Reload was not included in the build because one or more build settings were not supported."
+          }
+        ],
+        "scorecardTypeCount": 0,
+        "scorecardPackedObjectCount": 0,
+        "rewardCoinPackedObjectCount": 8,
+        "nativePoolField": [
+          "UnityEngine.Pool.ObjectPool`1<UnityEngine.UI.Image>"
+        ],
+        "environment": "production",
+        "previewOwners": 3,
+        "itemDependencies": 9,
+        "verifiedPackagedBundles": 12,
+        "symbolArchive": "Golfie-Production-final-clean-0.1.0-v1-IL2CPP.symbols.zip",
+        "symbolArchiveSha256": "F8D540911276A14B1FE184FDDB501D3F04E6D7E67A953504B063AF1F5C217DFC",
+        "nativeSymbols": [
+          {
+            "library": "libc++_shared.so",
+            "packagedBuildId": "b04675a35ad96f8a9dcaa073e3bd31d4536f00ad",
+            "symbolsBuildId": "b04675a35ad96f8a9dcaa073e3bd31d4536f00ad",
+            "matches": true,
+            "bundledSymbolMatchesExternal": true
+          },
+          {
+            "library": "libgame.so",
+            "packagedBuildId": "907b0887f68662a6b3baf1608aab6632b483fb07",
+            "symbolsBuildId": "907b0887f68662a6b3baf1608aab6632b483fb07",
+            "matches": true,
+            "bundledSymbolMatchesExternal": true
+          },
+          {
+            "library": "libil2cpp.so",
+            "packagedBuildId": "ff031c82eca0acee5ed37c4d5ea1bce578ab8c52",
+            "symbolsBuildId": "ff031c82eca0acee5ed37c4d5ea1bce578ab8c52",
+            "matches": true,
+            "bundledSymbolMatchesExternal": true
+          },
+          {
+            "library": "libmain.so",
+            "packagedBuildId": "132a4dd7fd3d11466ac06c946b11dafb57ea470b",
+            "symbolsBuildId": "132a4dd7fd3d11466ac06c946b11dafb57ea470b",
+            "matches": true,
+            "bundledSymbolMatchesExternal": true
+          },
+          {
+            "library": "libunity.so",
+            "packagedBuildId": "f0e97ac78abef7bb",
+            "symbolsBuildId": "f0e97ac78abef7bb",
+            "matches": true,
+            "bundledSymbolMatchesExternal": true
+          },
+          {
+            "library": "lib_burst_generated.so",
+            "packagedBuildId": "c66f70bcfd458dd9",
+            "symbolsBuildId": "c66f70bcfd458dd9",
+            "matches": true,
+            "bundledSymbolMatchesExternal": true
+          }
+        ],
+        "problems": []
+      }
+    ],
+    "limitations": [
+      "Android Debug certificate; real release signing and Play provider validation remain external setup.",
+      "Production jarsigner verified with self-signed/no-timestamp and JarInputStream manifest-order warnings.",
+      "Shop preview deduplication covers Addressables bundles; the built-in HUD retains its own diamond asset.",
+      "This is artifact verification; phone smoke is recorded separately."
+    ],
+    "sourceReportSha256": "36240265ed0910a216e1c145176e02eaaf57b2f2888c954a10cf25e0fa848e82",
+    "backupManifest": "final-android-artifacts-manifest.json",
+    "packageComparison": {
+      "verifiedUtc": "2026-12-07T21:47:11.937308+00:00",
+      "measurement": "ZIP central-directory entries; container bytes include headers, directory, signing block and incremental free space.",
+      "before": {
+        "artifact": "Golfie-Development-final.apk",
+        "sourceCommit": "a9ebcc26761d9dfa140e160932108ce10b03d217",
+        "cleanBuildCache": false,
+        "sha256": "7ba4cf56bfbc915af571ce161c593008f1a43f3e9a33952dd7fb6036fbcda6ef",
+        "bytes": 105281299,
+        "entries": 553,
+        "compressedEntryBytes": 64387371,
+        "containerBytes": 40893928,
+        "duplicateEntryNames": []
+      },
+      "after": {
+        "artifact": "Golfie-Development-final-clean.apk",
+        "sourceCommit": "71d7a999f5c6d528a0edbe73131bebc0bb2917eb",
+        "cleanBuildCache": true,
+        "sha256": "66654091aab5a20e73586496a358ada4a890fa4902e2899b95736a05e0a20cbf",
+        "bytes": 64322631,
+        "entries": 556,
+        "compressedEntryBytes": 64218107,
+        "containerBytes": 104524,
+        "duplicateEntryNames": []
+      },
+      "sizeReductionBytes": 40958668,
+      "compressedEntryReductionBytes": 169264
+    },
+    "productionValidationExitCodes": {
+      "SigningExitCode": 0,
+      "CertificateExitCode": 0,
+      "BundleValidationExitCode": 0,
+      "ManifestExitCode": 0
+    },
+    "editorRestored": {
+      "Utc": "2026-12-07T22:00:35.5719442Z",
+      "Profile": "Android Development",
+      "Variant": "Instrumented",
+      "Backend": "IL2CPP",
+      "Development": true,
+      "Debugging": false,
+      "AppBundle": false,
+      "Symbols": "SymbolTable",
+      "SymbolFormat": "5",
+      "CustomKeystore": false,
+      "Identifier": "com.TheClub.Golfie",
+      "Version": "0.1.0",
+      "VersionCode": 1,
+      "Architectures": "ARM64",
+      "GraphicsApis": [
+        "Vulkan",
+        "OpenGLES3"
+      ],
+      "Playing": false,
+      "Scene": "Assets/_Project/Scenes/Game.unity",
+      "SceneDirty": false,
+      "Startup": "Assets/_Project/Scenes/Bootstrap.unity",
+      "ProofAssetsPresent": false
+    },
+    "editorConsole": {
+      "sampledUtc": "2026-12-07T22:00:35.6283799Z",
+      "ageMs": 67,
+      "compilationFailed": false,
+      "compiling": false,
+      "consoleErrors": 0,
+      "consoleWarnings": 4,
+      "consoleLogs": 5,
+      "seeded": true
+    }
+  },
+  "finalPhoneSmoke": {
+    "verifiedUtc": "2026-12-07T22:10:51.753852+00:00",
+    "sourceCommit": "71d7a999f5c6d528a0edbe73131bebc0bb2917eb",
+    "installedApkSha256": "66654091aab5a20e73586496a358ada4a890fa4902e2899b95736a05e0a20cbf",
+    "device": {
+      "model": "Pixel 6 Pro",
+      "androidApi": 37,
+      "nativeResolution": [
+        1440,
+        3120
+      ]
+    },
+    "identityPreserved": true,
+    "before": {
+      "revision": 20,
+      "coins": 392,
+      "xp": 560,
+      "clubTier": 2,
+      "rulesVersion": 12,
+      "pendingCommands": 0,
+      "hasInFlight": false,
+      "hasAttempt": false,
+      "hasLocalAttempt": false,
+      "hasConflict": false
+    },
+    "afterConfirmedWin": {
+      "revision": 22,
+      "coins": 542,
+      "xp": 640,
+      "clubTier": 2,
+      "rulesVersion": 12,
+      "pendingCommands": 0,
+      "hasInFlight": false,
+      "hasAttempt": false,
+      "hasLocalAttempt": false,
+      "hasConflict": false
+    },
+    "afterColdRestart": {
+      "revision": 22,
+      "coins": 542,
+      "xp": 640,
+      "clubTier": 2,
+      "rulesVersion": 12,
+      "pendingCommands": 0,
+      "hasInFlight": false,
+      "hasAttempt": false,
+      "hasLocalAttempt": false,
+      "hasConflict": false
+    },
+    "offline": {
+      "coldCachedStartup": true,
+      "beginThenAbandon": true,
+      "courseId": "core_01",
+      "abandonClearedDurableLocalAttempt": true,
+      "confirmedValuesUnchanged": true,
+      "reconnectSettled": true,
+      "pendingAfterReconnect": 0
+    },
+    "online": {
+      "developmentScorecardBeginAndWin": true,
+      "courseId": "core_01",
+      "coinsDelta": 150,
+      "xpDelta": 80,
+      "clubTierUnchanged": true,
+      "confirmedStateSurvivedColdRestart": true
+    },
+    "shop": {
+      "sharedCoinPreviewRendered": true,
+      "sharedDiamondPreviewRendered": true,
+      "ballPreviewRendered": true,
+      "realMoneyCheckout": "Unavailable with deferred Play setup; no payment attempted",
+      "coinPackCheckout": "Disabled at 0 Diamonds"
+    },
+    "rewardPresentation": {
+      "confirmedCoinFlightVisibleAfterHomeReturn": true,
+      "observedCoinsWithinPortraitView": true,
+      "claim": "UI confirmed-reward pool; no 3D world pickup claim"
+    },
+    "appLogScan": {
+      "scope": "App PID logs for offline/reconnect, final recording and subsequent cold restart; keyword scan only",
+      "files": {
+        "app-private.log": {
+          "lineCount": 77,
+          "exceptionMatches": 0,
+          "fatalMatches": 0,
+          "errorMatches": 0,
+          "unityErrorSeverityLines": 0
+        },
+        "record-private.log": {
+          "lineCount": 24,
+          "exceptionMatches": 0,
+          "fatalMatches": 0,
+          "errorMatches": 0,
+          "unityErrorSeverityLines": 0
+        },
+        "cold-restart-private.log": {
+          "lineCount": 1245,
+          "exceptionMatches": 1,
+          "fatalMatches": 0,
+          "errorMatches": 0,
+          "unityErrorSeverityLines": 1
+        }
+      },
+      "nativeStartupDiagnostic": {
+        "type": "java.lang.ClassNotFoundException",
+        "class": "com.google.android.play.core.assetpacks.AssetPackManager",
+        "severity": "E Unity",
+        "occurrences": 1,
+        "observedImpact": "Startup continued to Home; saved state and Shop previews passed. No crash observed.",
+        "scope": "The diagnostic matches the caught availability probe in Unity engine PAD initialization. Current self-contained APK and base-only AAB do not author or consume PAD packs. No missing required asset-delivery dependency was identified for these builds.",
+        "review": {
+          "verifiedUtc": "2026-12-07T22:13:33.197600+00:00",
+          "engineJarSha256": "02D66867C237C46B27D56CEAF764F8689B5E07C776583AEC04583B5AB99381FB",
+          "engineClass": "com.unity3d.player.PlayAssetDeliveryUnityWrapper",
+          "engineMethod": "constructor(UnityPlayer, Context)",
+          "handling": "ClassNotFoundException is caught; exception.toString is logged through com.unity3d.player.a.q.logError; constructor returns with PAD implementation null. playCoreApiMissing then returns true.",
+          "project": {
+            "splitSetting": "androidSplitApplicationBinary: 0",
+            "gradleModules": [
+              "include ':launcher'",
+              "include ':unityLibrary'"
+            ],
+            "aabModules": [
+              "base"
+            ],
+            "assetDeliveryGradleDependency": false,
+            "projectPadCallers": []
+          },
+          "limits": "The device log has no stack; the native-to-Java call stack was not captured. This conclusion combines exact installed engine bytecode, build configuration and successful device startup; it does not validate future PAD or Google Play distribution.",
+          "officialReferences": [
+            "https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/android/developing/application-size-restrictions/play-asset-delivery/asset-packs-manage",
+            "https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/android/developing/application-size-restrictions/play-asset-delivery/asset-packs-set-up"
+          ],
+          "sourceReportSha256": "36128e37f2ef60ab3e285ed29b33e5834e74a197547dc8e185c53bc620248013",
+          "backupManifest": "final-additional-verification-manifest.json"
+        }
+      }
+    },
+    "settingsRestored": {
+      "wifi": true,
+      "mobileData": true,
+      "airplaneMode": false,
+      "stayAwakeWhilePluggedIn": 0
+    },
+    "golfieLeftForeground": true,
+    "recording": {
+      "file": "final-smoke.mp4",
+      "durationSeconds": 29,
+      "framesPerSecond": 30,
+      "resolution": [
+        720,
+        1560
+      ],
+      "audio": false,
+      "fullDecodeExitCode": 0,
+      "review": "Golfie-only frames; no provider, notifications or unrelated app screens",
+      "editing": "Idle sections trimmed. Shop segments precede development Scorecard Win and Home reward flight."
+    },
+    "artifacts": {
+      "final-smoke.mp4": {
+        "bytes": 1790560,
+        "sha256": "f6da129ecc68c524fc50ebf85cfe1e11e6a195beff9dcf8c6c622690be3a05f1"
+      },
+      "coin-return.png": {
+        "bytes": 1457455,
+        "sha256": "719b4c1c549991c4769cd3f5ec654592c7573a1e2668b6c7f7dd5492c0e1a743"
+      },
+      "packs-top-small.png": {
+        "bytes": 787348,
+        "sha256": "17a66764f5db06447a19ec186ca9e8bd9ca644970acc131c4b19e416a687434f"
+      },
+      "packs-middle-small.png": {
+        "bytes": 787785,
+        "sha256": "270bcbc7a3824f0d51d7a5df69b31b64e860693aef3192d573cc2c5e4f9083c5"
+      },
+      "final-home-small.png": {
+        "bytes": 1004530,
+        "sha256": "6573a633a7d8b9c95c02255a9f15f7e232d691569f44e09b3e411ab32ca029cf"
+      },
+      "final-contact.png": {
+        "bytes": 662175,
+        "sha256": "ecbb408efba24359a3aedd4fbc4a64616ba0e69da02cac49c2f9ffd7939aa852"
+      }
+    },
+    "ownedPhoneRecordingsRemoved": [
+      "/sdcard/golfie-final-shop.mp4",
+      "/sdcard/golfie-final-win.mp4"
+    ],
+    "repositoryRecording": "android-smoke.mp4",
+    "sourceReportSha256": "c80d0a8486f1135500512b33276077943932ee1da1b7ff4b7782ff701e393cc2",
+    "backupManifest": "final-phone-archive.json"
+  },
+  "staticInspection": {
+    "sourceCheckpoint": "a9ebcc26761d9dfa140e160932108ce10b03d217",
+    "tool": "JetBrains InspectCode 2026.3.1",
+    "completedAtUtc": "2026-12-07T21:05:49.3801164Z",
+    "exitCode": 0,
+    "scope": {
+      "explicitFiles": 35,
+      "contexts": [
+        "Editor",
+        "Player"
+      ],
+      "report": "Unity.final.xml",
+      "invocation": "InspectFinal.ps1"
+    },
+    "errors": 0,
+    "warningsReported": 81,
+    "warningsDistinct": 69,
+    "countsByType": {
+      "PossibleNullReferenceException": {
+        "reported": 33,
+        "distinct": 29
+      },
+      "CheckNamespace": {
+        "reported": 18,
+        "distinct": 18
+      },
+      "RedundantNameQualifier": {
+        "reported": 10,
+        "distinct": 10
+      },
+      "ConstantConditionalAccessQualifier": {
+        "reported": 8,
+        "distinct": 4
+      },
+      "LocalFunctionHidesMethod": {
+        "reported": 4,
+        "distinct": 2
+      },
+      "ConditionIsAlwaysTrueOrFalse": {
+        "reported": 2,
+        "distinct": 1
+      },
+      "Unity.PreferAddressByIdToGraphicsParams": {
+        "reported": 2,
+        "distinct": 1
+      },
+      "UnusedVariable": {
+        "reported": 1,
+        "distinct": 1
+      },
+      "AccessToDisposedClosure": {
+        "reported": 1,
+        "distinct": 1
+      },
+      "InconsistentNaming": {
+        "reported": 1,
+        "distinct": 1
+      },
+      "UsingStatementResourceInitialization": {
+        "reported": 1,
+        "distinct": 1
+      }
+    },
+    "classificationSha256": "9c207f7a469dac1077658d0fcb961ef4aa643208244a789e33e8e9a4a28a96f1",
+    "backupManifest": "final-inspection-archive.json",
+    "limits": "Explicit changed-file inspection; warnings remain. Reviewed runtime findings concern SDK guards, validated save invariants, callback names and a one-time shader property lookup."
   }
 }

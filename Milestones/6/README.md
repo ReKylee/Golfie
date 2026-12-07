@@ -47,6 +47,12 @@ Cloud Save owns confirmed progress. A compatible Win or OfflineWin may be rebase
 
 [Watch the recovery clip](recovery.mp4). It shows the first launch after a fresh reinstall and Unity Player Accounts recovery. Provider authorization and waiting are omitted. The recovered state in this recording is revision 13, 670 Coins and 400 XP.
 
+## Final Android checks
+
+The [29-second phone clip](android-smoke.mp4) shows shared shop previews, a development Scorecard Win and the pooled coin reward on returning Home. The confirmed 542 Coins and 640 XP survived a cold restart; the account stayed at Club tier 2 with no pending commands. Offline startup, Begin/Abandon and reconnect also passed.
+
+Clean Development and Production packages from `71d7a99` passed environment, native symbol and asset checks. Production excludes the manual Scorecard and Editor/test code. The [verification record](cloud-verification.json) retains artifact hashes, build warnings and the phone's nonfatal native asset-delivery startup diagnostic. Release signing and real Play purchases remain provider setup work.
+
 ## Analytics
 
 The application records assigned configuration and confirmed commands after consent. The canonical string course ID uses `course`. Event Manager mappings are verified in development and production. The [accepted Win event](analytics-event.json) matches the disposable native SDK proof: `core_01`, rules 12, +150 Coins and +120 XP. The original identity and denied consent were restored.

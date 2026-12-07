@@ -48,6 +48,12 @@ Grain keeps mipmaps because it repeats across material surfaces. Sprite textures
 
 Save parsing, detached copies and atomic disk writes run on workers. State adoption, SDK calls and UI events remain on Unity's main thread. Native tests cover publication order, failed writes, interrupted lifetimes and persistence before proof acquisition. See the [test results](Milestones/5/test-results.json).
 
+## Android packaging
+
+The final Development APK is **64,322,631 B**, down from 105,281,299 B after a native Clean Build and shared shop preview entries. Most of that reduction removes incremental packaging free space; compressed ZIP entries decreased by 169,264 B. This comparison does not measure runtime performance.
+
+Coin, ball and diamond previews each have one Addressables shop bundle owner, shared by nine product bundles. Both final packages matched all 12 bundle hashes from the build layout. The HUD retains its direct diamond reference. The [verification record](Milestones/6/cloud-verification.json) contains the package sizes, source commits and hashes.
+
 ## Frame target
 
 `Bootstrap.Awake` sets `Application.targetFrameRate = 60`. The [6 December decision](DECISIONS.md#2026-12-06---android-frame-rate) records the responsiveness and battery trade-off.

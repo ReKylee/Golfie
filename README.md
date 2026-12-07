@@ -10,7 +10,7 @@ Golfie is a portrait mini-golf puzzle game for Android. The map, shop, account r
 
 Open `Unity/Golfie` in Unity **6000.6.8f1** and start the Bootstrap scene. Unity imports `Unity/Shared/Contracts` as the local `com.theclub.golfie.contracts` package. Cloud Code requires the .NET 10 SDK.
 
-With Android Build Support installed, select **Android Development** for an Instrumented APK or **Android Production** for a Release AAB. Script debugging is disabled. Production excludes the Editor assembly and manual result tools.
+With Android Build Support installed, select **Android Development** for an Instrumented APK or **Android Production** for a Release AAB. Script debugging is disabled. Production excludes the Editor assembly and manual result tools. For release packaging, choose **Clean Build** from the Build button's menu; see [Unity's clean-build workflow](https://docs.unity.com/en-us/engine/6000.6/manual/building-and-publishing/build-clean-build).
 
 Set these public environment values before starting Unity:
 

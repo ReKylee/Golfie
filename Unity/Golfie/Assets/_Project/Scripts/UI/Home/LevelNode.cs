@@ -1,4 +1,4 @@
-using Golfie.Courses;
+using Golfie.Contracts;
 using LitMotion;
 using LitMotion.Extensions;
 using Sirenix.OdinInspector;
@@ -35,7 +35,7 @@ namespace Golfie.UI
 		private bool _raised;
 
 		public RectTransform Hole => hole;
-		public Course Course { get; private set; }
+		public CourseDefinition Course { get; private set; }
 		internal string Label => number.text;
 		internal bool CanPlay => button.IsInteractable();
 
@@ -48,7 +48,7 @@ namespace Golfie.UI
 			button.onClick.AddListener(select);
 		}
 
-		internal void Show(Course course, int bestStars, bool unlocked, bool next, float revealDuration)
+		internal void Show(CourseDefinition course, int bestStars, bool unlocked, bool next, float revealDuration)
 		{
 			bool completed = bestStars > 0;
 			bool justWon = completed && !_raised && Course?.Id == course.Id;

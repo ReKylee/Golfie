@@ -3,7 +3,7 @@
     "com.annulusgames.lit-motion": "https://github.com/annulusgames/LitMotion.git?path=src/LitMotion/Assets/LitMotion#v2.0.2",
     "com.google.play.integrity": "2.0.0",
     "com.singularitygroup.hotreload": "git+https://gitlab.hotreload.net/root/hot-reload-releases.git#1.13.26",
-    "com.theclub.golfie.contracts": "file:../../../Shared/Contracts",
+    "com.theclub.golfie.contracts": "file:../../Shared/Contracts",
     "com.unity.addressables": "5.0.0",
     "com.unity.addressables.android": "1.1.2",
     "com.unity.collab-proxy": "2.15.0",

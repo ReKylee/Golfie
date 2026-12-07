@@ -24,7 +24,7 @@ namespace Golfie.Economy.Tests
             active.Manifest.Version = ++active.Version;
             var attempt = new AttemptData
             {
-                Id = Guid.NewGuid().ToString("N"), CourseId = retained.Courses[0].Id,
+                Id = Guid.NewGuid().ToString("N"), CourseId = retained.CourseCatalogs[0].Courses[0].Id,
                 RulesVersion = retained.Version
             };
             var save = new CapturingSave(new SessionInfo
@@ -54,7 +54,7 @@ namespace Golfie.Economy.Tests
             var definition = EconomyConfigTests.LoadDefinition();
             var rejected = new CommandResult { Status = CommandStatus.Rejected, Reason = "Sync in progress." };
             var save = new CapturingSave(new SessionInfo { Definition = definition },
-                new AttemptData { Id = Guid.NewGuid().ToString("N"), CourseId = definition.Courses[0].Id,
+                new AttemptData { Id = Guid.NewGuid().ToString("N"), CourseId = definition.CourseCatalogs[0].Courses[0].Id,
                     RulesVersion = definition.Version })
             {
                 AbandonResult = rejected
@@ -88,7 +88,7 @@ namespace Golfie.Economy.Tests
             Assert.That(save.Submitted.CatalogListingId, Is.EqualTo(current.CatalogListingId));
             Assert.That(save.Submitted.RulesVersion, Is.EqualTo(definition.Version));
             Assert.That(save.Submitted.AttemptId, Is.Null);
-            Assert.That(save.Submitted.CourseId, Is.Zero);
+            Assert.That(save.Submitted.CourseId, Is.Null);
         }
 
         [Test]
@@ -97,7 +97,7 @@ namespace Golfie.Economy.Tests
             var definition = EconomyConfigTests.LoadDefinition();
             var save = new CapturingSave(new SessionInfo { Definition = definition }, new AttemptData
             {
-                Id = "old-attempt", RulesVersion = definition.Version - 1, CourseId = definition.Courses[0].Id
+                Id = "old-attempt", RulesVersion = definition.Version - 1, CourseId = definition.CourseCatalogs[0].Courses[0].Id
             });
             using var economy = Create(save);
 
@@ -105,7 +105,7 @@ namespace Golfie.Economy.Tests
             Assert.That(save.Submitted.Kind, Is.EqualTo(CommandKind.DailyGift));
             Assert.That(save.Submitted.RulesVersion, Is.EqualTo(definition.Version));
             Assert.That(save.Submitted.AttemptId, Is.Null);
-            Assert.That(save.Submitted.CourseId, Is.Zero);
+            Assert.That(save.Submitted.CourseId, Is.Null);
             Assert.That(save.AttemptReads, Is.Zero);
         }
 
@@ -115,7 +115,7 @@ namespace Golfie.Economy.Tests
             var definition = EconomyConfigTests.LoadDefinition();
             var save = new CapturingSave(new SessionInfo { Definition = definition }, new AttemptData
             {
-                Id = "round", RulesVersion = definition.Version, CourseId = definition.Courses[0].Id
+                Id = "round", RulesVersion = definition.Version, CourseId = definition.CourseCatalogs[0].Courses[0].Id
             });
             using var economy = Create(save);
 
@@ -132,7 +132,7 @@ namespace Golfie.Economy.Tests
             Assert.That(economy.Config.Definition, Is.Not.Null);
             Assert.That(economy.CanSpend, Is.False);
             Assert.That((await economy.ClaimDailyGiftAsync()).Status, Is.EqualTo(CommandStatus.Rejected));
-            Assert.That((await economy.BeginAsync(economy.Courses[0])).Status, Is.EqualTo(CommandStatus.Rejected));
+            Assert.That((await economy.BeginAsync(economy.Courses[0].Id)).Status, Is.EqualTo(CommandStatus.Rejected));
             Assert.That(save.Submitted, Is.Null);
         }
 
@@ -141,7 +141,7 @@ namespace Golfie.Economy.Tests
         public async Task UnapprovedAssignedCourseNeverStartsAnOnlineOrOfflineRound(bool offline)
         {
             var definition = EconomyConfigTests.LoadDefinition();
-            definition.Courses[0].Approved = false;
+            definition.CourseCatalogs[0].Courses[0].Approved = false;
             var save = new CapturingSave(new SessionInfo { Definition = definition }, null)
             {
                 IsOnline = !offline,
@@ -153,7 +153,7 @@ namespace Golfie.Economy.Tests
             };
             using var economy = Create(save);
 
-            var result = await economy.BeginAsync(economy.Courses[0]);
+            var result = await economy.BeginAsync(economy.Courses[0].Id);
 
             Assert.That(result.Status, Is.EqualTo(CommandStatus.Rejected));
             Assert.That(save.Submitted, Is.Null);
@@ -165,10 +165,10 @@ namespace Golfie.Economy.Tests
         public async Task OfflineCourseApprovalComesFromThePinnedPermitVersion(bool permitApproved)
         {
             var retained = EconomyConfigTests.LoadDefinition();
-            retained.Courses[0].Approved = permitApproved;
+            retained.CourseCatalogs[0].Courses[0].Approved = permitApproved;
             var active = EconomyConfigTests.LoadDefinition();
             active.Manifest.Version = ++active.Version;
-            active.Courses[0].Approved = !permitApproved;
+            active.CourseCatalogs[0].Courses[0].Approved = !permitApproved;
             var save = new CapturingSave(new SessionInfo
             {
                 Definition = active, RetainedDefinitions = new[] { retained }
@@ -183,10 +183,10 @@ namespace Golfie.Economy.Tests
             };
             using var economy = Create(save);
 
-            var result = await economy.BeginAsync(economy.Courses[0]);
+            var result = await economy.BeginAsync(economy.Courses[0].Id);
 
             Assert.That(result.Status, Is.EqualTo(permitApproved ? CommandStatus.Applied : CommandStatus.Rejected));
-            Assert.That(save.OfflineCourseId, Is.EqualTo(permitApproved ? (int?)retained.Courses[0].Id : null));
+            Assert.That(save.OfflineCourseId, Is.EqualTo(permitApproved ? retained.CourseCatalogs[0].Courses[0].Id : null));
             Assert.That(save.Submitted, Is.Null);
         }
 
@@ -207,7 +207,7 @@ namespace Golfie.Economy.Tests
             }, activeRound ? new AttemptData
             {
                 Id = Guid.NewGuid().ToString("N"), RulesVersion = retained.Version,
-                CourseId = retained.Courses[0].Id
+                CourseId = retained.CourseCatalogs[0].Courses[0].Id
             } : null)
             {
                 PendingCount = pendingCount,
@@ -252,7 +252,7 @@ namespace Golfie.Economy.Tests
             public AttemptData ActiveAttempt { get { AttemptReads++; return _attempt; } }
             public bool IsOnline { get; set; } = true;
             public OfflinePermit Permit { get; set; }
-            public int? OfflineCourseId { get; private set; }
+            public string OfflineCourseId { get; private set; }
             public bool IsSyncing => HasOfflineAttempt;
             public bool NeedsReview => false;
             public bool HasOfflineAttempt => AbandonResult != null;
@@ -278,7 +278,7 @@ namespace Golfie.Economy.Tests
             public Task OpenSessionAsync() => throw new NotSupportedException();
             public Task RefreshAsync() => throw new NotSupportedException();
             public Task FlushAsync() => throw new NotSupportedException();
-            public CommandResult BeginOffline(int courseId)
+            public CommandResult BeginOffline(string courseId)
             {
                 OfflineCourseId = courseId;
                 return new CommandResult { Status = CommandStatus.Applied };

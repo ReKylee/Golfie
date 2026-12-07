@@ -10,7 +10,7 @@ namespace Golfie.Services
             SetParameter("commandId", command.Id);
             SetParameter("commandKind", command.Kind.ToString());
             SetParameter("abilityId", command.AbilityId ?? string.Empty);
-            SetParameter("courseId", command.CourseId);
+            SetParameter("courseId", command.CourseId ?? string.Empty);
             SetParameter("rulesVersion", command.RulesVersion);
             SetParameter("coinsDelta", result.CoinsDelta);
             SetParameter("diamondsDelta", result.DiamondsDelta);

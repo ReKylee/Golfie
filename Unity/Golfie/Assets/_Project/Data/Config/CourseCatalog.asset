@@ -12,16 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fab2a76e96c946cfa5c85d220f4d9dfc, type: 3}
   m_Name: CourseCatalog
   m_EditorClassIdentifier: Golfie.Courses::Golfie.Courses.CourseCatalog
-  entries:
-  - id: 101
-    address: courses/101
-  - id: 102
-    address: courses/102
-  - id: 103
-    address: courses/103
-  - id: 104
-    address: courses/104
-  - id: 105
-    address: courses/105
-  - id: 106
-    address: courses/106
+  catalogId: core

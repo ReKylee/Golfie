@@ -105,7 +105,7 @@ namespace Golfie.Editor.Economy
         {
             if (key == SaveKeys.ConfigKey) return Root + "/Active.rc";
             Type type = ValueType(key);
-            string folder = type == typeof(CourseDefinition) ? "Courses" :
+            string folder = type == typeof(CourseCatalogDefinition) ? "Courses" :
                 type == typeof(AbilityDefinition) ? "Abilities" :
                 type == typeof(CatalogDefinition) ? "Catalogs" : type == typeof(EconomyManifest) ? "Manifests" : "";
             return Path.Combine(Root, folder, key + ".rc").Replace('\\', '/');

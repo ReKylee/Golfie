@@ -10,7 +10,7 @@ namespace Golfie.UI
         private IEnumerator Reveal()
         {
             yield return null; // Let the canvas take the screen's size.
-            RectTransform hole = levels[_next].Hole;
+            RectTransform hole = _next >= 0 ? levels[_next].Hole : tee;
             map.StopMovement();
             map.content.anchoredPosition = new Vector2(map.content.anchoredPosition.x, ScrollTarget(ContentPoint(hole)));
             yield return Play(SlideBars(true, 0.6f).Join(_iris.Animate(hole, RevealDuration)).Run());

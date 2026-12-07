@@ -95,10 +95,10 @@
 #pagebreak()
 == Courses, prices and rewards <catalog>
 
-Each CourseCatalog ScriptableObject owns its course collection. The map numbers holes in Inspector order; course IDs stay stable when that order changes. Level prefabs and puzzle components remain native Unity content.
+Each area resource owns an ordered course catalog. The native CourseCatalog references that area in the assigned EconomyConfig graph and caches its positions. Stable string IDs stay separate from map labels. Level prefabs and puzzle components remain native Unity content.
 
 #diagram(462)[
-  #pill(0, 0, 229, 34, blue, "CourseCatalog")
+  #pill(0, 0, 229, 34, blue, "CourseCatalog: area view")
   #down(114, 34, 27, c: blue)
   #pill(257, 0, 229, 34, lilac, "EconomyConfig: rules cache")
   #seg(371, 34, 0, 14)
@@ -109,8 +109,8 @@ Each CourseCatalog ScriptableObject owns its course collection. The map numbers 
     seg(229, y, 28, 0)
     at(240, y - 3, circle(radius: 3pt, fill: wire))
   }
-  #card(0, 61, 229, 124, blue, "Course content", "Course entries",
-    [Stable course IDs and content addresses. Inspector order controls the map. Remote Config owns predecessors, scoring limits and reward approval.])
+  #card(0, 61, 229, 124, blue, "Course area", "CourseCatalogDefinition",
+    [An area owns its ordered course list. Remote Config defines stable IDs, prerequisites, result limits and approval. The native view references those same definitions.])
   #card(257, 61, 229, 124, mint, "Earnings", "Manifest and domain resources",
     [A manifest pins exact reward and progression resources. Cloud Code composes the assigned EconomyDefinition from those shared types.])
   #card(0, 199, 229, 124, lilac, "Progression", "ProgressionRules and RankDefinition",
@@ -124,7 +124,7 @@ Each CourseCatalog ScriptableObject owns its course collection. The map numbers 
 ]
 
 #strip(coral, "Deployment definition", [
-  `EconomyDefinition` in Shared/Contracts is the single model. EconomyConfig ships a bundled snapshot and takes the player's latest assigned cache. Catalogs define each item once by uSKU.
+  `EconomyDefinition` in Unity/Shared/Contracts is the single model. EconomyConfig ships a bundled snapshot and takes the player's latest assigned cache. Catalogs define each item once by uSKU.
 ])
 #strip(mint, "Version selection", [
   Remote Config stores immutable `golfie_economy_vN` manifests that pin domain resources. The integer `golfie_economy` selects the version. A/B tests change this pointer. Retain each manifest and its referenced resources while authorized work remains unresolved.
@@ -163,7 +163,7 @@ A new batch carries an ID, expected account revision and up to four commands. It
 #pagebreak()
 == Connections to Unity Gaming Services <deployment>
 
-The Unity project uses a C\# module reference (`.ccmr`) linked to `Cloud/Economy`. Pure contracts compile in both runtimes. Native assets stay in Unity. `*.Serialization.cs` files contain the required local-cache and SDK value conversions.
+The Unity project uses a C\# module reference (`.ccmr`) linked to `Unity/Cloud/Economy`. Pure contracts compile in both runtimes. Native assets stay in Unity. `*.Serialization.cs` files contain the required local-cache and SDK value conversions.
 
 #diagram(477)[
   #at(0, 0, tag("On the player's device", blue))
@@ -232,8 +232,8 @@ Offline rewards and paid orders have separate proofs and retry records. A local 
 ]
 
 #strip(gold, "Gameplay verification remains required", [
-  Course bounds and Play Integrity cannot establish that a ball reached the hole. The bundled courses remain unapproved. No production path accepts the manual scorecard as proof of a completed level.
+  Course bounds and Play Integrity cannot establish that a ball reached the hole. Course approval is configurable; playable courses and trusted completion evidence remain release work. Manual scorecards are excluded from production builds.
 ])
 
-Rewarded ad verification and a refund clawback policy remain separate release work. See `Cloud/README.md` for environment setup and live-service verification.
+Rewarded ad verification and a refund clawback policy remain separate release work. See `Unity/Cloud/README.md` for environment setup and live-service verification.
 #nav(5)

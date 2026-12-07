@@ -46,7 +46,7 @@
       "hash": "db8488330a97bc1b7c2c93541b832eb877d30f9f"
     },
     "com.theclub.golfie.contracts": {
-      "version": "file:../../../Shared/Contracts",
+      "version": "file:../../Shared/Contracts",
       "depth": 0,
       "source": "local",
       "dependencies": {}

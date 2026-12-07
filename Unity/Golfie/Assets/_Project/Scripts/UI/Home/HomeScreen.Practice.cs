@@ -1,5 +1,5 @@
 #if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-using Golfie.Courses;
+using Golfie.Contracts;
 using Golfie.Services;
 using Sirenix.OdinInspector;
 using UnityEngine;
@@ -12,7 +12,7 @@ namespace Golfie.UI
         private Scorecard _scorecard;
 
         // Manual result tooling until the course prefabs are playable.
-        public void Practice(Course course)
+        public void Practice(CourseDefinition course)
         {
             _transitioning = true;
             if (!_scorecard) _scorecard = Instantiate(scorecardPrefab, iris.transform);

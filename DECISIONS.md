@@ -198,7 +198,7 @@ Who: Kylee
 
 Options: Tie progress to the hole number / Tie it to the course
 
-Chose: Tie it to the course. Beating a hole opens the next one on the map.
+Chose: Tie it to the course. Completing a hole unlocks courses that require it.
 If we rearrange the holes, players should still be able to replay the ones
 they beat and keep their best star rating on each.
 
@@ -293,8 +293,7 @@ AI: Not Used
 Options: Maintain the custom ASP.NET Core backend / Use Unity Cloud Code
 
 Chose: Unity Cloud Code. The game needs an economy that a human can maintain.
-Unity handles hosting and authenticated execution. Remove the custom HTTP
-server, database, local server simulator and the code written to connect them.
+Unity handles hosting and authenticated execution.
 
 AI: Not Used
 Who: Kylee

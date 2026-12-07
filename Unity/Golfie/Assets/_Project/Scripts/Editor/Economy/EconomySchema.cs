@@ -55,10 +55,10 @@ namespace Golfie.Editor.Economy
                     errors.Add(path + " has an unsupported value.");
                 if (node.Type is JTokenType.Integer or JTokenType.Float)
                 {
-                    double number = node.Value<double>();
-                    if (double.IsNaN(number) || double.IsInfinity(number) ||
-                        schema["minimum"] != null && number < schema.Value<double>("minimum") ||
-                        schema["maximum"] != null && number > schema.Value<double>("maximum"))
+                    var number = (JValue)node;
+                    if (node.Type == JTokenType.Float && (double.IsNaN((double)node) || double.IsInfinity((double)node)) ||
+                        schema["minimum"] is JValue minimum && number.CompareTo(minimum) < 0 ||
+                        schema["maximum"] is JValue maximum && number.CompareTo(maximum) > 0)
                         errors.Add(path + " is outside its allowed range.");
                 }
                 if (node is JValue text && text.Type == JTokenType.String)

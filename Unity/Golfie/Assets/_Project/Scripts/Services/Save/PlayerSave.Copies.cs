@@ -50,11 +50,15 @@ namespace Golfie.Save
         private static EconomyDefinition Copy(EconomyDefinition value) => new()
         {
             Version = value.Version, Manifest = Copy(value.Manifest),
-            Courses = value.Courses.Select(course => new CourseDefinition
+            CourseCatalogs = value.CourseCatalogs.Select(catalog => new CourseCatalogDefinition
             {
-                Id = course.Id, PreviousId = course.PreviousId, Approved = course.Approved,
-                MoveLimit = course.MoveLimit, TwoStarMoves = course.TwoStarMoves, ThreeStarMoves = course.ThreeStarMoves,
-                CoinPickups = course.CoinPickups, StickerBits = course.StickerBits
+                Id = catalog.Id,
+                Courses = catalog.Courses.Select(course => new CourseDefinition
+                {
+                    Id = course.Id, PreviousId = course.PreviousId, Approved = course.Approved,
+                    MoveLimit = course.MoveLimit, TwoStarMoves = course.TwoStarMoves, ThreeStarMoves = course.ThreeStarMoves,
+                    CoinPickups = course.CoinPickups, StickerBits = course.StickerBits
+                }).ToArray()
             }).ToArray(),
             Wins = new WinDefinition
             {
@@ -105,7 +109,7 @@ namespace Golfie.Save
         {
             Version = value.Version, Progression = value.Progression, Wins = value.Wins,
             DailyGifts = value.DailyGifts, Club = value.Club, Continue = value.Continue,
-            Abilities = value.Abilities.ToArray(), Courses = value.Courses.ToArray(),
+            Abilities = value.Abilities.ToArray(), CourseCatalogs = value.CourseCatalogs.ToArray(),
             Catalogs = value.Catalogs.ToArray()
         };
 

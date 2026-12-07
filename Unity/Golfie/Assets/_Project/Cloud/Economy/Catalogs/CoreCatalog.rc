@@ -1,13 +1,13 @@
 {
     "$schema":  "../../Schemas/economy-resource.schema.json",
     "entries":  {
-                    "golfie_catalog_core_shop_v3":  {
+                    "golfie_catalog_core_shop_v4":  {
                                                         "Id":  "core_shop",
                                                         "Window":  {
                                                                        "Kind":  0,
                                                                        "StartsAt":  0,
                                                                        "DurationSeconds":  0,
-                                                                       "FirstWinCourseId":  0
+                                                                       "FirstWinCourseId":  ""
                                                                    },
                                                         "Items":  [
                                                                       {
@@ -147,7 +147,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -160,7 +160,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -173,7 +173,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -186,7 +186,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -199,7 +199,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -212,7 +212,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -225,7 +225,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -238,7 +238,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -251,7 +251,7 @@
                                                                                           "Kind":  0,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  0,
-                                                                                          "FirstWinCourseId":  0
+                                                                                          "FirstWinCourseId":  ""
                                                                                       }
                                                                        },
                                                                        {
@@ -264,13 +264,13 @@
                                                                                           "Kind":  2,
                                                                                           "StartsAt":  0,
                                                                                           "DurationSeconds":  259200,
-                                                                                          "FirstWinCourseId":  106
+                                                                                          "FirstWinCourseId":  "core_06"
                                                                                       }
                                                                        }
                                                                    ]
                                                     }
                 },
     "types":  {
-                  "golfie_catalog_core_shop_v3":  "JSON"
+                  "golfie_catalog_core_shop_v4":  "JSON"
               }
 }

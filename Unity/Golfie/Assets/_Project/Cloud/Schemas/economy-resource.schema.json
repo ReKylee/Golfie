@@ -38,8 +38,8 @@
         "^golfie_ability_[a-z0-9_]+_v[1-9][0-9]*$": {
           "$ref": "#/$defs/ability"
         },
-        "^golfie_course_[0-9]+_v[1-9][0-9]*$": {
-          "$ref": "#/$defs/course"
+        "^golfie_courses_[a-z0-9_]+_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/course_catalog"
         },
         "^golfie_catalog_[a-z0-9_]+_v[1-9][0-9]*$": {
           "$ref": "#/$defs/catalog"
@@ -101,7 +101,7 @@
             "JSON"
           ]
         },
-        "^golfie_course_[0-9]+_v[1-9][0-9]*$": {
+        "^golfie_courses_[a-z0-9_]+_v[1-9][0-9]*$": {
           "type": "string",
           "enum": [
             "JSON"
@@ -150,7 +150,7 @@
         "Club",
         "Continue",
         "Abilities",
-        "Courses",
+        "CourseCatalogs",
         "Catalogs"
       ],
       "properties": {
@@ -194,12 +194,12 @@
           "minItems": 0,
           "maxItems": 512
         },
-        "Courses": {
+        "CourseCatalogs": {
           "type": "array",
           "items": {
             "type": "string",
             "maxLength": 128,
-            "pattern": "^golfie_course_[0-9]+_v[1-9][0-9]*$"
+            "pattern": "^golfie_courses_[a-z0-9_]+_v[1-9][0-9]*$"
           },
           "minItems": 0,
           "maxItems": 512
@@ -549,14 +549,12 @@
       ],
       "properties": {
         "Id": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 2147483647
+          "$ref": "#/$defs/id"
         },
         "PreviousId": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2147483647
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(?:[a-z0-9]+(?:_[a-z0-9]+)*)?$"
         },
         "Approved": {
           "type": "boolean"
@@ -665,9 +663,9 @@
           "maximum": 9223372036854775807
         },
         "FirstWinCourseId": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 2147483647
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(?:[a-z0-9]+(?:_[a-z0-9]+)*)?$"
         }
       }
     },
@@ -740,6 +738,27 @@
         },
         "Window": {
           "$ref": "#/$defs/sale"
+        }
+      }
+    },
+    "course_catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Id",
+        "Courses"
+      ],
+      "properties": {
+        "Id": {
+          "$ref": "#/$defs/id"
+        },
+        "Courses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/course"
+          },
+          "minItems": 0,
+          "maxItems": 512
         }
       }
     }

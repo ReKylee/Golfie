@@ -1,0 +1,41 @@
+{
+    "$schema":  "https://ugs-config-schemas.unity3d.com/v1/game-overrides.schema.json",
+    "Overrides":  {
+                      "Development manual Scorecard milestone fixture":  {
+                                                                             "Description":  "Development-only manual Scorecard proof for the listed test players. Compares control version12 with reward variant13. Disable after captures and retain pinned terms while authorized work is unresolved.",
+                                                                             "Audience":  {
+                                                                                              "Targets":  [
+
+                                                                                                          ]
+                                                                                          },
+                                                                             "Rollout":  100,
+                                                                             "Condition":  {
+                                                                                               "Value":  "user.customUserId == \"qMvc8uF5ISv98Ko4VTPj9ns5zSGU\" || user.customUserId == \"6l7ScpjDGvZuSeQfpJ3jgmnuKEL3\" || user.customUserId == \"ZTSfE4fmV3iPJr7XJZAqhRjQMxqH\" || user.customUserId == \"YWeO0Wv1Sslsqlj8tCp985Ap3etP\""
+                                                                                           },
+                                                                             "Variants":  [
+                                                                                              {
+                                                                                                  "Weight":  50,
+                                                                                                  "RemoteConfig":  {
+                                                                                                                       "Entries":  {
+                                                                                                                                       "golfie_economy":  12
+                                                                                                                                   },
+                                                                                                                       "Types":  {
+                                                                                                                                     "golfie_economy":  "INT"
+                                                                                                                                 }
+                                                                                                                   }
+                                                                                              },
+                                                                                              {
+                                                                                                  "Weight":  50,
+                                                                                                  "RemoteConfig":  {
+                                                                                                                       "Entries":  {
+                                                                                                                                       "golfie_economy":  13
+                                                                                                                                   },
+                                                                                                                       "Types":  {
+                                                                                                                                     "golfie_economy":  "INT"
+                                                                                                                                 }
+                                                                                                                   }
+                                                                                              }
+                                                                                          ]
+                                                                         }
+                  }
+}

@@ -51,7 +51,7 @@ namespace Golfie.Economy.Tests
             ServiceProvider.Save = Save;
             ServiceProvider.Settings = new Golfie.Services.SettingsService("test-" + Guid.NewGuid().ToString("N"));
             ServiceProvider.Economy = new EconomyService(config, courses, Save);
-            return courses;
+            return ServiceProvider.Economy.Courses;
         }
 
         protected static T Field<T>(Component component, string name) where T : Object
@@ -86,15 +86,16 @@ namespace Golfie.Economy.Tests
             public AttemptData ActiveAttempt => Load(SaveKeys.Attempt);
             public bool IsOnline { get; private set; } = true;
             public bool IsSyncing => false;
-            public bool NeedsReview => false;
+            public bool NeedsReview => !string.IsNullOrEmpty(SyncMessage);
             public bool HasOfflineAttempt => false;
-            public int PendingCount => 0;
-            public string SyncMessage => string.Empty;
+            public int PendingCount { get; private set; }
+            public string SyncMessage { get; private set; } = string.Empty;
             public GameCommand LastCommand { get; private set; }
+            internal CommandStatus SubmitStatus { get; set; } = CommandStatus.Rejected;
             public event Action ProgressChanged;
             public event Action SessionChanged;
             public event Action StatusChanged;
-            public event Action<GameCommand[], BatchResult> CommandsApplied { add { } remove { } }
+            public event Action<GameCommand[], BatchResult> CommandsApplied;
 
             internal SnapshotSave(EconomyDefinition definition) => Assign(definition);
 
@@ -117,12 +118,27 @@ namespace Golfie.Economy.Tests
                 StatusChanged?.Invoke();
             }
 
+            internal void SetPending(int count, string review = null)
+            {
+                PendingCount = count;
+                SyncMessage = review ?? string.Empty;
+                StatusChanged?.Invoke();
+            }
+
             internal void Confirm(params (SaveKey<int> Key, int Value)[] values)
             {
                 foreach (var value in values) _values[value.Key.Name] = value.Value;
                 _values[SaveKeys.Revision.Name] = Load(SaveKeys.Revision) + 1;
                 ProgressChanged?.Invoke();
             }
+
+            internal void AssignAttempt(AttemptData attempt) => _values[SaveKeys.Attempt.Name] = attempt;
+
+            internal void PublishApplied(GameCommand command, CommandResult result) =>
+                CommandsApplied?.Invoke(new[] { command }, new BatchResult
+                {
+                    Status = CommandStatus.Applied, Results = new[] { result }
+                });
 
             public T Load<T>(SaveKey<T> key) =>
                 _values.TryGetValue(key.Name, out var value) ? (T)value : key.DefaultValue;
@@ -132,7 +148,7 @@ namespace Golfie.Economy.Tests
                 LastCommand = command;
                 return Task.FromResult(new CommandResult
                 {
-                    Id = command.Id, Status = CommandStatus.Rejected,
+                    Id = command.Id, Status = SubmitStatus,
                     Reason = "The UI fixture does not execute economy commands."
                 });
             }
@@ -140,7 +156,7 @@ namespace Golfie.Economy.Tests
             public Task OpenSessionAsync() => Task.CompletedTask;
             public Task RefreshAsync() => Task.CompletedTask;
             public Task FlushAsync() => Task.CompletedTask;
-            public CommandResult BeginOffline(int courseId) => new() { Status = CommandStatus.Rejected };
+            public CommandResult BeginOffline(string courseId) => new() { Status = CommandStatus.Rejected };
             public CommandResult CompleteOffline(GameCommand command) => new() { Status = CommandStatus.Rejected };
             public CommandResult AbandonOffline() => new() { Status = CommandStatus.Rejected };
             public void DiscardPending() { }

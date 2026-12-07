@@ -1,0 +1,26 @@
+{
+    "$schema":  "../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_economy_v12":  {
+                                               "Version":  12,
+                                               "Progression":  "golfie_progression_v1",
+                                               "Wins":  "golfie_wins_v1",
+                                               "DailyGifts":  "golfie_daily_gifts_v1",
+                                               "Club":  "golfie_club_v1",
+                                               "Continue":  "golfie_continue_v1",
+                                               "Abilities":  [
+                                                                 "golfie_ability_undo_v1",
+                                                                 "golfie_ability_magnet_v1"
+                                                             ],
+                                               "CourseCatalogs":  [
+                                                                      "golfie_courses_core_v2"
+                                                                  ],
+                                               "Catalogs":  [
+                                                                "golfie_catalog_core_shop_v4"
+                                                            ]
+                                           }
+                },
+    "types":  {
+                  "golfie_economy_v12":  "JSON"
+              }
+}

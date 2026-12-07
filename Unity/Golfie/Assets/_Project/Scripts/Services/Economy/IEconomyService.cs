@@ -10,10 +10,10 @@ namespace Golfie.Economy
         EconomyConfig Config { get; }
         CourseCatalog Courses { get; }
         bool CanSpend { get; }
-        bool IsCourseUnlocked(int courseId, int version = 0);
+        bool IsCourseUnlocked(string courseId, int version = 0);
         bool IsOfferOpen(OfferDefinition offer);
         bool CanPurchase(OfferDefinition offer);
-        Task<CommandResult> BeginAsync(Course course);
+        Task<CommandResult> BeginAsync(string courseId);
         Task<CommandResult> CompleteAsync(int remainingMoves, int coinPickups, int stickerBits);
         Task<CommandResult> AbandonAsync();
         Task<CommandResult> ClaimDailyGiftAsync();

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../Schemas/economy-resource.schema.json",
+  "entries": {
+    "golfie_wins_v2": {
+      "XpCompletion": 40,
+      "XpAdditionalStar": 20,
+      "XpFirstCompletion": 40,
+      "XpNewSticker": 20,
+      "CoinsByStars": [
+        60,
+        120,
+        180
+      ],
+      "CoinsPerPickup": 5,
+      "StickerSlots": 11,
+      "StickersPerPage": 5,
+      "DiamondsPerPage": 1
+    }
+  },
+  "types": {
+    "golfie_wins_v2": "JSON"
+  }
+}

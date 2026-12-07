@@ -47,27 +47,27 @@ namespace Golfie.Economy.Tests
         }
 
         [Test]
-        public void BundledDefinitionMatchesRemoteConfigAndNativeCourses()
+        public void BundledDefinitionSuppliesTheNativeAreaView()
         {
             var definition = LoadDefinition();
             Assert.That(_config.Definition, Is.Not.Null, "Rebuild the bundled defaults in the Economy Config window.");
             Assert.That(_config.Definition.Version, Is.EqualTo(definition.Version));
             Assert.That(_courses, Is.Not.Null);
-            Assert.That(_courses.Count, Is.GreaterThan(0));
-            var ids = new HashSet<int>();
-            var addresses = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < _courses.Count; i++)
+            var area = definition.CourseCatalogs.Single(value => value.Id == _courses.Id);
+            var view = Object.Instantiate(_courses);
+            try
             {
-                var course = _courses[i];
-                Assert.That(course, Is.Not.Null);
-                Assert.That(course.Id, Is.GreaterThan(0));
-                Assert.That(ids.Add(course.Id), Is.True, $"Duplicate course {course.Id}.");
-                Assert.That(string.IsNullOrWhiteSpace(course.Address), Is.False, $"Course {course.Id}.");
-                Assert.That(addresses.Add(course.Address), Is.True, $"Duplicate address {course.Address}.");
-                Assert.That(_courses.Find(course.Id), Is.SameAs(course));
+                view.SetDefinition(area);
+                Assert.That(view.Definition, Is.SameAs(area));
+                Assert.That(view.Count, Is.EqualTo(area.Courses.Length));
+                for (int i = 0; i < area.Courses.Length; i++)
+                {
+                    Assert.That(view[i], Is.SameAs(area.Courses[i]));
+                    Assert.That(view.Find(area.Courses[i].Id), Is.SameAs(area.Courses[i]));
+                }
+                Assert.That(_courses.Definition, Is.Null, "The authored binding must not own another rule snapshot.");
             }
-            foreach (var course in definition.Courses)
-                Assert.That(_courses.Find(course.Id), Is.Not.Null, $"Course {course.Id}");
+            finally { Object.DestroyImmediate(view); }
         }
 
         [Test]
@@ -99,7 +99,7 @@ namespace Golfie.Economy.Tests
                 clone = Object.Instantiate(loaded);
                 Assert.That(clone.Definition, Is.Not.SameAs(loaded.Definition));
                 Assert.That(clone.Definition.DailyGifts, Is.Not.SameAs(loaded.Definition.DailyGifts));
-                Assert.That(clone.FindCourse(expected.Courses[0].Id), Is.SameAs(clone.Definition.Courses[0]));
+                Assert.That(clone.FindCourse(expected.CourseCatalogs[0].Courses[0].Id), Is.SameAs(clone.Definition.CourseCatalogs[0].Courses[0]));
                 clone.Definition.DailyGifts[0] = new RewardDefinition { Coins = 999 };
                 Assert.That(loaded.Definition.DailyGifts[0].Coins, Is.EqualTo(731));
             }
@@ -126,8 +126,8 @@ namespace Golfie.Economy.Tests
 
                 copy.SetDefinitions(current, new[] { previous });
                 Assert.That(copy.Definition, Is.SameAs(current));
-                Assert.That(copy.FindCourse(current.Courses[0].Id), Is.SameAs(current.Courses[0]));
-                Assert.That(copy.FindCourse(previous.Courses[0].Id, previous.Version), Is.SameAs(previous.Courses[0]));
+                Assert.That(copy.FindCourse(current.CourseCatalogs[0].Courses[0].Id), Is.SameAs(current.CourseCatalogs[0].Courses[0]));
+                Assert.That(copy.FindCourse(previous.CourseCatalogs[0].Courses[0].Id, previous.Version), Is.SameAs(previous.CourseCatalogs[0].Courses[0]));
                 Assert.That(copy.FindAbility(previous.Abilities[0].Id, previous.Version), Is.SameAs(previous.Abilities[0]));
                 var item = current.Catalogs[0].Items[0];
                 Assert.That(copy.FindItemDefinition(item.USku), Is.SameAs(item));
@@ -135,51 +135,69 @@ namespace Golfie.Economy.Tests
                 Assert.That(_config.Definition.Version, Is.EqualTo(previous.Version));
 
                 copy.SetDefinitions(current);
-                Assert.That(copy.FindCourse(previous.Courses[0].Id, previous.Version), Is.Null);
+                Assert.That(copy.FindCourse(previous.CourseCatalogs[0].Courses[0].Id, previous.Version), Is.Null);
                 Assert.That(copy.FindAbility(previous.Abilities[0].Id, previous.Version), Is.Null);
             }
             finally { Object.DestroyImmediate(copy); }
         }
 
         [Test]
-        public void CourseLookupUsesStableIdsAfterReorder()
+        public void CourseLookupUsesTheNewAssignmentOrder()
         {
             var copy = Object.Instantiate(_courses);
             try
             {
-                int originalId = copy[0].Id;
-                string originalAddress = copy[0].Address;
-                Assert.That(copy.Find(originalId), Is.SameAs(copy[0]));
-                Assert.That(copy.IndexOf(originalId), Is.Zero);
-                using var serialized = new SerializedObject(copy);
-                serialized.FindProperty("entries").MoveArrayElement(0, 1);
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-                Assert.That(copy[1].Id, Is.EqualTo(originalId));
-                Assert.That(copy.Find(originalId), Is.SameAs(copy[1]));
-                Assert.That(copy.Find(originalId).Address, Is.EqualTo(originalAddress));
-                Assert.That(copy.IndexOf(originalId), Is.EqualTo(1));
-                Assert.That(copy.IndexOf(-1), Is.EqualTo(-1));
-                Assert.That(copy.Find(-1), Is.Null);
+                var area = new CourseCatalogDefinition
+                {
+                    Id = copy.Id,
+                    Courses = new[] { new CourseDefinition { Id = "forest_01" }, new CourseDefinition { Id = "forest_02" } }
+                };
+                copy.SetDefinition(area);
+                var first = copy[0];
+                Assert.That(copy.IndexOf(first.Id), Is.Zero);
+                var reordered = new CourseCatalogDefinition
+                {
+                    Id = area.Id, Courses = area.Courses.Reverse().ToArray()
+                };
+                copy.SetDefinition(reordered);
+
+                Assert.That(copy.Definition, Is.SameAs(reordered));
+                Assert.That(copy.Find(first.Id), Is.SameAs(first));
+                Assert.That(copy.IndexOf(first.Id), Is.EqualTo(reordered.Courses.Length - 1));
+                Assert.That(copy.IndexOf("missing"), Is.EqualTo(-1));
+                Assert.That(copy.Find("missing"), Is.Null);
+                Assert.That(copy.Find("FOREST_01"), Is.Null);
+                Assert.That(copy.Find(null), Is.Null);
+                Assert.That(area.Courses[0], Is.SameAs(first));
             }
             finally { Object.DestroyImmediate(copy); }
         }
 
         [Test]
-        public void CourseLookupRejectsAmbiguousIds()
+        public void MissingAreaClearsOnlyThatPlayersView()
         {
-            var copy = Object.Instantiate(_courses);
+            var first = Object.Instantiate(_courses);
+            var second = Object.Instantiate(_courses);
             try
             {
-                int duplicateId = copy[0].Id;
-                using var serialized = new SerializedObject(copy);
-                serialized.FindProperty("entries").GetArrayElementAtIndex(1)
-                    .FindPropertyRelative("id").intValue = duplicateId;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
+                var area = LoadDefinition().CourseCatalogs.Single(value => value.Id == first.Id);
+                first.SetDefinition(area);
+                second.SetDefinition(area);
+                string id = area.Courses[0].Id;
+                first.SetDefinition(null);
 
-                Assert.That(copy.IndexOf(duplicateId), Is.EqualTo(-1));
-                Assert.That(copy.Find(duplicateId), Is.Null);
+                Assert.That(first.Definition, Is.Null);
+                Assert.That(first.Count, Is.Zero);
+                Assert.That(first.Find(id), Is.Null);
+                Assert.That(first.IndexOf(id), Is.EqualTo(-1));
+                Assert.That(second.Find(id), Is.SameAs(area.Courses[0]));
+                Assert.That(_courses.Definition, Is.Null);
             }
-            finally { Object.DestroyImmediate(copy); }
+            finally
+            {
+                Object.DestroyImmediate(first);
+                Object.DestroyImmediate(second);
+            }
         }
     }
 }

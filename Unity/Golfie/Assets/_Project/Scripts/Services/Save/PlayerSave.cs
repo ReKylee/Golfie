@@ -162,7 +162,7 @@ namespace Golfie.Save
 
         private static void ValidateAttempt(AttemptData value)
         {
-            if (value != null && (!ValidId(value.Id) || value.RulesVersion < 1 || value.CourseId < 1 ||
+            if (value != null && (!ValidId(value.Id) || value.RulesVersion < 1 || !EconomyIndex.ValidId(value.CourseId) ||
                 value.AbilityUses == null || value.AbilityUses.Any(pair => string.IsNullOrEmpty(pair.Key) || pair.Value < 0)))
                 throw new InvalidDataException("The cached attempt is invalid.");
         }
@@ -223,7 +223,8 @@ namespace Golfie.Save
 
         private static void ValidateDefinition(EconomyDefinition value)
         {
-            if (value == null || value.Courses == null || value.Courses.Any(course => course == null) ||
+            if (value == null || value.CourseCatalogs == null ||
+                value.CourseCatalogs.Any(catalog => catalog?.Courses == null || catalog.Courses.Any(course => course == null)) ||
                 value.Wins?.CoinsByStars == null || value.DailyGifts == null ||
                 value.Abilities == null || value.Abilities.Any(ability => ability == null) || value.Continue?.DiamondPrices == null ||
                 value.Progression?.Ranks == null || value.Club?.Tiers == null ||
@@ -232,7 +233,7 @@ namespace Golfie.Save
                     catalog.Offers == null || catalog.Offers.Any(offer => offer?.Window == null)))
                 throw new InvalidDataException("The cached definition is incomplete.");
             if (value.Manifest is { } manifest && (manifest.Version != value.Version ||
-                manifest.Abilities == null || manifest.Courses == null || manifest.Catalogs == null))
+                manifest.Abilities == null || manifest.CourseCatalogs == null || manifest.Catalogs == null))
                 throw new InvalidDataException("The cached configuration manifest is incomplete.");
         }
     }

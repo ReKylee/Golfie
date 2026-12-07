@@ -72,11 +72,26 @@ namespace Golfie.Editor.Economy
                 case WinDefinition wins: DrawWins(wins); break;
                 case RewardDefinition[] gifts: DrawGifts(gifts); break;
                 case ClubDefinition club: DrawClub(club); break;
-                case CourseDefinition course:
-                    EditorGUILayout.HelpBox(course.Approved ? "Approved for trusted rewards." : "Unapproved: Cloud Code will not grant a trusted win for this course.", MessageType.Info);
+                case CourseCatalogDefinition catalog:
+                    DrawCourses(catalog);
                     break;
             }
             GUILayout.Space(10);
+        }
+
+        private static void DrawCourses(CourseCatalogDefinition catalog)
+        {
+            int approved = 0, count = catalog.Courses?.Length ?? 0;
+            if (catalog.Courses != null)
+                foreach (var course in catalog.Courses)
+                    if (course?.Approved == true) approved++;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                Metric("Area", catalog.Id, Blue);
+                Metric("Courses", count.ToString("N0"), Gold);
+                Metric("Approved for rewards", approved + " / " + count, Green);
+            }
+            EditorGUILayout.HelpBox("The row order controls this area's map. Prerequisites use stable course IDs and may reference another area. Only approved courses can grant trusted rewards.", MessageType.Info);
         }
 
         private void DrawProgression(ProgressionDefinition definition)

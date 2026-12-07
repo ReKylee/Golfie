@@ -39,7 +39,7 @@ namespace Golfie.Editor.Economy
             if (type == typeof(WinDefinition) || type == typeof(RewardDefinition[])) return 2;
             if (type == typeof(ClubDefinition)) return 3;
             if (type == typeof(AbilityDefinition) || type == typeof(ContinueDefinition)) return 4;
-            if (type == typeof(CourseDefinition)) return 5;
+            if (type == typeof(CourseCatalogDefinition)) return 5;
             return type == typeof(EconomyManifest) ? 6 : 7;
         }
 
@@ -49,6 +49,7 @@ namespace Golfie.Editor.Economy
             if (key == EconomyResources.IntegrityKey) return "App integrity";
             int suffix = key.LastIndexOf("_v", StringComparison.Ordinal);
             string name = key.Substring(7, suffix - 7).Replace('_', ' ');
+            if (name.StartsWith("courses ", StringComparison.Ordinal)) name = name.Substring(8) + " courses";
             if (name.StartsWith("catalog ", StringComparison.Ordinal)) name = name.Substring(8);
             if (name.StartsWith("ability ", StringComparison.Ordinal)) name = name.Substring(8);
             return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name) + " / v" + key.Substring(suffix + 2);

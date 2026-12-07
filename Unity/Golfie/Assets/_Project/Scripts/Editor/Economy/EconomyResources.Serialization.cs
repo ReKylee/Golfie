@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Unity.Services.RemoteConfig.Editor.Authoring.Core.Model;
@@ -94,33 +93,21 @@ namespace Golfie.Editor.Economy
             }
         }
 
-        internal static bool IsEmptyExport(string output)
+        internal static Dictionary<string, JToken> ReadRemoteConfig(JObject config)
         {
-            try
-            {
-                using var text = new StringReader(output);
-                using var reader = new JsonTextReader(text) { MaxDepth = 8 };
-                var messages = JArray.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-                return !reader.Read() && messages.Count == 1 && messages[0] is JObject message && message.Count == 2 &&
-                    message["Type"]?.Type == JTokenType.String && message["Message"]?.Type == JTokenType.String &&
-                    message.Value<string>("Type") == "Information" && message.Value<string>("Message") == "No content to export.";
-            }
-            catch (JsonException) { return false; }
-        }
-
-        internal static Dictionary<string, JToken> ReadExport(string archivePath)
-        {
-            using var archive = ZipFile.OpenRead(archivePath);
-            var entry = archive.GetEntry("rc-config") ?? throw new InvalidDataException("Unity's export has no rc-config entry.");
-            using var stream = entry.Open();
-            using var text = new StreamReader(stream);
-            using var reader = new JsonTextReader(text) { MaxDepth = 64, DateParseHandling = DateParseHandling.None };
+            if (config == null) throw new InvalidDataException("Remote Config returned no response.");
             var result = new Dictionary<string, JToken>(StringComparer.Ordinal);
-            foreach (var item in JArray.Load(reader))
+            if (!config.HasValues) return result;
+            if (config.Value<string>("type") != "settings" || config["value"] is not JArray entries)
+                throw new InvalidDataException("Remote Config returned an invalid settings response.");
+            foreach (var item in entries)
             {
-                string key = item.Value<string>("key") ?? throw new InvalidDataException("Remote Config exported a key without a name.");
-                if (!result.TryAdd(key, item["value"]?.DeepClone() ?? JValue.CreateNull()))
-                    throw new InvalidDataException("Remote Config exported a duplicate key: " + key);
+                if (item is not JObject entry || entry["key"]?.Type != JTokenType.String ||
+                    string.IsNullOrWhiteSpace(entry.Value<string>("key")) || entry["value"] == null)
+                    throw new InvalidDataException("Remote Config returned an entry without a key or value.");
+                string key = entry.Value<string>("key");
+                if (!result.TryAdd(key, entry["value"].DeepClone()))
+                    throw new InvalidDataException("Remote Config returned a duplicate key: " + key);
             }
             return result;
         }

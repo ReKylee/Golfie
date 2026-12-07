@@ -11,6 +11,7 @@
     "Unity.Purchasing",
     "UnityEditor.TestRunner",
     "UnityEngine.TestRunner",
+    "Unity.RemoteConfig.Editor",
     "Unity.Services.RemoteConfig.Editor.Authoring.Core",
     "Unity.Services.DeploymentApi",
     "Unity.Services.Core.Environments.Editor",

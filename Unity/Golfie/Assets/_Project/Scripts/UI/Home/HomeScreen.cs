@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using Golfie.Services;
 using Golfie.Save;
 using Golfie.UI.Rewards;
-using Golfie.Courses;
 using Golfie.Economy;
 using Golfie.Contracts;
 using LitMotion;
@@ -47,7 +46,7 @@ namespace Golfie.UI
         [SerializeField, Required] private TMP_Text playLabel;
         [SerializeField, Required] private DailyRewardPopup dailyRewardPopup;
         [Tooltip("Receives the selected course after the shot.")]
-        [SerializeField] private UnityEvent<Course> levelChosen;
+        [SerializeField] private UnityEvent<CourseDefinition> levelChosen;
 
         private const float RevealDuration = 0.9f;
         private IrisTransition _iris;
@@ -73,6 +72,11 @@ namespace Golfie.UI
                 return;
             }
             _save = ServiceProvider.Save;
+            for (int i = 0; i < levels.Length; i++)
+            {
+                int slot = i;
+                levels[i].BindSlot(slot, () => PlayLevel(slot));
+            }
             RefreshGiftDefinitions();
             _iris = new IrisTransition(iris);
             _topRest = topBar.anchoredPosition.y;
@@ -146,14 +150,19 @@ namespace Golfie.UI
             _refreshMapPending = false;
             var economy = ServiceProvider.Economy;
             var courses = economy.Courses;
-            _next = levels.Length - 1;
+            int count = Math.Min(levels.Length, courses.Count);
+            if (courses.Count > levels.Length)
+                Debug.LogError($"Course area '{courses.Id}' has {courses.Count} courses but this map has {levels.Length} slots.", this);
+            _next = count - 1;
             for (int i = 0; i < levels.Length; i++)
             {
                 LevelNode node = levels[i];
-                if (node.Course == null)
+                bool available = i < count;
+                node.gameObject.SetActive(available);
+                if (!available)
                 {
-                    int slot = i;
-                    node.BindSlot(slot, () => PlayLevel(slot));
+                    node.Show(null, 0, false, false, RevealDuration);
+                    continue;
                 }
                 var course = courses[i];
                 int bestStars = _save.Load(SaveKeys.BestStars(course.Id));
@@ -161,7 +170,7 @@ namespace Golfie.UI
                 if (unlocked && bestStars <= 0 && i < _next) _next = i;
                 node.Show(course, bestStars, unlocked, unlocked && i == _next, RevealDuration);
             }
-            playLabel.text = levels[_next].Label;
+            playLabel.text = _next >= 0 ? levels[_next].Label : "No courses available";
         }
 
         private void RefreshSession()
@@ -219,7 +228,10 @@ namespace Golfie.UI
                 dailyRewardPopup.Open(ServiceProvider.Save.Load(SaveKeys.GiftDay));
         }
 
-        public void PlayNext() => PlayLevel(_next);
+        public void PlayNext()
+        {
+            if (_next >= 0) PlayLevel(_next);
+        }
 
         public void PlayLevel(int index)
         {

@@ -63,7 +63,7 @@ namespace Golfie.Save
         {
             if (string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException(nameof(playerId));
             _integrity = integrity ?? throw new ArgumentNullException(nameof(integrity));
-            _path = Path.Combine(directory, "cloudsave-v4",
+            _path = Path.Combine(directory, "cloudsave-v5",
                 RequestFingerprint.AccountId(environment + "/" + playerId) + ".json");
             _data = PlayerSave.Read(_path, environment, playerId);
             _sessionView = PlayerSave.Copy(_data.Session);
@@ -216,11 +216,12 @@ namespace Golfie.Save
 
             void AddDefinition(EconomyDefinition definition)
             {
-                foreach (var course in definition.Courses)
-                {
-                    keys.Add(SaveKeys.BestStars(course.Id).Name);
-                    keys.Add(SaveKeys.FirstWinTime(course.Id).Name);
-                }
+                foreach (var catalog in definition.CourseCatalogs)
+                    foreach (var course in catalog.Courses)
+                    {
+                        keys.Add(SaveKeys.BestStars(course.Id).Name);
+                        keys.Add(SaveKeys.FirstWinTime(course.Id).Name);
+                    }
                 foreach (var catalog in definition.Catalogs)
                     foreach (var item in catalog.Items)
                         foreach (var grant in item.Grants) keys.Add(grant.Key);

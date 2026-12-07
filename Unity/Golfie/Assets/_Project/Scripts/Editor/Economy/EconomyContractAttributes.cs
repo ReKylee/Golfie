@@ -42,7 +42,7 @@ namespace Golfie.Editor.Economy
                         nameof(EconomyManifest.Club) => typeof(ClubDefinition),
                         nameof(EconomyManifest.Continue) => typeof(ContinueDefinition),
                         nameof(EconomyManifest.Abilities) => typeof(AbilityDefinition),
-                        nameof(EconomyManifest.Courses) => typeof(CourseDefinition),
+                        nameof(EconomyManifest.CourseCatalogs) => typeof(CourseCatalogDefinition),
                         nameof(EconomyManifest.Catalogs) => typeof(CatalogDefinition),
                         _ => null
                     };

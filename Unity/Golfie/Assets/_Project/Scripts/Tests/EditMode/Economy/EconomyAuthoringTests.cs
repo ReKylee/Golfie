@@ -39,8 +39,23 @@ namespace Golfie.Tests
             var definition = EconomyResources.LoadDefinition();
             Assert.That(definition.Manifest.Version, Is.EqualTo(definition.Version));
             Assert.That(definition.Manifest.Resources().Count(), Is.EqualTo(5 + definition.Abilities.Length +
-                definition.Courses.Length + definition.Catalogs.Length));
+                definition.CourseCatalogs.Length + definition.Catalogs.Length));
             Assert.That(new EconomyIndex(definition).Offers.Count, Is.EqualTo(definition.Catalogs.Sum(catalog => catalog.Offers.Length)));
+        }
+
+        [TestCase(nameof(SaleDefinition.StartsAt))]
+        [TestCase(nameof(SaleDefinition.DurationSeconds))]
+        public void SaleSchemaPreservesExactIntegerBounds(string field)
+        {
+            var source = EconomyResources.ReadAll().Values.First(entry => EconomyResources.ValueType(entry.Key) == typeof(CatalogDefinition));
+            var document = EconomyResources.Document(source);
+            var window = document["entries"][source.Key][nameof(CatalogDefinition.Window)];
+            window[field] = JToken.Parse("9223372036854775807");
+            Assert.DoesNotThrow(() => EconomySchema.Validate(document, EconomyResources.SchemaPath, source.Key));
+
+            window[field] = JToken.Parse("9223372036854775808");
+            var error = Assert.Throws<ArgumentException>(() => EconomySchema.Validate(document, EconomyResources.SchemaPath, source.Key));
+            Assert.That(error.Message, Does.Contain(field + " is outside its allowed range."));
         }
 
         [Test]
@@ -265,6 +280,7 @@ namespace Golfie.Tests
         [TestCase(typeof(ClubTierDefinition), "club_tier")]
         [TestCase(typeof(ContinueDefinition), "continue")]
         [TestCase(typeof(AbilityDefinition), "ability")]
+        [TestCase(typeof(CourseCatalogDefinition), "course_catalog")]
         [TestCase(typeof(CourseDefinition), "course")]
         [TestCase(typeof(ItemDefinition), "item")]
         [TestCase(typeof(GrantDefinition), "grant")]

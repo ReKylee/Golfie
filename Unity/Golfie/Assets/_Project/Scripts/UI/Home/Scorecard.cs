@@ -1,6 +1,5 @@
 #if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
 using System;
-using Golfie.Courses;
 using Golfie.Contracts;
 using Golfie.Save;
 using Golfie.Services;
@@ -21,10 +20,13 @@ namespace Golfie.UI
         [SerializeField, Required] private TMP_Text title, balance, status, priceLabel;
         [SerializeField, Required] private Button win, lose, upgrade, home;
 
-        private Course _course;
+        private CourseDefinition _course;
         private Action _closed;
         private MotionHandle _motion;
         private int _visit;
+        private ISaveService _save;
+        private string _pendingCommandId;
+        private CommandKind _pendingAction;
 
         private void Awake()
         {
@@ -34,16 +36,32 @@ namespace Golfie.UI
             home.onClick.AddListener(Close);
         }
 
+        private void OnEnable()
+        {
+            _save = ServiceProvider.Save;
+            _save.ProgressChanged += Refresh;
+            _save.SessionChanged += Refresh;
+            _save.StatusChanged += RefreshStatus;
+            _save.CommandsApplied += CommandsApplied;
+        }
+
         private void OnDisable()
         {
             ++_visit;
             _motion.TryCancel();
+            if (_save == null) return;
+            _save.ProgressChanged -= Refresh;
+            _save.SessionChanged -= Refresh;
+            _save.StatusChanged -= RefreshStatus;
+            _save.CommandsApplied -= CommandsApplied;
+            _save = null;
         }
 
-        internal void Open(Course course, int hole, Action closed)
+        internal void Open(CourseDefinition course, int hole, Action closed)
         {
             _course = course;
             _closed = closed;
+            _pendingCommandId = null;
             gameObject.SetActive(true);
             title.text = $"Test hole {hole}";
             status.text = "Choose a simulated result";
@@ -107,8 +125,8 @@ namespace Golfie.UI
             {
                 if (action != CommandKind.Upgrade && save.ActiveAttempt?.CourseId != course.Id)
                 {
-                    var begun = await economy.BeginAsync(course);
-                    if (!Visible() || !Applied(begun)) return;
+                    var begun = await economy.BeginAsync(course.Id);
+                    if (!Visible() || !Applied(CommandKind.Begin, begun)) return;
                 }
                 CommandResult result;
                 if (action == CommandKind.Win)
@@ -126,15 +144,8 @@ namespace Golfie.UI
                     result = await economy.AbandonAsync();
                 else
                     result = await economy.UpgradeClubAsync(save.Load(SaveKeys.ClubTier) + 1);
-                if (!Visible() || !Applied(result)) return;
-                if (action != CommandKind.Upgrade)
-                    win.interactable = lose.interactable = false;
-                status.text = action switch
-                {
-                    CommandKind.Win => $"You won {result.CoinsDelta:N0} Coins",
-                    CommandKind.Abandon => "Out of moves",
-                    _ => "Club upgraded"
-                };
+                if (!Visible() || !Applied(action, result)) return;
+                ShowConfirmed(action, result);
             }
             catch (Exception error)
             {
@@ -160,9 +171,56 @@ namespace Golfie.UI
             }
         }
 
-        private bool Applied(CommandResult result)
+        private void RefreshStatus()
+        {
+            Refresh();
+            if (_pendingCommandId == null) return;
+            if (_save.NeedsReview) status.text = _save.SyncMessage;
+            else if (_save.IsSyncing) status.text = "Saving";
+            else if (_save.PendingCount > 0) status.text = "Pending confirmation";
+            else
+            {
+                _pendingCommandId = null;
+                status.text = "The request was not applied. Try again.";
+                if (_pendingAction == CommandKind.Begin) win.interactable = lose.interactable = true;
+            }
+        }
+
+        private void CommandsApplied(GameCommand[] commands, BatchResult batch)
+        {
+            if (_pendingCommandId == null) return;
+            foreach (var result in batch.Results)
+            {
+                if (result.Id != _pendingCommandId) continue;
+                var action = _pendingAction;
+                _pendingCommandId = null;
+                if (Applied(action, result)) ShowConfirmed(action, result);
+                Refresh();
+                return;
+            }
+        }
+
+        private void ShowConfirmed(CommandKind action, CommandResult result)
+        {
+            if (action == CommandKind.Begin) win.interactable = lose.interactable = true;
+            else if (action != CommandKind.Upgrade) win.interactable = lose.interactable = false;
+            status.text = action switch
+            {
+                CommandKind.Begin => "Choose a simulated result",
+                CommandKind.Win => $"You won {result.CoinsDelta:N0} Coins",
+                CommandKind.Abandon => "Out of moves",
+                _ => "Club upgraded"
+            };
+        }
+
+        private bool Applied(CommandKind action, CommandResult result)
         {
             if (result.Status == CommandStatus.Applied) return true;
+            if (result.Status == CommandStatus.Pending)
+            {
+                _pendingCommandId = result.Id;
+                _pendingAction = action;
+            }
             status.text = result.Status == CommandStatus.Pending
                 ? "Pending confirmation" : result.Reason ?? "Could not save. Check your connection.";
             win.interactable = lose.interactable = false;

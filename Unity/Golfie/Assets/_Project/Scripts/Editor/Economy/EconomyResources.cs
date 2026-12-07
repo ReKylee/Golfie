@@ -62,7 +62,7 @@ namespace Golfie.Editor.Economy
                 "club" => typeof(ClubDefinition),
                 "continue" => typeof(ContinueDefinition),
                 "ability" => typeof(AbilityDefinition),
-                "course" => typeof(CourseDefinition),
+                "courses" => typeof(CourseCatalogDefinition),
                 "catalog" => typeof(CatalogDefinition),
                 _ => throw new ArgumentException("Unknown economy key: " + key)
             };

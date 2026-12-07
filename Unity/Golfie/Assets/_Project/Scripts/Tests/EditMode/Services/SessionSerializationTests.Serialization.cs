@@ -20,7 +20,7 @@ namespace Golfie.Save.Tests
             source.Definition.Catalogs[0].Window = new SaleDefinition
                 { Kind = SaleKind.Scheduled, StartsAt = 1000, DurationSeconds = 600 };
             source.Definition.Catalogs[0].Offers[0].Window = new SaleDefinition
-                { Kind = SaleKind.FirstWin, FirstWinCourseId = 1, DurationSeconds = 120 };
+                { Kind = SaleKind.FirstWin, FirstWinCourseId = "main_01", DurationSeconds = 120 };
             source.RetainedDefinitions = new[] { PlayerSave.Copy(source).Definition };
 
             // SDK response wrappers are internal. Use their actual JSON converter and GetAs implementation.
@@ -34,6 +34,10 @@ namespace Golfie.Save.Tests
             Assert.That(restored.RequiresIntegrity, Is.False);
             foreach (var definition in new[] { restored.Definition, restored.RetainedDefinitions[0] })
             {
+                Assert.That(definition.CourseCatalogs[0].Id, Is.EqualTo("main"));
+                Assert.That(definition.CourseCatalogs[0].Courses[0].Id, Is.EqualTo("main_01"));
+                Assert.That(definition.CourseCatalogs[0].Courses[0].MoveLimit, Is.EqualTo(5));
+                Assert.That(definition.Manifest.CourseCatalogs, Is.EqualTo(source.Definition.Manifest.CourseCatalogs));
                 Assert.That(definition.DailyGifts, Is.EqualTo(source.Definition.DailyGifts));
                 Assert.That(definition.Progression.Ranks, Is.EqualTo(source.Definition.Progression.Ranks));
                 Assert.That(definition.Progression.Ranks[0].Title, Is.EqualTo("Rookie"));
@@ -60,7 +64,7 @@ namespace Golfie.Save.Tests
                 var offer = definition.Catalogs[0].Offers[0];
                 Assert.That(offer.CatalogListingId, Is.EqualTo("coin_bundle"));
                 Assert.That(offer.Window.Kind, Is.EqualTo(SaleKind.FirstWin));
-                Assert.That(offer.Window.FirstWinCourseId, Is.EqualTo(1));
+                Assert.That(offer.Window.FirstWinCourseId, Is.EqualTo("main_01"));
                 Assert.That(offer.Window.DurationSeconds, Is.EqualTo(120));
             }
             restored.Definition.DailyGifts[0].Coins = 999;

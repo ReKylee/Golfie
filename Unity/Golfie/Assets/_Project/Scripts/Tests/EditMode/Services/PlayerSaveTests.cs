@@ -38,6 +38,10 @@ namespace Golfie.Save.Tests
             Assert.That(restored.InFlight.BatchId, Is.EqualTo(saved.InFlight.BatchId));
             Assert.That(restored.InFlight.ExpectedRevision, Is.EqualTo(10));
             Assert.That(RequestFingerprint.Batch(restored.Session.ProfileKey, restored.InFlight), Is.EqualTo(fingerprint));
+            Assert.That(restored.Session.Definition.CourseCatalogs[0].Id, Is.EqualTo("main"));
+            Assert.That(restored.Session.Definition.CourseCatalogs[0].Courses[0].Id, Is.EqualTo("main_01"));
+            Assert.That(restored.Session.Definition.CourseCatalogs[0].Courses[0].MoveLimit, Is.EqualTo(5));
+            Assert.That(restored.Session.Definition.Manifest.CourseCatalogs, Is.EqualTo(saved.Session.Definition.Manifest.CourseCatalogs));
             Assert.That(restored.Session.Definition.DailyGifts, Is.EqualTo(saved.Session.Definition.DailyGifts));
             Assert.That(restored.Session.Definition.Progression.Ranks, Is.EqualTo(saved.Session.Definition.Progression.Ranks));
             Assert.That(restored.Session.Definition.Club.Tiers, Is.EqualTo(saved.Session.Definition.Club.Tiers));
@@ -256,13 +260,13 @@ namespace Golfie.Save.Tests
             saved.Values[SaveKeys.Coins.Name] = 100;
             saved.Attempt = new AttemptData
             {
-                Id = Guid.NewGuid().ToString("N"), CourseId = 1, RulesVersion = 1,
+                Id = Guid.NewGuid().ToString("N"), CourseId = "main_01", RulesVersion = 1,
                 AssignmentId = "assignment-id", ConfigAssignmentHash = "original-assignment"
             };
             var command = new GameCommand
             {
                 Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.Win, RulesVersion = 1,
-                AttemptId = saved.Attempt.Id, CourseId = 1, RemainingMoves = 3, CoinPickups = 1
+                AttemptId = saved.Attempt.Id, CourseId = "main_01", RemainingMoves = 3, CoinPickups = 1
             };
             saved.Pending.Add(PlayerSave.Copy(command));
             saved.InFlight = new ExecuteBatchRequest
@@ -288,10 +292,14 @@ namespace Golfie.Save.Tests
                 Version = 1, Progression = "golfie_progression_v1", Wins = "golfie_wins_v1",
                 DailyGifts = "golfie_daily_gifts_v1", Club = "golfie_club_v1", Continue = "golfie_continue_v1",
                 Abilities = new[] { "golfie_ability_undo_v1", "golfie_ability_magnet_v1" },
-                Courses = new[] { "golfie_courses_main_v1" },
+                CourseCatalogs = new[] { "golfie_courses_main_v1" },
                 Catalogs = new[] { "golfie_catalog_main_v1" }
             },
-            Courses = new[] { new CourseDefinition { Id = 1, Approved = true, MoveLimit = 5 } },
+            CourseCatalogs = new[] { new CourseCatalogDefinition
+            {
+                Id = "main",
+                Courses = new[] { new CourseDefinition { Id = "main_01", Approved = true, MoveLimit = 5 } }
+            } },
             Wins = new WinDefinition { CoinsByStars = new[] { 10, 20, 30 }, StickerSlots = 1, StickersPerPage = 1 },
             DailyGifts = new[] { new RewardDefinition { Coins = 10 } },
             Abilities = new[]
@@ -365,7 +373,7 @@ namespace Golfie.Save.Tests
             var response = PlayerSaveTests.Applied(saved);
             saved.Revision = 15;
             saved.Values[SaveKeys.Coins.Name] = 900;
-            var currentAttempt = new AttemptData { Id = Guid.NewGuid().ToString("N"), CourseId = 1, RulesVersion = 1 };
+            var currentAttempt = new AttemptData { Id = Guid.NewGuid().ToString("N"), CourseId = "main_01", RulesVersion = 1 };
             saved.Attempt = currentAttempt;
             var later = new GameCommand { Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.Abandon, RulesVersion = 1 };
             saved.Pending.Add(later);
@@ -455,12 +463,12 @@ namespace Golfie.Save.Tests
             saved.Pending.Add(new GameCommand
             {
                 Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.OfflineWin,
-                RulesVersion = 2, AttemptId = Guid.NewGuid().ToString("N"), CourseId = 1
+                RulesVersion = 2, AttemptId = Guid.NewGuid().ToString("N"), CourseId = "main_01"
             });
             saved.Pending.Add(new GameCommand
             {
                 Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.OfflineWin,
-                RulesVersion = 99, AttemptId = Guid.NewGuid().ToString("N"), CourseId = 1
+                RulesVersion = 99, AttemptId = Guid.NewGuid().ToString("N"), CourseId = "main_01"
             });
             var incoming = PlayerSave.Copy(saved.Session);
             incoming.Definition = current;
@@ -508,13 +516,19 @@ namespace Golfie.Save.Tests
             var saved = PlayerSaveTests.State();
             saved.Session.RetainedDefinitions = new[] { PlayerSave.Copy(saved.Session).Definition };
             var view = PlayerSave.Copy(saved.Session);
+            Assert.That(view.Definition.CourseCatalogs, Is.Not.SameAs(saved.Session.Definition.CourseCatalogs));
+            Assert.That(view.Definition.CourseCatalogs[0], Is.Not.SameAs(saved.Session.Definition.CourseCatalogs[0]));
+            Assert.That(view.Definition.CourseCatalogs[0].Courses, Is.Not.SameAs(saved.Session.Definition.CourseCatalogs[0].Courses));
             Assert.That(view.Definition.DailyGifts, Is.Not.SameAs(saved.Session.Definition.DailyGifts));
             Assert.That(view.Definition.Progression.Ranks, Is.Not.SameAs(saved.Session.Definition.Progression.Ranks));
             Assert.That(view.Definition.Club.Tiers, Is.Not.SameAs(saved.Session.Definition.Club.Tiers));
             Assert.That(view.Definition.Catalogs[0].Items[0].Grants, Is.Not.SameAs(saved.Session.Definition.Catalogs[0].Items[0].Grants));
             view.ProfileKey = "another-player";
             view.RequiresIntegrity = false;
-            view.Definition.Courses[0].MoveLimit = 999;
+            view.Definition.CourseCatalogs[0].Id = "changed";
+            view.Definition.CourseCatalogs[0].Courses[0].MoveLimit = 999;
+            view.RetainedDefinitions[0].CourseCatalogs[0].Id = "changed-retained";
+            view.RetainedDefinitions[0].CourseCatalogs[0].Courses[0].MoveLimit = 777;
             view.Definition.Wins.CoinsByStars[0] = 999;
             view.Definition.DailyGifts[0].Coins = 999;
             view.Definition.Abilities[0].CoinsPrice = 999;
@@ -536,14 +550,17 @@ namespace Golfie.Save.Tests
             view.Definition.Catalogs[0].Window.Kind = SaleKind.Closed;
             view.Definition.Manifest.Progression = "changed";
             view.Definition.Manifest.Abilities[0] = "changed";
-            view.Definition.Manifest.Courses[0] = "changed";
+            view.Definition.Manifest.CourseCatalogs[0] = "changed";
             view.Definition.Manifest.Catalogs[0] = "changed";
             view.RetainedDefinitions[0].Catalogs[0].Items[0].Grants[0].Amount = 999;
             view.RetainedDefinitions[0].Club.Tiers[1].CoinsPrice = 999;
             view.RetainedDefinitions[0].Progression.Ranks[0].MinimumLevel = 999;
             Assert.That(saved.Session.ProfileKey, Is.EqualTo("project/development/player-a"));
             Assert.That(saved.Session.RequiresIntegrity, Is.True);
-            Assert.That(saved.Session.Definition.Courses[0].MoveLimit, Is.EqualTo(5));
+            Assert.That(saved.Session.Definition.CourseCatalogs[0].Id, Is.EqualTo("main"));
+            Assert.That(saved.Session.Definition.CourseCatalogs[0].Courses[0].MoveLimit, Is.EqualTo(5));
+            Assert.That(saved.Session.RetainedDefinitions[0].CourseCatalogs[0].Id, Is.EqualTo("main"));
+            Assert.That(saved.Session.RetainedDefinitions[0].CourseCatalogs[0].Courses[0].MoveLimit, Is.EqualTo(5));
             Assert.That(saved.Session.Definition.Wins.CoinsByStars[0], Is.EqualTo(10));
             Assert.That(saved.Session.Definition.DailyGifts[0].Coins, Is.EqualTo(10));
             Assert.That(saved.Session.Definition.Abilities[0].CoinsPrice, Is.EqualTo(5));
@@ -565,7 +582,7 @@ namespace Golfie.Save.Tests
             Assert.That(saved.Session.Definition.Catalogs[0].Window.Kind, Is.EqualTo(SaleKind.Always));
             Assert.That(saved.Session.Definition.Manifest.Progression, Is.EqualTo("golfie_progression_v1"));
             Assert.That(saved.Session.Definition.Manifest.Abilities[0], Is.EqualTo("golfie_ability_undo_v1"));
-            Assert.That(saved.Session.Definition.Manifest.Courses[0], Is.EqualTo("golfie_courses_main_v1"));
+            Assert.That(saved.Session.Definition.Manifest.CourseCatalogs[0], Is.EqualTo("golfie_courses_main_v1"));
             Assert.That(saved.Session.Definition.Manifest.Catalogs[0], Is.EqualTo("golfie_catalog_main_v1"));
             Assert.That(saved.Session.RetainedDefinitions[0].Catalogs[0].Items[0].Grants[0].Amount, Is.EqualTo(50));
             Assert.That(saved.Session.RetainedDefinitions[0].Club.Tiers[1].CoinsPrice, Is.EqualTo(10));

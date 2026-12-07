@@ -20,7 +20,7 @@ namespace Golfie.Save.Tests
         public void SetUp()
         {
             _directory = Path.Combine(Path.GetTempPath(), "Golfie-SaveState-" + Guid.NewGuid().ToString("N"));
-            _path = Path.Combine(_directory, "cloudsave-v4",
+            _path = Path.Combine(_directory, "cloudsave-v5",
                 RequestFingerprint.AccountId(Environment + "/" + Player) + ".json");
         }
 
@@ -55,7 +55,7 @@ namespace Golfie.Save.Tests
             data.LocalPermitId = Guid.NewGuid().ToString("N");
             data.LocalAttempt = new AttemptData
             {
-                Id = Guid.NewGuid().ToString("N"), CourseId = data.Session.Definition.Courses[0].Id,
+                Id = Guid.NewGuid().ToString("N"), CourseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id,
                 RulesVersion = data.Session.Definition.Version
             };
             data.Write(_path);
@@ -114,8 +114,8 @@ namespace Golfie.Save.Tests
         {
             var data = Data();
             int originalVersion = data.Session.Definition.Version;
-            int courseId = data.Session.Definition.Courses[0].Id;
-            int originalMoves = data.Session.Definition.Courses[0].MoveLimit;
+            string courseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id;
+            int originalMoves = data.Session.Definition.CourseCatalogs[0].Courses[0].MoveLimit;
             string permitId = Guid.NewGuid().ToString("N");
             data.LocalPermitId = permitId;
             data.LocalSlot = 2;
@@ -133,7 +133,7 @@ namespace Golfie.Save.Tests
 
             var incoming = PlayerSave.Copy(data.Session);
             incoming.Definition.Version = incoming.Definition.Manifest.Version = originalVersion + 1;
-            incoming.Definition.Courses[0].MoveLimit = originalMoves + 5;
+            incoming.Definition.CourseCatalogs[0].Courses[0].MoveLimit = originalMoves + 5;
             incoming.RetainedDefinitions = Array.Empty<EconomyDefinition>();
             data.RetainLocalDefinitions(incoming);
             var candidate = data.Clone();
@@ -176,7 +176,7 @@ namespace Golfie.Save.Tests
         public void UnresolvedOnlineBeginCannotStartAnOfflineRound(bool inFlight)
         {
             var data = Data();
-            int courseId = data.Session.Definition.Courses[0].Id;
+            string courseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id;
             var begin = new GameCommand
             {
                 Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.Begin,
@@ -216,7 +216,7 @@ namespace Golfie.Save.Tests
         public void PendingResultsStillAllowTheNextOfflineRound(CommandKind kind, int expectedSlot)
         {
             var data = Data();
-            int courseId = data.Session.Definition.Courses[0].Id;
+            string courseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id;
             data.Offline = new OfflinePermit
             {
                 Id = Guid.NewGuid().ToString("N"), RulesVersion = data.Session.Definition.Version,

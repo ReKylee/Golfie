@@ -22,10 +22,12 @@ namespace Golfie.Economy
         public EconomyService(EconomyConfig config, CourseCatalog courses, ISaveService save)
         {
             if (!config) throw new ArgumentNullException(nameof(config));
-            Courses = courses ? courses : throw new ArgumentNullException(nameof(courses));
+            if (!courses) throw new ArgumentNullException(nameof(courses));
             _save = save ?? throw new ArgumentNullException(nameof(save));
             Config = Object.Instantiate(config);
             Config.hideFlags = HideFlags.DontSave;
+            Courses = Object.Instantiate(courses);
+            Courses.hideFlags = HideFlags.DontSave;
             _save.SessionChanged += ApplySession;
             ApplySession();
         }
@@ -34,14 +36,15 @@ namespace Golfie.Economy
         {
             var session = _save.Session;
             if (session != null) Config.SetDefinitions(session.Definition, session.RetainedDefinitions);
+            Courses.SetDefinition(Config.FindCourseCatalog(Courses.Id));
         }
 
-        public bool IsCourseUnlocked(int courseId, int version = 0) =>
+        public bool IsCourseUnlocked(string courseId, int version = 0) =>
             IsCourseUnlocked(Config.FindCourse(courseId, version));
 
         private bool IsCourseUnlocked(CourseDefinition course) =>
             course != null && (_save.Load(SaveKeys.BestStars(course.Id)) > 0 ||
-                course.PreviousId == 0 || _save.Load(SaveKeys.BestStars(course.PreviousId)) > 0);
+                string.IsNullOrEmpty(course.PreviousId) || _save.Load(SaveKeys.BestStars(course.PreviousId)) > 0);
 
         public bool IsOfferOpen(OfferDefinition offer)
         {
@@ -79,7 +82,7 @@ namespace Golfie.Economy
             return now >= start && window.DurationSeconds > 0 && now - start < window.DurationSeconds;
         }
 
-        public Task<CommandResult> BeginAsync(Course course)
+        public Task<CommandResult> BeginAsync(string courseId)
         {
             if (_save.Session == null) return Rejected("Connect once before starting a rewarded round.");
             if (_save.ActiveAttempt != null) return Rejected("Finish or abandon the current round.");
@@ -87,12 +90,12 @@ namespace Golfie.Economy
             var permit = offline ? _save.Load(SaveKeys.Offline) : null;
             if (offline && permit == null) return Rejected("Connect to prepare offline rounds.");
             int version = offline ? permit.RulesVersion : _save.Session.Definition.Version;
-            var assigned = course == null ? null : Config.FindCourse(course.Id, version);
+            var assigned = Config.FindCourse(courseId, version);
             if (assigned?.Approved != true) return Rejected("This course is unavailable for rewarded play.");
             if (!IsCourseUnlocked(assigned)) return Rejected("This course is locked.");
-            if (offline) return Task.FromResult(_save.BeginOffline(course.Id));
+            if (offline) return Task.FromResult(_save.BeginOffline(courseId));
             var request = CurrentCommand(CommandKind.Begin);
-            request.CourseId = course.Id;
+            request.CourseId = courseId;
             return _save.SubmitAsync(request);
         }
 
@@ -184,9 +187,16 @@ namespace Golfie.Economy
         public void Dispose()
         {
             _save.SessionChanged -= ApplySession;
-            if (!Config) return;
-            if (Application.isPlaying) Object.Destroy(Config);
-            else Object.DestroyImmediate(Config);
+            if (Application.isPlaying)
+            {
+                Object.Destroy(Courses);
+                Object.Destroy(Config);
+            }
+            else
+            {
+                Object.DestroyImmediate(Courses);
+                Object.DestroyImmediate(Config);
+            }
         }
     }
 }

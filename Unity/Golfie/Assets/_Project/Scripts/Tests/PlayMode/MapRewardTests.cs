@@ -94,7 +94,11 @@ namespace Golfie.Economy.Tests
             var config = ShippedConfig;
             var courses = Configure(config);
             string rulesBefore = JsonUtility.ToJson(config);
-            string coursesBefore = JsonUtility.ToJson(courses);
+            var authoredCourses = AssetDatabase.LoadAssetAtPath<Golfie.Courses.CourseCatalog>(
+                "Assets/_Project/Data/Config/CourseCatalog.asset");
+            string coursesBefore = JsonUtility.ToJson(authoredCourses);
+            Assert.That(courses, Is.Not.SameAs(authoredCourses));
+            Assert.That(courses.Definition, Is.SameAs(Save.Session.Definition.CourseCatalogs.Single(area => area.Id == courses.Id)));
             Assert.That(ServiceProvider.Economy.Config, Is.Not.SameAs(config));
             Assert.That(ServiceProvider.Economy.Config.Definition, Is.SameAs(Save.Session.Definition));
             Assert.That(ServiceProvider.Economy.Courses, Is.SameAs(courses));
@@ -139,7 +143,45 @@ namespace Golfie.Economy.Tests
             Assert.That(Save.Load(SaveKeys.Revision), Is.EqualTo(revision));
             Assert.That(Save.Load(SaveKeys.GiftDay), Is.EqualTo(1));
             Assert.That(JsonUtility.ToJson(config), Is.EqualTo(rulesBefore));
-            Assert.That(JsonUtility.ToJson(courses), Is.EqualTo(coursesBefore));
+            Assert.That(JsonUtility.ToJson(authoredCourses), Is.EqualTo(coursesBefore));
+        }
+
+        [UnityTest]
+        public IEnumerator AreaChangesHideUnusedMapSlotsAndHandleAnUnavailableArea()
+        {
+            Configure(ShippedConfig);
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            var home = Object.FindAnyObjectByType<HomeScreen>();
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!home.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(home.IsReady, Is.True);
+
+            var assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
+            var original = assigned.CourseCatalogs.Single(area => area.Id == ServiceProvider.Economy.Courses.Id);
+            assigned.CourseCatalogs = new[]
+            {
+                new CourseCatalogDefinition { Id = original.Id, Courses = original.Courses.Take(1).ToArray() },
+                new CourseCatalogDefinition { Id = "other", Courses = original.Courses.Skip(1).ToArray() }
+            };
+            Save.Assign(assigned);
+            using var serialized = new SerializedObject(home);
+            var levels = serialized.FindProperty("levels");
+            for (int i = 0; i < levels.arraySize; i++)
+            {
+                var node = (LevelNode)levels.GetArrayElementAtIndex(i).objectReferenceValue;
+                Assert.That(node.gameObject.activeSelf, Is.EqualTo(i == 0));
+                if (i > 0) Assert.That(node.Course, Is.Null);
+            }
+            Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 1"));
+
+            assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
+            assigned.CourseCatalogs.Single(area => area.Id == ServiceProvider.Economy.Courses.Id).Id = "unavailable";
+            Save.Assign(assigned);
+            Assert.That(ServiceProvider.Economy.Courses.Count, Is.Zero);
+            Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("No courses available"));
+            for (int i = 0; i < levels.arraySize; i++)
+                Assert.That(((LevelNode)levels.GetArrayElementAtIndex(i).objectReferenceValue).gameObject.activeSelf, Is.False);
+            Assert.DoesNotThrow(home.PlayNext);
         }
 
         private static void AssertPlayableHoles(HomeScreen home, int unlocked)

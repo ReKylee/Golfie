@@ -1,0 +1,73 @@
+{
+    "$schema":  "../../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_courses_core_v1":  {
+                                                   "Id":  "core",
+                                                   "Courses":  [
+                                                                   {
+                                                                       "Id":  "core_01",
+                                                                       "PreviousId":  "",
+                                                                       "Approved":  false,
+                                                                       "MoveLimit":  6,
+                                                                       "TwoStarMoves":  1,
+                                                                       "ThreeStarMoves":  3,
+                                                                       "CoinPickups":  5,
+                                                                       "StickerBits":  3
+                                                                   },
+                                                                   {
+                                                                       "Id":  "core_02",
+                                                                       "PreviousId":  "core_01",
+                                                                       "Approved":  false,
+                                                                       "MoveLimit":  6,
+                                                                       "TwoStarMoves":  1,
+                                                                       "ThreeStarMoves":  3,
+                                                                       "CoinPickups":  5,
+                                                                       "StickerBits":  4
+                                                                   },
+                                                                   {
+                                                                       "Id":  "core_03",
+                                                                       "PreviousId":  "core_02",
+                                                                       "Approved":  false,
+                                                                       "MoveLimit":  6,
+                                                                       "TwoStarMoves":  1,
+                                                                       "ThreeStarMoves":  3,
+                                                                       "CoinPickups":  5,
+                                                                       "StickerBits":  24
+                                                                   },
+                                                                   {
+                                                                       "Id":  "core_04",
+                                                                       "PreviousId":  "core_03",
+                                                                       "Approved":  false,
+                                                                       "MoveLimit":  6,
+                                                                       "TwoStarMoves":  1,
+                                                                       "ThreeStarMoves":  3,
+                                                                       "CoinPickups":  5,
+                                                                       "StickerBits":  224
+                                                                   },
+                                                                   {
+                                                                       "Id":  "core_05",
+                                                                       "PreviousId":  "core_04",
+                                                                       "Approved":  false,
+                                                                       "MoveLimit":  6,
+                                                                       "TwoStarMoves":  1,
+                                                                       "ThreeStarMoves":  3,
+                                                                       "CoinPickups":  5,
+                                                                       "StickerBits":  256
+                                                                   },
+                                                                   {
+                                                                       "Id":  "core_06",
+                                                                       "PreviousId":  "core_05",
+                                                                       "Approved":  false,
+                                                                       "MoveLimit":  6,
+                                                                       "TwoStarMoves":  1,
+                                                                       "ThreeStarMoves":  3,
+                                                                       "CoinPickups":  5,
+                                                                       "StickerBits":  1536
+                                                                   }
+                                                               ]
+                                               }
+                },
+    "types":  {
+                  "golfie_courses_core_v1":  "JSON"
+              }
+}

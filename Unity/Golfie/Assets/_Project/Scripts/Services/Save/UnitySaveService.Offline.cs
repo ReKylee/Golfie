@@ -9,9 +9,11 @@ namespace Golfie.Save
             _data.Pending[0].Kind == CommandKind.Win &&
             _data.Pending[0].AttemptId == _data.Attempt?.Id;
 
-        public CommandResult BeginOffline(int courseId)
+        public CommandResult BeginOffline(string courseId)
         {
             string id = Guid.NewGuid().ToString("N");
+            if (!EconomyIndex.ValidId(courseId))
+                return Result(id, CommandStatus.Rejected, "Choose a valid course.");
             if (_disposed || _suspended || IsSyncing || NeedsReview || HasOfflineAttempt ||
                 _data.Attempt != null && !HasPendingWin)
                 return Result(id, CommandStatus.Rejected, "Finish the active round first.");

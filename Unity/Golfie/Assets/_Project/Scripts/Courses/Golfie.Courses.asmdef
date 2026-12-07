@@ -1,4 +1,7 @@
 {
   "name": "Golfie.Courses",
-  "rootNamespace": "Golfie.Courses"
+  "rootNamespace": "Golfie.Courses",
+  "references": [
+    "Golfie.Contracts"
+  ]
 }

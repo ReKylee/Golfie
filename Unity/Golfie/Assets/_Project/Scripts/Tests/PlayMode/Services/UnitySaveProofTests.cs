@@ -54,7 +54,7 @@ namespace Golfie.Tests
             await _auth.SignInAnonymouslyAsync();
             _testPlayer = _auth.PlayerId;
             _directory = Path.Combine(Path.GetTempPath(), "Golfie-SaveProof-" + Guid.NewGuid().ToString("N"));
-            _path = Path.Combine(_directory, "cloudsave-v4",
+            _path = Path.Combine(_directory, "cloudsave-v5",
                 RequestFingerprint.AccountId(Environment + "/" + _testPlayer) + ".json");
             _proofRequests = 0;
             _save = CreateSave();

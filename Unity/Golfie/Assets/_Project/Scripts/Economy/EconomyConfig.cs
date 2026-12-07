@@ -41,8 +41,12 @@ namespace Golfie.Economy
             offer != null && ReferenceEquals(FindOffer(offer.CatalogListingId), offer)
                 ? CurrentIndex.CatalogFor[offer.CatalogListingId] : null;
 
-        public CourseDefinition FindCourse(int courseId, int version = 0) =>
-            _versions.TryGetValue(version == 0 ? definition?.Version ?? 0 : version, out var index) &&
+        public CourseCatalogDefinition FindCourseCatalog(string catalogId) =>
+            catalogId != null && CurrentIndex != null &&
+            CurrentIndex.CourseCatalogs.TryGetValue(catalogId, out var catalog) ? catalog : null;
+
+        public CourseDefinition FindCourse(string courseId, int version = 0) =>
+            courseId != null && _versions.TryGetValue(version == 0 ? definition?.Version ?? 0 : version, out var index) &&
             index.Courses.TryGetValue(courseId, out var course) ? course : null;
 
         public AbilityDefinition FindAbility(string abilityId, int version = 0) =>

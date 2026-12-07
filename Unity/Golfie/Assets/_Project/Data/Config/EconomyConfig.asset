@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: EconomyConfig
   m_EditorClassIdentifier: Golfie.Economy::Golfie.Economy.EconomyConfig
   definition:
-    Version: 8
+    Version: 12
     Manifest:
-      Version: 8
+      Version: 12
       Progression: golfie_progression_v1
       Wins: golfie_wins_v1
       DailyGifts: golfie_daily_gifts_v1
@@ -24,64 +24,61 @@ MonoBehaviour:
       Abilities:
       - golfie_ability_undo_v1
       - golfie_ability_magnet_v1
-      Courses:
-      - golfie_course_101_v1
-      - golfie_course_102_v1
-      - golfie_course_103_v1
-      - golfie_course_104_v1
-      - golfie_course_105_v1
-      - golfie_course_106_v1
+      CourseCatalogs:
+      - golfie_courses_core_v2
       Catalogs:
-      - golfie_catalog_core_shop_v3
-    Courses:
-    - Id: 101
-      PreviousId: 0
-      Approved: 0
-      MoveLimit: 6
-      TwoStarMoves: 1
-      ThreeStarMoves: 3
-      CoinPickups: 5
-      StickerBits: 3
-    - Id: 102
-      PreviousId: 101
-      Approved: 0
-      MoveLimit: 6
-      TwoStarMoves: 1
-      ThreeStarMoves: 3
-      CoinPickups: 5
-      StickerBits: 4
-    - Id: 103
-      PreviousId: 102
-      Approved: 0
-      MoveLimit: 6
-      TwoStarMoves: 1
-      ThreeStarMoves: 3
-      CoinPickups: 5
-      StickerBits: 24
-    - Id: 104
-      PreviousId: 103
-      Approved: 0
-      MoveLimit: 6
-      TwoStarMoves: 1
-      ThreeStarMoves: 3
-      CoinPickups: 5
-      StickerBits: 224
-    - Id: 105
-      PreviousId: 104
-      Approved: 0
-      MoveLimit: 6
-      TwoStarMoves: 1
-      ThreeStarMoves: 3
-      CoinPickups: 5
-      StickerBits: 256
-    - Id: 106
-      PreviousId: 105
-      Approved: 0
-      MoveLimit: 6
-      TwoStarMoves: 1
-      ThreeStarMoves: 3
-      CoinPickups: 5
-      StickerBits: 1536
+      - golfie_catalog_core_shop_v4
+    CourseCatalogs:
+    - Id: core
+      Courses:
+      - Id: core_01
+        PreviousId: 
+        Approved: 1
+        MoveLimit: 6
+        TwoStarMoves: 1
+        ThreeStarMoves: 3
+        CoinPickups: 5
+        StickerBits: 3
+      - Id: core_02
+        PreviousId: core_01
+        Approved: 0
+        MoveLimit: 6
+        TwoStarMoves: 1
+        ThreeStarMoves: 3
+        CoinPickups: 5
+        StickerBits: 4
+      - Id: core_03
+        PreviousId: core_02
+        Approved: 0
+        MoveLimit: 6
+        TwoStarMoves: 1
+        ThreeStarMoves: 3
+        CoinPickups: 5
+        StickerBits: 24
+      - Id: core_04
+        PreviousId: core_03
+        Approved: 0
+        MoveLimit: 6
+        TwoStarMoves: 1
+        ThreeStarMoves: 3
+        CoinPickups: 5
+        StickerBits: 224
+      - Id: core_05
+        PreviousId: core_04
+        Approved: 0
+        MoveLimit: 6
+        TwoStarMoves: 1
+        ThreeStarMoves: 3
+        CoinPickups: 5
+        StickerBits: 256
+      - Id: core_06
+        PreviousId: core_05
+        Approved: 0
+        MoveLimit: 6
+        TwoStarMoves: 1
+        ThreeStarMoves: 3
+        CoinPickups: 5
+        StickerBits: 1536
     Wins:
       XpCompletion: 40
       XpAdditionalStar: 20
@@ -318,7 +315,7 @@ MonoBehaviour:
         Kind: 0
         StartsAt: 0
         DurationSeconds: 0
-        FirstWinCourseId: 0
+        FirstWinCourseId: 
       Offers:
       - CatalogListingId: ball_01
         USku: com.theclub.golfie.ball.01
@@ -329,7 +326,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: club_01
         USku: com.theclub.golfie.club.01
         Kind: 0
@@ -339,7 +336,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: coin_bundle_small
         USku: com.theclub.golfie.coin.bundle.small
         Kind: 1
@@ -349,7 +346,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: coin_bundle_medium
         USku: com.theclub.golfie.coin.bundle.medium
         Kind: 1
@@ -359,7 +356,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: coin_bundle_large
         USku: com.theclub.golfie.coin.bundle.large
         Kind: 1
@@ -369,7 +366,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: diamonds_small
         USku: com.theclub.golfie.diamonds.small
         Kind: 1
@@ -379,7 +376,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: diamonds_medium
         USku: com.theclub.golfie.diamonds.medium
         Kind: 1
@@ -389,7 +386,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: diamonds_large
         USku: com.theclub.golfie.diamonds.large
         Kind: 1
@@ -399,7 +396,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: diamonds_xl
         USku: com.theclub.golfie.diamonds.xl
         Kind: 1
@@ -409,7 +406,7 @@ MonoBehaviour:
           Kind: 0
           StartsAt: 0
           DurationSeconds: 0
-          FirstWinCourseId: 0
+          FirstWinCourseId: 
       - CatalogListingId: starter_pack
         USku: com.theclub.golfie.starter.pack
         Kind: 1
@@ -419,4 +416,4 @@ MonoBehaviour:
           Kind: 2
           StartsAt: 0
           DurationSeconds: 259200
-          FirstWinCourseId: 106
+          FirstWinCourseId: core_06

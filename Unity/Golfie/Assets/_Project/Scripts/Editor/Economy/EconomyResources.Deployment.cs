@@ -1,14 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Text.RegularExpressions;
 using Golfie.Save;
 using Newtonsoft.Json.Linq;
+using Unity.RemoteConfig.Editor;
 using Unity.Services.Core.Editor.Environments;
 using Unity.Services.DeploymentApi.Editor;
 using Unity.Services.RemoteConfig.Editor.Authoring.Core.Model;
@@ -68,42 +65,35 @@ namespace Golfie.Editor.Economy
         internal static async Task<Dictionary<string, JToken>> FetchRemoteAsync(Target target, CancellationToken cancellation)
         {
             target.Check();
-            string folder = Path.GetFullPath(Path.Combine("Temp", "EconomyRemoteConfig", Guid.NewGuid().ToString("N")));
-            Directory.CreateDirectory(folder);
-            string archive = Path.Combine(folder, "remote.rczip");
-            var start = new ProcessStartInfo
-            {
-                FileName = "unity",
-                Arguments = "ugs remote-config export " + Quote(folder) + " remote.rczip -p " + Quote(target.Project) + " -e " + Quote(target.EnvironmentName) + " --json",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true
-            };
-            start.EnvironmentVariables["UGS_CLI_USE_HUB_AUTH"] = "true";
+            // The SDK queues requests and broadcasts their results through static events.
+            while (!RemoteConfigWebApiClient.webRequestsAreDone) await Task.Delay(50, cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            target.Check();
+
+            var completion = new TaskCompletionSource<JObject>();
+            void Completed(JObject config) => completion.TrySetResult(config);
+            void Failed(long code, string message) => completion.TrySetException(
+                new InvalidOperationException($"Remote Config read failed ({code}): {message}"));
+            void ParseFailed(Exception error) => completion.TrySetException(error);
+
+            RemoteConfigWebApiClient.fetchConfigsFinished += Completed;
+            RemoteConfigWebApiClient.rcRequestFailed += Failed;
             try
             {
-                using var process = new Process { StartInfo = start };
-                try { process.Start(); }
-                catch (Win32Exception) { throw new InvalidOperationException("Unity CLI was not found on PATH. Install Unity CLI and its UGS plugin, then restart the Editor."); }
-                var output = process.StandardOutput.ReadToEndAsync();
-                var error = process.StandardError.ReadToEndAsync();
-                using (cancellation.Register(() => { try { if (!process.HasExited) process.Kill(); } catch (InvalidOperationException) { } }))
-                    while (!process.HasExited) await Task.Delay(100, cancellation);
-                string standardOutput = await output;
-                await error;
-                cancellation.ThrowIfCancellationRequested();
-                target.Check();
-                if (process.ExitCode == 0)
+                using (cancellation.Register(() => completion.TrySetCanceled()))
                 {
-                    if (File.Exists(archive)) return ReadExport(archive);
-                    if (IsEmptyExport(standardOutput)) return new Dictionary<string, JToken>(StringComparer.Ordinal);
+                    cancellation.ThrowIfCancellationRequested();
+                    RemoteConfigWebApiClient.FetchConfigs(target.Project, target.EnvironmentId, ParseFailed);
+                    var config = await completion.Task;
+                    cancellation.ThrowIfCancellationRequested();
+                    target.Check();
+                    return ReadRemoteConfig(config);
                 }
-                throw new InvalidOperationException("Unity CLI export failed. Check the UGS plugin, Unity Hub sign-in and Remote Config access to " + target.EnvironmentName + ". No files were replaced.");
             }
             finally
             {
-                if (Directory.Exists(folder)) Directory.Delete(folder, true);
+                RemoteConfigWebApiClient.fetchConfigsFinished -= Completed;
+                RemoteConfigWebApiClient.rcRequestFailed -= Failed;
             }
         }
 
@@ -183,7 +173,5 @@ namespace Golfie.Editor.Economy
             }
         }
 
-        private static string Quote(string argument) => "\"" + Regex.Replace(argument, @"(\\*)(""|$)", match =>
-            match.Groups[1].Value + match.Groups[1].Value + (match.Groups[2].Value == "\"" ? "\\\"" : "")) + "\"";
     }
 }

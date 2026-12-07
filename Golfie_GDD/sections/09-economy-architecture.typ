@@ -193,7 +193,7 @@ The Unity project uses a C\# module reference (`.ccmr`) linked to `Unity/Cloud/E
 ]
 
 #strip(mint, "Development and production", [
-  Both environments use the same code. The trusted development context may disable integrity for service tests; production always requires it. Build profiles exclude Editor and manual result tools. Cloud credentials remain in UGS Secrets.
+  Both environments use the same code. The trusted development context may disable integrity for service tests; production always requires it. Production builds exclude Editor code and manual result tools. Cloud credentials remain in UGS Secrets.
 ])
 
 The stateless entry is required by the current client SDK's lack of scope parameters. It is also separate from the player scope so it never awaits a call into the same scope.

@@ -123,6 +123,8 @@ a rewarded ad or #T.continue-prices.first() #gem. The next two cost #T.continue-
 Each coin pickup is worth #T.coins-per-pickup coins. Coins and stickers count only when the attempt that collected them finishes the level. After a lost attempt they are back
 on the course.
 
+Planned pickup presentation uses pooled 3D coin prefabs that spin along a golf shot arc into the HUD's pending run tally. The wallet changes only when Cloud Code confirms the win.
+
 == Boosters <boosters>
 
 Both buttons appear at the bottom of the screen when the level starts. With the ball at rest, tap a booster to use it.

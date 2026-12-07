@@ -22,14 +22,14 @@ The public entry takes identity from Unity's execution context and derives the t
 
 | Public endpoint | Purpose |
 | --- | --- |
-| `OpenSession` | Return assigned and retained definitions, server time, revision and account binding |
+| `OpenSession` | Return assigned and retained definitions, server time and account binding |
 | `ExecuteBatch` | Validate a typed batch, then return its recorded or newly committed result |
 | `PreparePurchase` | Authorize one native payment flow against the assigned offer |
 | `RedeemPurchase` | Verify Google Play evidence and grant an accepted order once |
 
 `ReconcileGooglePurchases`, `ReadGoogleRefunds`, `ReadGooglePurchaseReviews` and internal `*Scoped` functions are service-only. Requests cannot select another player or supply a balance to write.
 
-[EconomyLimits](../Shared/Contracts/TransactionState.cs) caps batches at four commands. Changed values, the next revision and the deduplication record fit within the 20-key protected commit. A retry keeps the original batch ID and payload. Identical recorded batches return their result; a revision conflict requires reconciliation. Pending rewards never fund purchases. The first protected read page captures the revision write lock. Administrative progress changes must update that revision in the same atomic batch, so an intervening update rejects a stale transaction.
+[EconomyLimits](../Shared/Contracts/TransactionState.cs) caps batches at four commands. Changed values, the next revision and the deduplication record fit within the 20-key protected commit. A retry keeps the original batch ID and payload. Identical recorded batches return their result; a revision conflict requires reconciliation. The first protected read page captures the revision write lock. Administrative progress changes must update that revision in the same atomic batch, so an intervening update rejects a stale transaction.
 
 ## Build and tests
 
@@ -40,12 +40,12 @@ dotnet build Unity/Cloud/Economy/GolfieEconomy.csproj -c Release
 dotnet test Unity/Cloud/Economy.Tests/GolfieEconomy.Tests.csproj -c Release
 ```
 
-Tests exercise explicit rule inputs and provider responses. The live checks below cover deployed Unity policies and development custom-event ingestion. Google permissions and real store delivery still require separate Android verification.
+Tests exercise rule inputs and typed provider responses. Live evidence is linked below.
 
 Publish current sources before [CLI module deployment](https://docs.unity.com/en-us/cloud-code/3.1.0/modules/how-to-guides/write-modules/cli) so the deployment package contains the current assemblies. Replace `PROJECT_ID` with the linked Unity project ID:
 
 ```sh
-dotnet publish Unity/Cloud/Economy/GolfieEconomy.csproj -c Release -p:PublishProfile=FolderProfile
+dotnet publish Unity/Cloud/Economy/GolfieEconomy.sln -c Release -p:PublishProfile=FolderProfile
 unity ugs deploy Unity/Cloud/Economy/GolfieEconomy.sln --project-id PROJECT_ID --environment-name development
 ```
 
@@ -55,9 +55,9 @@ The publish profile targets Linux x64. Deploy the referenced domain resources an
 
 `Assets/_Project/Cloud/DevelopmentFixtures/Milestones` is outside `EconomyResources.Root`. Its variant manifest 13 shares the approved `core_01` course area with development manifest 12 and changes only the win payout curve. The control uses the canonical development graph. The variant resources belong only in development and must never enter production or bundled defaults.
 
-The `.ugo` condition allowlists test player IDs. Cloud Code supplies `customUserId` from the authenticated player scope. Select `development`, publish the referenced course area and payout resources, then its manifests. Deploy and enable the targeted `.ugo` last through Unity's native Editor Deployment window; the headless UGS CLI does not deploy Game Overrides. Manual results exercise normal command validation and do not establish playable course completion.
+For a proof run, the `.ugo` condition allowlists test player IDs. Cloud Code supplies `customUserId` from the authenticated player scope. Select `development`, publish the referenced course area and payout resources, then its manifests. Deploy and enable the targeted `.ugo` last through Unity's native Editor Deployment window; the headless UGS CLI does not deploy Game Overrides. Manual results exercise normal command validation and do not establish playable course completion.
 
-Disable the override after captures. Keep pinned manifests and resources while active attempts, offline permits or unresolved purchases reference them.
+The deployed proof override has a false condition and rollout 100, so no player is eligible. Keep pinned manifests and resources while active attempts, offline permits or unresolved purchases reference them.
 
 ## Environment setup
 
@@ -123,9 +123,9 @@ Native Remote Config files under `Unity/Golfie/Assets/_Project/Cloud/Economy` ow
 
 The integer `golfie_economy` selects a `golfie_economy_vN` manifest. Each manifest references independently versioned domain keys, such as `golfie_progression_v1` and `golfie_catalog_core_shop_v4`. Changing a catalog requires publishing that catalog's new key and a small manifest pointing to it; unchanged domains keep their existing keys. Publish the referenced resources first, then the manifest, and activate the pointer last. The editor reads remote settings through the public Remote Config Editor API and publishes through native Deployment. Remote Config allows existing values to be edited; the Editor publication check rejects changes to already published versioned keys. Do not bypass that check to rewrite accepted purchase or gameplay terms.
 
-Each `CourseCatalogDefinition` owns an area's `Courses[]`; `EconomyDefinition.CourseCatalogs` contains those area references without a second flat course array. `EconomyIndex` supplies a global course lookup and validates prerequisites across areas. Course IDs are stable strings, currently `core_01` through `core_06`; changing map order does not change a save key. The native `CourseCatalog` binds to one assigned area and indexes its positions. Its fallback comes from the bundled `EconomyConfig` graph.
+Courses are grouped by area. Stable IDs such as `core_01` identify saved progress independently of map order. Shared `EconomyIndex` validates prerequisites across areas.
 
-Each catalog owns its `Items[]` and `Offers[]`. An offer can reference an item in another included catalog. uSKUs and listing IDs are globally unique within the assigned combination. Closing a catalog's window stops sales while retaining its item definitions for existing ownership. Keep its content available after the event ends. Addressables uses one global content catalog with separate seasonal bundle groups; there is no duplicated content URL on every economy catalog. CCD hosting activation is deferred until its billing setup is complete.
+An offer can reference an item in another included catalog. uSKUs and listing IDs are globally unique within the assigned combination. Closing a catalog's window stops sales while retaining its item definitions for existing ownership. Keep its content available after the event ends. Addressables uses one global content catalog with separate seasonal bundle groups; there is no duplicated content URL on every economy catalog. CCD hosting activation is deferred until its billing setup is complete.
 
 `AbilityDefinition.Effect` selects supported gameplay behavior. `UseAbility` sends only the configured ability ID; prices and limits come from the pinned definition. The initial effects are Undo and Magnet. An assigned combination cannot alias the same effect under multiple IDs, and Magnet permits one use per attempt. Continue remains a separate command because it changes moves and star eligibility.
 
@@ -195,20 +195,18 @@ The application emits the following schemas. Create and enable matching schemas 
 | `golfie_config_assigned` | `assignmentId`, `configAssignmentHash` | `rulesVersion` | None |
 | `golfie_economy_action` | `commandId`, `commandKind`, `abilityId`, `course`, `catalogListingId`, `uSku`, `assignmentId`, `configAssignmentHash` | `rulesVersion`, `coinsDelta`, `diamondsDelta`, `xpEarned`, `stars` | `firstClear`, `offline` |
 
-`course` is the canonical string course ID, or an empty string when the command has no course. It replaces the former integer `courseId` parameter; do not emit both. Event Manager readbacks verified the optional STRING mapping in development and production, with no `courseId` mapping on the event. Post-change ingestion remains pending verification.
+`course` is the canonical string course ID, or an empty string when the command has no course. Its optional STRING mapping is verified in both environments. The development Event Browser accepted a native SDK `core_01` Win; see [the accepted event](../../Milestones/6/analytics-event.json).
 
 Confirmed command events carry the transaction's assignment, including retained offline rules. The SDK batches uploads; code does not flush after each action. Analyze the planned experiment period by immutable `rulesVersion`, deduplicate actions by `commandId`, and retain `assignmentId` and `configAssignmentHash` for attribution. Unity's [Remote Config metadata](https://docs.unity.com/en-us/remote-config/code-integration) defines `assignmentId` per request, so session and later command IDs can differ; correlate immutable rule combinations using `rulesVersion` and `configAssignmentHash`.
 
-The development Event Browser accepted both custom events from the native SDK after `UnitySaveService` opened a session and submitted a confirmed daily gift under manifest 8. The observed event UUIDs matched the SDK upload, and the checked session contained no invalid events. This verifies custom-event ingestion; Google purchase transaction events still require a real store test.
+Google purchase transaction events still require a real store test.
 
 ## Live release verification
 
-The earlier manifest-8 Pixel 6 Pro development build verified Unity Authentication, the automatic 50-Coin gift and a virtual `ball_01` purchase for 400 Coins. The isolated test account was administratively funded to 450 Coins; a separate protected read confirmed revision 3, 50 Coins and one entitlement. A cold offline restart retained the identity, ownership and manifest 8 with spending disabled. Automatic reconnect left that confirmed state unchanged. Google payment was not part of this test. See [phone measurements](../../PERFORMANCE.md) for the device captures and native shader warmup limits.
+[Milestone 6 verification](../../Milestones/6/cloud-verification.json) records deployed module hashes, native SDK results and independent protected-state checks. [Milestone 4](../../Milestones/4/README.md) covers the manual development economy loop; [performance measurements](../../PERFORMANCE.md) cover the device captures.
 
-Before the string-course-ID cutover, production smoke checks verified Authentication, `OpenSession` and direct protected reads. A daily-gift request without integrity proof returned `integrity_rejected`; checkout preparation without proof failed. Direct client writes and calls to all player-scoped and administrative functions were denied. Protected values and write locks remained unchanged at revision zero.
+Use isolated accounts to check protected reads and access denials, stale revisions, uncertain replies, offline permits and retained versions. Keep exact request IDs for replay checks. The current native production check loads strict manifest 11, rejects proofless economy commands and denies player writes and internal/admin calls without changing protected values or write locks.
 
-The pre-cutover production Release AAB built successfully with 0 errors and 16 native warnings for icons, TMP native code generation and expected Hot Reload exclusion. `bundletool` and `jarsigner` validation passed. Fresh linked assemblies and packaged IL2CPP data exclude Scorecard types, fields and its prefab, project Editor/tests, the Pipeline server/interpreter and Hot Reload runtime. Packaged Bootstrap selects the production environment, and native symbol metadata is included. The bundle uses the existing Android debug certificate; release signing and real Play verification remain required.
+Before a store release, verify a Play-distributed build's integrity acceptance/rejection, account recovery, sandbox purchase, interrupted fulfillment and duplicate delivery. Verify Unity IAP's transaction event and refund reporting. A paid deferred order must also be tested across authorization expiry and restart.
 
-Use disposable development accounts for regression checks of protected reads and access denials. Exercise simultaneous devices, uncertain replies, revision conflicts, offline permit exhaustion and reconciliation against an older retained version.
-
-On a Play-distributed Android test build, verify integrity acceptance and rejection, account linking and recovery, a sandbox purchase, interrupted fulfillment and duplicate delivery. Inspect protected data and refund reporting. Exercise a real Game Override and verify its assignment in accepted Analytics events; verify Unity IAP's transaction event after store fulfillment. Repeat the packaged-code exclusion audit for each release. Record the environment, build and observed results before enabling production traffic.
+Audit each release package for the production environment, Release managed code, excluded manual tools/Editor/tests and included native symbols. Use a release signing key.

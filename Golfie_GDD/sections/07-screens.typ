@@ -34,3 +34,5 @@
 )
 
 The membership card on the level map shows the account title and badge, level and progress toward the next account level (@account-progression).
+
+Planned HUD art: coin and diamond icons will match the interface's plush material style.

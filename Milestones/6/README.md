@@ -1,61 +1,54 @@
-# Milestone 6 account recovery on Android
+# Milestone 6: Unity Cloud Code
 
-This page records the December 6 build. It used the earlier ASP.NET Core host; current development uses Unity Cloud Code as described in the [project README](../../README.md).
+Golfie uses Unity Authentication, Cloud Code, protected Cloud Save and Remote Config. The [verification record](cloud-verification.json) contains the deployed artifact, accepted requests and independent Cloud Save readbacks. Device gameplay evidence uses the development-only manual Scorecard.
 
-The test device was a Pixel 6 Pro with Unity Authentication and protected Cloud Save in development. It connected over USB to the local host.
+## Acceptance checklist
 
-## Predictions
-
-| Action | Expected result |
+| Requirement | Implementation and evidence |
 | --- | --- |
-| Restart offline with a cached account | Home opens with the last confirmed wallet and course progress. |
-| Win offline, reconnect and win again | The first win waits for confirmation. Each win pays once. |
-| Force stop and reopen | The player ID, Club tier and progress survive. |
-| Uninstall and reinstall | Unity creates a new anonymous player with no course progress. |
-| Sign in with the original username | The original player ID and confirmed progress return. |
-| Use two phones at once | The server accepts the first valid revision. Conflicting offline results wait for review. |
+| Linked UGS project | Project `e2a0973f-0e92-4ae4-b9a7-a3ddcad4a02f`; the Development build selects the development environment. |
+| Startup sign-in | Bootstrap starts Unity Authentication before Home, restoring the cached identity or signing in anonymously when online. Home can open after the bounded connection wait; Settings shows the current Player ID. |
+| Real cloud progress | `ISaveService` reads protected Cloud Save through Unity's SDK. Cloud Code validates commands and atomically commits wallet, XP, course progress and receipts. The phone confirmed a Win, Club upgrade and unrewarded Abandon. |
+| Remote Config | Bootstrap opens the assigned session after sign-in. Its immutable manifest supplies Remote Config values; `EconomyConfig` supplies the bundled ScriptableObject default. Examples below show distinct tuning values. |
+| Offline play | After initial sign-in, the phone started offline and queued two Scorecard wins. Confirmed balances stayed unchanged. Reconnect submitted both in one batch and restored an empty queue. |
+| Account recovery | Unity Player Accounts restored the original phone identity and confirmed progress after reinstall. The [recovery clip](recovery.mp4) is 36.5 seconds. |
+| Data flow | The linked root diagram includes identity, local save and Cloud Save. |
+| Conflict rule | The dated [critical-save decision](../../DECISIONS.md#2026-12-07---critical-saves-and-offline-play) defines cloud authority, receipt recovery and bounded retry. The stale-client check below verifies rejection without another charge. |
 
-## Observed on December 6
+**Account design:** Unity Player Accounts browser sign-in links and restores the account. The rubric's separate username/password form is not implemented.
 
-[Watch the 50 second recovery video](recovery.mp4). Android removed the temporary app and ADB reinstalled the same APK. The recording skips password entry and the install wait. Android still showed the old launcher icon in this build.
+## Remote tuning
 
-| Action | Result |
-| --- | --- |
-| Restart in airplane mode | The saved account opened Hole 2 with 100 Coins and a tier 1 Club. |
-| Finish Hole 2 offline | [Pending confirmation](pending.png). The 150 Coins were unavailable to spend. |
-| Reconnect and finish Hole 3 | [Hole 3 unlocked at 250 Coins](synced.png). The online win brought the balance to 400. |
-| Force stop and reopen | The linked player, balance and unlocked hole returned. |
-| Reinstall | A new guest opened Hole 1 with a different Player ID and the 50 Coin daily gift. |
-| Sign back in | The original Player ID, 701 Coins, 600 XP, tier 1 Club and Hole 6 returned. |
+| Value | Development manifest 12 | Targeted variant 13 |
+| --- | --- | --- |
+| Coins for one/two/three stars | 50 / 100 / 150 | 60 / 120 / 180 |
+| Completion XP | 40 | 40 |
+| First Club upgrade | 100 Coins | 100 Coins |
 
-## Unity Remote Config
+The native Game Override targets only designated proof accounts using a server-derived player identity. The control SDK account earned 150 Coins for a three-star result; the phone earned 180. Both observed arms shared a configuration hash, so accepted rules version 12 or 13 identifies the arm. Untargeted clients could not request variant 13 directly.
 
-Three one-shot wins on the same APK. Unity supplied the values and the server accepted the matching approved releases. No variant is active.
+## Data flow
 
-| Rules version | Coins for one, two and three stars | Three-star win | Balance |
-| --- | --- | --- | --- |
-| 2 | 50, 100, 150 | [Hole 3](v2.png) | 400 |
-| 3 | 50, 100, 151 | [Hole 4](v3.png) | 551 |
-| 4 | 50, 100, 150 | [Hole 5](v4.png) | 701 |
+See the [current data-flow diagram](../../README.md#data-flow), including Unity sign-in, the local account cache and Cloud Save.
 
-The APK included version 2. Its SHA-256 was `0cdb7f1c12de72093212768122c84c5db87fcee8aeb4b816914db49b78931f97`. Version 4 restored the original values and was the bundled default for that build.
+`ISettingsService` keeps device preferences in PlayerPrefs. The account cache belongs to one environment and player. It stores confirmed progress, retained definitions, pending commands and the exact in-flight request.
 
-## Second session
+An online round captures its assigned rules when it starts. An offline permit pins its rules, ordered claim slots and expiry. Pending rewards cannot be spent. The server writes a result receipt with each accepted batch.
 
-Only one phone was available. After the recording, a separate Windows session signed in as the same player and read revision 14. A Club upgrade against revision 13 returned Conflict and left the wallet unchanged. Submitting it against revision 14 succeeded. Revision 15 held 563 Coins and Club tier 2.
+## Offline and conflict evidence
 
-[The Pixel loaded the updated balance and tier.](second-session.png)
+The phone queued two offline wins while confirmed progress stayed at 310 Coins and 240 XP. Reconnect committed one batch, reaching 670 Coins and 400 XP with permit slot 2. Restoring the authentic pre-acknowledgment cache simulated a crash; normal startup reconciled the existing receipt. Every protected value and write lock remained unchanged.
 
-## Analytics and assignments
+The native SDK also tested two requests captured from revision 4. The first Club upgrade committed revision 5, 200 Coins and tier 1. The stale request returned `Conflict/revision_changed`, preserved progress and history, and created no receipt. This used two captured snapshots on one test profile.
 
-In a later build on the same Pixel, ASP.NET asked Unity for the player's assignment. The phone used that assignment to fetch version 4 from Unity. After the player allowed Analytics, the development Event Browser showed three valid events and no invalid events. The events were `clientDevice`, `gameStarted` and `newPlayer`.
+Cloud Save owns confirmed progress. A compatible Win or OfflineWin may be rebased once after a revision conflict if its attempt or permit still matches. Spending is not automatically resubmitted under a new request ID. Unresolved commands stay visible for review. Uninstalling before synchronization can erase local pending claims.
 
-The choice survived a restart and an app update. We then turned Analytics off and restarted the host with only version 4 enabled. The phone confirmed the original payouts. No A/B test ran, so there are no group results.
+## Reinstall video
 
-## Current Cloud Code verification
+[Watch the recovery clip](recovery.mp4). It shows the first launch after a fresh reinstall and Unity Player Accounts recovery. Provider authorization and waiting are omitted. The recovered state in this recording is revision 13, 670 Coins and 400 XP.
 
-On December 7, the development Event Browser accepted `golfie_config_assigned` and `golfie_economy_action` from the native SDK after a confirmed Cloud Code daily gift under manifest 8. The event UUIDs matched the SDK upload, with no invalid events in the checked session. This verifies the current custom-event schemas and ingestion; it does not verify a Google purchase or an A/B experiment.
+## Analytics
 
-The current Pixel 6 Pro development APK also verified Unity Authentication and the automatic 50-Coin gift. An isolated account funded to 450 Coins through the administrative test setup bought `ball_01` for 400 Coins. An independent protected read confirmed revision 3, 50 Coins and one entitlement. A cold offline restart kept the same identity, ownership and rules version 8, with spending disabled. Automatic reconnect preserved those values.
+The application records assigned configuration and confirmed commands after consent. The canonical string course ID uses `course`. Event Manager mappings are verified in development and production. The [accepted Win event](analytics-event.json) matches the disposable native SDK proof: `core_01`, rules 12, +150 Coins and +120 XP. The original identity and denied consent were restored.
 
-The post-change Shop capture contained no `Shader.CreateGPUProgram` samples across 300 frames after native Android/OpenGLES3 shader preloading. Initial CPU activation remained about 139 ms, and driver caches were already warm. See [phone measurements](../../PERFORMANCE.md) and the [current verification status](../../README.md#verification) for the measurement limits and remaining release checks.
+The exact deployment and test results are in [cloud-verification.json](cloud-verification.json). [Cloud setup](../../Unity/Cloud/README.md) documents environment prerequisites. The proof override is ineligible, and obsolete Remote Config resources were removed without changing retained definitions or policies. Both environments retain the eight authored IAP listings.

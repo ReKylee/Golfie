@@ -1,0 +1,27 @@
+﻿{
+    "observedUtc":  "2026-12-07T18:26:49.7609820Z",
+    "source":  "Unity Analytics Event Browser, Valid Events",
+    "environment":  "development",
+    "event":  {
+                  "eventName":  "golfie_economy_action",
+                  "commandKind":  "Win",
+                  "commandId":  "617a86be7f5043e884889e9fce9628cf",
+                  "course":  "core_01",
+                  "rulesVersion":  12,
+                  "coinsDelta":  150,
+                  "xpEarned":  120,
+                  "stars":  3,
+                  "firstClear":  1,
+                  "offline":  0,
+                  "assignmentId":  "63687dff-acf3-4d7b-8ee6-f65e1702ccb9",
+                  "configAssignmentHash":  "7564d16d664fad5e51dd1fc49ef7cfd7415e2a89",
+                  "sessionID":  "a7f08cf6-836c-4d89-869d-a5b6538f37c3",
+                  "userID":  "aVBO9GNQkfClLKgBgy5JMZak4psQ",
+                  "eventTimestamp":  "2026-12-07 18:10:13.646"
+              },
+    "mainEventId":  "3596430357924214747",
+    "relatedValidRows":  {
+                             "configAssigned":  "3596430357920020440",
+                             "otherEconomyAction":  "3596430357920020441"
+                         }
+}

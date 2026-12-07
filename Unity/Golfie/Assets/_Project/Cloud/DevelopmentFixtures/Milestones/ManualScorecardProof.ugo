@@ -10,7 +10,7 @@
                                                                                           },
                                                                              "Rollout":  100,
                                                                              "Condition":  {
-                                                                                               "Value":  "user.customUserId == \"qMvc8uF5ISv98Ko4VTPj9ns5zSGU\" || user.customUserId == \"6l7ScpjDGvZuSeQfpJ3jgmnuKEL3\" || user.customUserId == \"ZTSfE4fmV3iPJr7XJZAqhRjQMxqH\" || user.customUserId == \"YWeO0Wv1Sslsqlj8tCp985Ap3etP\""
+                                                                                               "Value":  "false"
                                                                                            },
                                                                              "Variants":  [
                                                                                               {

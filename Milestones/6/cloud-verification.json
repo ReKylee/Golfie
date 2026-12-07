@@ -1,0 +1,797 @@
+{
+  "schemaVersion": 1,
+  "verifiedUtc": "2026-12-07T20:37:12.0165147Z",
+  "scope": "Verified deployment, A/B payouts, phone offline batching, acknowledgment recovery, stale-client rejection and Analytics ingestion.",
+  "projectId": "e2a0973f-0e92-4ae4-b9a7-a3ddcad4a02f",
+  "module": {
+    "name": "GolfieEconomy",
+    "runtime": "net10.0",
+    "platform": "linux-x64",
+    "sha256": "91648634BB5F648C3E1A25394D3BB00D3B6F981C1B5EAE1635B95693D2C77F81",
+    "bytes": 146432,
+    "releaseTests": {
+      "passed": 200,
+      "failed": 0,
+      "skipped": 0
+    },
+    "publishedDllTests": {
+      "passed": 200,
+      "failed": 0,
+      "skipped": 0
+    },
+    "sameDllInBothEnvironments": true,
+    "observedUtc": "2026-12-07T18:00:39.8330755Z",
+    "sourceCommit": "1d329dc3151495c64f35f7428c5ee4d727d9df0b",
+    "pagedReadRegression": {
+      "requestedKeys": 21,
+      "sdkTransportAndModelsExercised": true,
+      "interveningMutation": "Administrative item grant and revision advance between protected GET pages.",
+      "atomicWriteStatus": 409,
+      "administrativeGrantAndRevisionPreserved": true,
+      "additionalReadRequests": 0
+    }
+  },
+  "environments": [
+    {
+      "name": "development",
+      "id": "65ce1106-f46b-4026-8b6e-aec73c73772a",
+      "activeManifest": 12,
+      "requiresIntegrity": false,
+      "remoteConfigEntries": 14,
+      "courseIds": [
+        "core_01",
+        "core_02",
+        "core_03",
+        "core_04",
+        "core_05",
+        "core_06"
+      ],
+      "approvedCourseIds": [
+        "core_01"
+      ],
+      "hostedModuleMatchesTestedArtifact": true,
+      "moduleDateModified": "2026-12-07T18:00:09",
+      "moduleHasError": false,
+      "configReadbackUtc": "2026-12-07T20:05:46.2259987Z"
+    },
+    {
+      "name": "production",
+      "id": "ec4c7b1e-cd6c-4c48-8c53-0f1309bfa6af",
+      "activeManifest": 11,
+      "requiresIntegrity": true,
+      "remoteConfigEntries": 12,
+      "courseIds": [
+        "core_01",
+        "core_02",
+        "core_03",
+        "core_04",
+        "core_05",
+        "core_06"
+      ],
+      "approvedCourseIds": [],
+      "hostedModuleMatchesTestedArtifact": true,
+      "moduleDateModified": "2026-12-07T18:00:30",
+      "moduleHasError": false,
+      "configReadbackUtc": "2026-12-07T20:37:11.9946098Z"
+    }
+  ],
+  "abProof": {
+    "environment": "development",
+    "controlVersion": 12,
+    "variantVersion": 13,
+    "targeting": "Server-derived authenticated player scope; fixed test-player allowlist in the native Game Override.",
+    "intendedWeights": [
+      50,
+      50
+    ],
+    "targetPlayerIds": [
+      "qMvc8uF5ISv98Ko4VTPj9ns5zSGU",
+      "6l7ScpjDGvZuSeQfpJ3jgmnuKEL3",
+      "ZTSfE4fmV3iPJr7XJZAqhRjQMxqH",
+      "YWeO0Wv1Sslsqlj8tCp985Ap3etP"
+    ],
+    "untargetedControlPlayerId": "1RR64rYSC8vqgzVvzm7YNHfpDzor",
+    "lastOverrideReadback": {
+      "observedUtc": "2026-12-07T16:49:25.5392893Z",
+      "id": "ad6e31a3-57a5-4d57-b2fd-15fc6592bb46",
+      "enabled": true,
+      "condition": "user.customUserId == \"qMvc8uF5ISv98Ko4VTPj9ns5zSGU\" || user.customUserId == \"6l7ScpjDGvZuSeQfpJ3jgmnuKEL3\" || user.customUserId == \"ZTSfE4fmV3iPJr7XJZAqhRjQMxqH\" || user.customUserId == \"YWeO0Wv1Sslsqlj8tCp985Ap3etP\"",
+      "rolloutPercentage": 100,
+      "variants": [
+        {
+          "version": 12,
+          "weight": 50
+        },
+        {
+          "version": 13,
+          "weight": 50
+        }
+      ],
+      "untargetedControlExcluded": true
+    },
+    "finalOverrideDisabledReadback": {
+      "observedUtc": "2026-12-07T19:54:56.4251719Z",
+      "environment": "development",
+      "environmentId": "65ce1106-f46b-4026-8b6e-aec73c73772a",
+      "id": "ad6e31a3-57a5-4d57-b2fd-15fc6592bb46",
+      "enabled": true,
+      "condition": "false",
+      "rolloutPercentage": 100,
+      "variants": [
+        {
+          "rulesVersion": 12,
+          "weight": 50
+        },
+        {
+          "rulesVersion": 13,
+          "weight": 50
+        }
+      ],
+      "eligiblePlayers": 0
+    },
+    "targetAssignments": [
+      {
+        "PlayerId": "6l7ScpjDGvZuSeQfpJ3jgmnuKEL3",
+        "Version": 12,
+        "AssignmentId": "ba4bcbb5-c968-4a68-a171-bdfba322c784",
+        "ConfigAssignmentHash": "b220e8516ac96163ea89f7b380749a132f76ce12"
+      },
+      {
+        "PlayerId": "ZTSfE4fmV3iPJr7XJZAqhRjQMxqH",
+        "Version": 12,
+        "AssignmentId": "eae853ab-ca42-4b70-8202-7320b9f3ffbf",
+        "ConfigAssignmentHash": "b220e8516ac96163ea89f7b380749a132f76ce12"
+      },
+      {
+        "PlayerId": "YWeO0Wv1Sslsqlj8tCp985Ap3etP",
+        "Version": 12,
+        "AssignmentId": "5c88deab-e3d9-4c4f-998c-c2fa62f10567",
+        "ConfigAssignmentHash": "b220e8516ac96163ea89f7b380749a132f76ce12"
+      }
+    ],
+    "controlArmFlow": {
+      "observedUtc": "2026-12-07T17:05:45.7844621Z",
+      "source": "Native SDK fixture; phone airplane-mode/UI proof is separate",
+      "moduleSha256": "77E465DB5E65C41F0CEC16D1C36AD7B6C699E927259825E674189B33B61575EB",
+      "playerId": "6l7ScpjDGvZuSeQfpJ3jgmnuKEL3",
+      "rulesVersion": 12,
+      "courseId": "core_01",
+      "firstAssignmentId": "ba4bcbb5-c968-4a68-a171-bdfba322c784",
+      "repeatedAssignmentId": "641b70ff-ff33-4d29-84f5-9f3829598294",
+      "configAssignmentHash": "b220e8516ac96163ea89f7b380749a132f76ce12",
+      "repeatedHashMatches": true,
+      "transactions": [
+        {
+          "command": "Begin",
+          "batchId": "07b18cf6de814316a66a827833727c48",
+          "requestHash": "3IFOZf2S4RKH-BnkxeIR8S_XYKQ_34ZA171XiaGlg7A",
+          "commandId": "505e700b27414dceb1c3adf44d12ac51",
+          "courseId": "core_01",
+          "remainingMoves": 0,
+          "coinPickups": 0,
+          "offlineSlot": 0,
+          "expectedRevision": 0,
+          "committedRevision": 1,
+          "coinsDelta": 0,
+          "xpEarned": 0,
+          "assignmentId": "038f5057-4bd6-47a7-9743-2587511c98eb"
+        },
+        {
+          "command": "Win",
+          "batchId": "dae6731e85cd4ea9aa33cb3437c1bef7",
+          "requestHash": "QPpLhH3v6zRyZ7oYbhNXcQR6N0Jpucttbz6pbMoUf6k",
+          "commandId": "c87aff14e9a34e7c89fe28c8b86ba3ff",
+          "courseId": "core_01",
+          "remainingMoves": 5,
+          "coinPickups": 0,
+          "offlineSlot": 0,
+          "expectedRevision": 1,
+          "committedRevision": 2,
+          "coinsDelta": 150,
+          "xpEarned": 120,
+          "assignmentId": "038f5057-4bd6-47a7-9743-2587511c98eb"
+        },
+        {
+          "command": "PrepareOffline",
+          "batchId": "6e5c6d9376bc4fd5a9d7b3b4c98c9cdb",
+          "requestHash": "X-txPq-Z6SO7Ysj5XWHJ2mBKWwGMJgcNAiOlhoiRp9U",
+          "commandId": "81d211ed1b2b46d89fec87436341d5c8",
+          "courseId": null,
+          "remainingMoves": 0,
+          "coinPickups": 0,
+          "offlineSlot": 0,
+          "expectedRevision": 2,
+          "committedRevision": 3,
+          "coinsDelta": 0,
+          "xpEarned": 0,
+          "assignmentId": "f22a12b2-ae73-4f05-98a6-8c1a46cc206f"
+        },
+        {
+          "command": "OfflineWinSlot0",
+          "batchId": "e39ba3aac1f84032b7a007f666cbb99b",
+          "requestHash": "1aDWhdxUzmaagSY95nrVWne7eRhJDJD3XpN5BGcz-vM",
+          "commandId": "49513c2c09474273add4f0ea4cf69c6f",
+          "courseId": "core_01",
+          "remainingMoves": 5,
+          "coinPickups": 0,
+          "offlineSlot": 0,
+          "expectedRevision": 3,
+          "committedRevision": 4,
+          "coinsDelta": 150,
+          "xpEarned": 80,
+          "assignmentId": "f22a12b2-ae73-4f05-98a6-8c1a46cc206f"
+        }
+      ],
+      "replays": [
+        {
+          "name": "ExactWinReplayAfterRevisionAdvanced",
+          "batchId": "dae6731e85cd4ea9aa33cb3437c1bef7",
+          "originalExpectedRevision": 1,
+          "returnedRevision": 2,
+          "protectedRevisionAfter": 3,
+          "identicalDurableReceipt": true,
+          "progressUnchanged": true
+        },
+        {
+          "name": "ExactOfflineReplay",
+          "batchId": "e39ba3aac1f84032b7a007f666cbb99b",
+          "originalExpectedRevision": 3,
+          "returnedRevision": 4,
+          "protectedRevisionAfter": 4,
+          "identicalDurableReceipt": true,
+          "progressUnchanged": true
+        }
+      ],
+      "reusedSlotRejection": {
+        "batchId": "0498bda484ab448bb4eb9e70f8f280e3",
+        "commandId": "6d7f3984306847e4a1a71b18fbf988df",
+        "expectedRevision": 4,
+        "offlineSlot": 0,
+        "status": "Rejected",
+        "reason": "offline_claim_invalid",
+        "progressUnchanged": true,
+        "receiptAdded": false
+      },
+      "independentProtectedRead": {
+        "observedUtc": "2026-12-07T17:07:08.7108192Z",
+        "revision": 4,
+        "coins": 300,
+        "xp": 200,
+        "stars": 3,
+        "attempt": null,
+        "permitVersion": 12,
+        "nextSlot": 1,
+        "acceptedReceipts": 4,
+        "allReturnedReceiptsMatch": true
+      }
+    },
+    "untargetedControlAfterActivation": {
+      "observedUtc": "2026-12-07T17:04:59.767227Z",
+      "moduleSha256": "77E465DB5E65C41F0CEC16D1C36AD7B6C699E927259825E674189B33B61575EB",
+      "playerId": "1RR64rYSC8vqgzVvzm7YNHfpDzor",
+      "version": 12,
+      "firstAssignmentId": "f64706a8-f88a-454e-8baa-5cd28528eba2",
+      "repeatedAssignmentId": "7bc6feb7-af61-48a2-8859-042b46254153",
+      "configAssignmentHash": "7564d16d664fad5e51dd1fc49ef7cfd7415e2a89",
+      "repeatedHashMatches": true,
+      "forgedBatchId": "be49ce731c964b029c5c2d73fb913fa4",
+      "forgedCommandId": "d72b2b54446b4de2b7d37830201fd740",
+      "forgedVersion": 13,
+      "status": "RulesChanged",
+      "reason": "rules_changed",
+      "protectedRevisionBefore": 0,
+      "protectedRevisionAfter": 0
+    },
+    "variantPhoneFlow": {
+      "observedUtc": "2026-12-07T17:23:32.209431Z",
+      "moduleSha256": "A73D1B1AA7B03867C8DC2B7B3109DC518F7815127B3C4353383897C34C24006F",
+      "source": "Android development Scorecard with independently confirmed protected receipts.",
+      "playerId": "qMvc8uF5ISv98Ko4VTPj9ns5zSGU",
+      "rulesVersion": 13,
+      "courseId": "core_01",
+      "transactions": [
+        {
+          "command": "Begin",
+          "batchId": "a4e8be8a1a0a45a19c8e356c68c2cb40",
+          "requestHash": "XzMiSbxOsR2y7lcruMT3GvEmLRgOcXHOdTcjeBDEs0I",
+          "commandId": "e3fefc3dc12845fe98a054ffa5337907",
+          "committedRevision": 8,
+          "coinsDelta": 0,
+          "xpEarned": 0,
+          "stars": 0,
+          "firstClear": false,
+          "assignmentId": "80bf2c2f-0d33-4917-ab31-bbbb7d626df3"
+        },
+        {
+          "command": "Win",
+          "batchId": "d7f6f557faf14a66813243679633a39f",
+          "requestHash": "urLI9n0qLQKD6PV_9Zedp-Bzz5BBt4LxTuqxEjPDVjc",
+          "commandId": "6db01744fed640e98ccca83c74c42910",
+          "committedRevision": 9,
+          "coinsDelta": 180,
+          "xpEarned": 120,
+          "stars": 3,
+          "firstClear": true,
+          "assignmentId": "80bf2c2f-0d33-4917-ab31-bbbb7d626df3"
+        }
+      ],
+      "configAssignmentHash": "b220e8516ac96163ea89f7b380749a132f76ce12"
+    },
+    "attribution": "RulesVersion identifies the accepted experiment arm; these observed variants share the same configAssignmentHash."
+  },
+  "limits": [
+    "The manual Scorecard is a development tool; these checks do not verify finished golf physics or trusted gameplay completion.",
+    "Production remains integrity-protected and has no approved course in manifest11.",
+    "Google Play setup, real store purchases and CCD activation remain deferred."
+  ],
+  "analytics": {
+    "source": "Unity Dashboard Event Manager",
+    "schemaMappings": [
+      {
+        "environment": "development",
+        "observedUtc": "2026-12-07T16:46:54.1573664Z",
+        "event": "golfie_economy_action",
+        "parameter": "course",
+        "type": "STRING",
+        "required": false
+      },
+      {
+        "environment": "production",
+        "observedUtc": "2026-12-07T16:49:59.9038263Z",
+        "event": "golfie_economy_action",
+        "parameter": "course",
+        "type": "STRING",
+        "required": false
+      }
+    ],
+    "emptyStringWhenNoCourse": true,
+    "consentChangedDuringSchemaUpdate": false,
+    "nativeSubmission": {
+      "observedUtc": "2026-12-07T18:10:19.6692883Z",
+      "moduleSha256": "91648634BB5F648C3E1A25394D3BB00D3B6F981C1B5EAE1635B95693D2C77F81",
+      "environment": "development",
+      "source": "Native UnitySaveService and PlayerAnalytics with a disposable Authentication profile",
+      "playerId": "aVBO9GNQkfClLKgBgy5JMZak4psQ",
+      "analyticsSessionId": "a7f08cf6-836c-4d89-869d-a5b6538f37c3",
+      "rulesVersion": 12,
+      "sessionAssignmentId": "49f2a866-d1c1-43d4-9009-0dce8544b3cd",
+      "configAssignmentHash": "7564d16d664fad5e51dd1fc49ef7cfd7415e2a89",
+      "flushRequestedUtc": "2026-12-07T18:10:14.1553945Z",
+      "submittedCommands": [
+        {
+          "commandId": "0dbb06c5a5a64fabb4a499517fe69950",
+          "commandKind": "Begin",
+          "course": "core_01",
+          "rulesVersion": 12,
+          "batchId": "7d11aa4ba57a402484f38af38e6ad13e",
+          "revision": 1,
+          "coinsDelta": 0,
+          "xpEarned": 0,
+          "assignmentId": "63687dff-acf3-4d7b-8ee6-f65e1702ccb9",
+          "configAssignmentHash": "7564d16d664fad5e51dd1fc49ef7cfd7415e2a89"
+        },
+        {
+          "commandId": "617a86be7f5043e884889e9fce9628cf",
+          "commandKind": "Win",
+          "course": "core_01",
+          "rulesVersion": 12,
+          "batchId": "50dcbcc36e594b4abb79ce79145612c8",
+          "revision": 2,
+          "coinsDelta": 150,
+          "xpEarned": 120,
+          "assignmentId": "63687dff-acf3-4d7b-8ee6-f65e1702ccb9",
+          "configAssignmentHash": "7564d16d664fad5e51dd1fc49ef7cfd7415e2a89"
+        }
+      ],
+      "consentScope": "Disposable verification player only",
+      "originalConsentDenied": true,
+      "originalProfileRestored": true,
+      "originalConsentRestored": true,
+      "originalPreferenceUnchanged": true,
+      "disposableAuthenticationAccountDeleted": true,
+      "uploadHttpStatusMeasured": false,
+      "dashboardAcceptanceVerified": true,
+      "sessionAcceptedByNativeSdk": true
+    },
+    "acceptedEventEvidence": "analytics-event.json",
+    "acceptedObservedUtc": "2026-12-07T18:26:49.760982Z",
+    "acceptedMainEventId": "3596430357924214747",
+    "ingestion": "Accepted in Unity Analytics Event Browser Valid Events."
+  },
+  "phoneOfflineSync": {
+    "observedUtc": "2026-12-07T17:28:49.2558428Z",
+    "moduleSha256": "A73D1B1AA7B03867C8DC2B7B3109DC518F7815127B3C4353383897C34C24006F",
+    "source": "Actual offline Android Scorecard results, native durable outbox and reconnect; independently read protected receipt.",
+    "playerId": "qMvc8uF5ISv98Ko4VTPj9ns5zSGU",
+    "rulesVersion": 13,
+    "permitId": "53b59896b26247d9af14497236b48c34",
+    "beforeReconnect": {
+      "revision": 12,
+      "coins": 310,
+      "xp": 240,
+      "pendingCommands": 2,
+      "confirmedProgressUnchanged": true
+    },
+    "request": {
+      "batchId": "e7a415468a534f578dd575efdde07f44",
+      "expectedRevision": 12,
+      "commands": [
+        {
+          "Id": "6e776d32e3224ce4b79155fcc53309ec",
+          "Kind": 10,
+          "RulesVersion": 13,
+          "AttemptId": "53b59896b26247d9af14497236b48c34",
+          "CourseId": "core_01",
+          "RemainingMoves": 5,
+          "CoinPickups": 0,
+          "StickerBits": 0,
+          "Tier": 0,
+          "AbilityId": null,
+          "CatalogListingId": null,
+          "USku": null,
+          "OfflineSlot": 0
+        },
+        {
+          "Id": "2927b1444d874d9081044dc9d8e6ee0d",
+          "Kind": 10,
+          "RulesVersion": 13,
+          "AttemptId": "53b59896b26247d9af14497236b48c34",
+          "CourseId": "core_01",
+          "RemainingMoves": 5,
+          "CoinPickups": 0,
+          "StickerBits": 0,
+          "Tier": 0,
+          "AbilityId": null,
+          "CatalogListingId": null,
+          "USku": null,
+          "OfflineSlot": 1
+        }
+      ]
+    },
+    "protectedRequestHash": "OX-9_ersBgGpf6yoEnFWSYv0ntKx3WKOwbkzg7rxYLg",
+    "receipt": {
+      "revision": 13,
+      "assignmentId": "e98d0f94-8f0d-410a-86a0-f841b65ce107",
+      "configAssignmentHash": "b220e8516ac96163ea89f7b380749a132f76ce12",
+      "results": [
+        {
+          "CoinsDelta": 180,
+          "DiamondsDelta": 0,
+          "ExtraMoves": 0,
+          "FirstClear": false,
+          "Id": "6e776d32e3224ce4b79155fcc53309ec",
+          "NewStickers": 0,
+          "Reason": null,
+          "Stars": 3,
+          "Status": 0,
+          "Xp": 80
+        },
+        {
+          "CoinsDelta": 180,
+          "DiamondsDelta": 0,
+          "ExtraMoves": 0,
+          "FirstClear": false,
+          "Id": "2927b1444d874d9081044dc9d8e6ee0d",
+          "NewStickers": 0,
+          "Reason": null,
+          "Stars": 3,
+          "Status": 0,
+          "Xp": 80
+        }
+      ]
+    },
+    "afterReconnect": {
+      "revision": 13,
+      "coins": 670,
+      "xp": 400,
+      "nextSlot": 2,
+      "pendingCommands": 0,
+      "inFlight": null,
+      "conflict": null
+    },
+    "commandIdsAndOrderMatch": true,
+    "singleAtomicBatch": true,
+    "clientAndProtectedStateMatch": true
+  },
+  "phoneAcknowledgmentRecovery": {
+    "observedUtc": "2026-12-07T17:35:46.2059909Z",
+    "injectedUtc": "2026-12-07T17:33:26.3012719Z",
+    "moduleSha256": "A73D1B1AA7B03867C8DC2B7B3109DC518F7815127B3C4353383897C34C24006F",
+    "playerId": "qMvc8uF5ISv98Ko4VTPj9ns5zSGU",
+    "scenario": "Simulated crash before acknowledgment after the server committed the original offline batch.",
+    "input": "Restored only the authentic native pre-acknowledgment primary cache while the app was stopped; request contents were unchanged.",
+    "restoredCacheSha256": "7D7344F0AA65BC8E73820F0A61A5AC17A65C7C559E615FCFCE72FFEB85F4E303",
+    "batchId": "e7a415468a534f578dd575efdde07f44",
+    "expectedRevision": 12,
+    "protectedRequestHash": "OX-9_ersBgGpf6yoEnFWSYv0ntKx3WKOwbkzg7rxYLg",
+    "recovery": "Normal startup reads protected batch history and acknowledges the matching original fingerprint.",
+    "directEndpointRetransmissionMeasured": false,
+    "revision": 13,
+    "coins": 670,
+    "xp": 400,
+    "nextSlot": 2,
+    "pendingCommands": 0,
+    "inFlight": null,
+    "conflict": null,
+    "receiptCountBefore": 12,
+    "receiptCountAfter": 12,
+    "newReceiptAdded": false,
+    "newPayout": false,
+    "allProtectedValuesAndWriteLocksUnchanged": true
+  },
+  "staleClientConflict": {
+    "observedUtc": "2026-12-07T17:49:27.5801413Z",
+    "completedUtc": "2026-12-07T17:47:48.9070481Z",
+    "moduleSha256": "A73D1B1AA7B03867C8DC2B7B3109DC518F7815127B3C4353383897C34C24006F",
+    "input": "Native SDK requests captured from the same confirmed revision; no second physical device is claimed.",
+    "playerId": "6l7ScpjDGvZuSeQfpJ3jgmnuKEL3",
+    "rulesVersion": 12,
+    "configAssignmentHash": "b220e8516ac96163ea89f7b380749a132f76ce12",
+    "acceptedRequest": {
+      "BatchId": "9f7d72b680de42dbb8b3893cbfcd3a11",
+      "ExpectedRevision": 4,
+      "Commands": [
+        {
+          "Id": "2e4d46313b89497fbcaf9acb1b84947b",
+          "Kind": 6,
+          "RulesVersion": 12,
+          "AttemptId": null,
+          "CourseId": null,
+          "RemainingMoves": 0,
+          "CoinPickups": 0,
+          "StickerBits": 0,
+          "Tier": 1,
+          "AbilityId": null,
+          "CatalogListingId": null,
+          "USku": null,
+          "OfflineSlot": 0
+        }
+      ]
+    },
+    "rejectedRequest": {
+      "BatchId": "d174864d17fc4221a300c3e24f87f261",
+      "ExpectedRevision": 4,
+      "Commands": [
+        {
+          "Id": "551cc758ace34232880200b586856c5b",
+          "Kind": 6,
+          "RulesVersion": 12,
+          "AttemptId": null,
+          "CourseId": null,
+          "RemainingMoves": 0,
+          "CoinPickups": 0,
+          "StickerBits": 0,
+          "Tier": 1,
+          "AbilityId": null,
+          "CatalogListingId": null,
+          "USku": null,
+          "OfflineSlot": 0
+        }
+      ]
+    },
+    "accepted": {
+      "revision": 5,
+      "coinsDelta": -100,
+      "clubTier": 1,
+      "protectedRequestHash": "vJYkMd2hVPSuJbV9SiDmcChK-1z4n318oKfuj1ThhWM",
+      "returnedReceiptMatches": true
+    },
+    "rejected": {
+      "status": "Conflict",
+      "reason": "revision_changed",
+      "revision": 5,
+      "receiptAdded": false,
+      "progressChanged": false
+    },
+    "finalProtectedState": {
+      "revision": 5,
+      "coins": 200,
+      "xp": 200,
+      "clubTier": 1,
+      "permitVersion": 12,
+      "nextSlot": 1,
+      "receipts": 5
+    },
+    "originalEditorProfileRestored": true
+  },
+  "proofArtifacts": [
+    {
+      "sha256": "77E465DB5E65C41F0CEC16D1C36AD7B6C699E927259825E674189B33B61575EB",
+      "sourceCommit": "d4faeff",
+      "releaseTestsPassed": 199,
+      "publishedDllTestsPassed": 199
+    },
+    {
+      "sha256": "A73D1B1AA7B03867C8DC2B7B3109DC518F7815127B3C4353383897C34C24006F",
+      "sourceCommit": "9bee53dbcdf08d011e8332ec9e16e2ab0283c7c7",
+      "releaseTestsPassed": 200,
+      "publishedDllTestsPassed": 200
+    }
+  ],
+  "recoveryVideo": {
+    "path": "recovery.mp4",
+    "durationSeconds": 36.533,
+    "bytes": 2340697,
+    "sha256": "b8fa06d2ca4aa4c6cba74ea2e09c54da07e2d0bba6b117e4fd40c8bb3176cb6d",
+    "shown": "First launch after a fresh reinstall and Unity Player Accounts recovery.",
+    "omitted": [
+      "Provider authorization",
+      "Waiting"
+    ],
+    "recoveredState": {
+      "revision": 13,
+      "coins": 670,
+      "xp": 400
+    }
+  },
+  "asyncSaveNativeSdkProof": {
+    "sourceCommit": "8ac40cd",
+    "moduleSha256": "91648634BB5F648C3E1A25394D3BB00D3B6F981C1B5EAE1635B95693D2C77F81",
+    "passed": 3,
+    "failed": 0,
+    "durationSeconds": 7.51,
+    "verified": [
+      "Real DailyGift persists through the current async save service.",
+      "The exact uncertain in-flight batch survives.",
+      "Durable persistence completes before proof acquisition on the Unity caller thread."
+    ],
+    "originalAuthenticationProfileRestored": true
+  },
+  "productionNativeSdkProof": {
+    "startedUtc": "2026-12-07T19:58:16.7493558Z",
+    "completedUtc": "2026-12-07T19:58:22.0141679Z",
+    "sourceCommit": "8ac40cd",
+    "moduleSha256": "91648634BB5F648C3E1A25394D3BB00D3B6F981C1B5EAE1635B95693D2C77F81",
+    "playerId": "wx66RUatWhSVo6i4LduvJyVbutAO",
+    "session": {
+      "rulesVersion": 11,
+      "requiresIntegrity": true,
+      "assignmentId": "10d9711f-0b9c-42e7-bef0-e7bf8749c144",
+      "configAssignmentHash": "be1e58703bd7a049b5adc8740c63dca79a6256b3",
+      "courseIds": [
+        "core_01",
+        "core_02",
+        "core_03",
+        "core_04",
+        "core_05",
+        "core_06"
+      ],
+      "approvedCourseIds": [],
+      "sessionRevisionMemberAbsent": true
+    },
+    "prooflessBatch": {
+      "batchId": "1b60e8f615774b02b659c75c91943de1",
+      "command": "DailyGift",
+      "expectedRevision": 0,
+      "rulesVersion": 11,
+      "status": "Rejected",
+      "reason": "integrity_rejected",
+      "revision": 0,
+      "results": [],
+      "changes": {}
+    },
+    "accessDenials": [
+      {
+        "operation": "Cloud Save default player write",
+        "sdkErrorCode": 56,
+        "reason": "ProjectPolicyAccessDenied"
+      },
+      {
+        "operation": "OpenSessionScoped",
+        "sdkErrorCode": 403,
+        "reason": "HttpForbidden"
+      },
+      {
+        "operation": "ReadGooglePurchaseReviews",
+        "sdkErrorCode": 403,
+        "reason": "HttpForbidden"
+      }
+    ],
+    "protectedValuesAndLocksUnchanged": true,
+    "completed": true,
+    "disposableAuthenticationAccountDeleted": true,
+    "originalProfileRestored": true,
+    "consentStillDenied": true
+  },
+  "configurationCleanup": {
+    "completedUtc": "2026-12-07T20:37:12.0165147Z",
+    "method": "Official Unity CLI Remote Config reconciliation",
+    "referenceScan": {
+      "developmentPlayers": 33,
+      "productionPlayers": 3,
+      "legacyAttemptPermitOrAuthorizationReferences": 0
+    },
+    "playerDataWrittenByReconciliation": false,
+    "environments": [
+      {
+        "environment": "development",
+        "readbackUtc": "2026-12-07T20:05:46.2259987Z",
+        "removedEntries": 13,
+        "remainingEntries": 14,
+        "remainingKeys": [
+          "golfie_ability_magnet_v1",
+          "golfie_ability_undo_v1",
+          "golfie_catalog_core_shop_v4",
+          "golfie_club_v1",
+          "golfie_continue_v1",
+          "golfie_courses_core_v2",
+          "golfie_daily_gifts_v1",
+          "golfie_economy",
+          "golfie_economy_v12",
+          "golfie_economy_v13",
+          "golfie_progression_v1",
+          "golfie_require_integrity",
+          "golfie_wins_v1",
+          "golfie_wins_v2"
+        ],
+        "retainedValuesAndTypesUnchanged": true,
+        "activeManifest": 12,
+        "requiresIntegrity": false,
+        "backupSha256": "3EC4EA836A7AC47E0FE32C31291AFB6DD13AA5368E2BAA8B0280F7CA51D82366",
+        "readbackSha256": "50CADA3E95CA1F95B2F61A23A36484D55C2DADA9E71627AC9EC3F1F21E32226D"
+      },
+      {
+        "environment": "production",
+        "readbackUtc": "2026-12-07T20:37:11.9946098Z",
+        "removedEntries": 8,
+        "remainingEntries": 12,
+        "remainingKeys": [
+          "golfie_ability_magnet_v1",
+          "golfie_ability_undo_v1",
+          "golfie_catalog_core_shop_v4",
+          "golfie_club_v1",
+          "golfie_continue_v1",
+          "golfie_courses_core_v1",
+          "golfie_daily_gifts_v1",
+          "golfie_economy",
+          "golfie_economy_v11",
+          "golfie_progression_v1",
+          "golfie_require_integrity",
+          "golfie_wins_v1"
+        ],
+        "retainedValuesAndTypesUnchanged": true,
+        "activeManifest": 11,
+        "requiresIntegrity": true,
+        "backupSha256": "D2FD149CB4039C5DAE8DC9451FD714CAAC26507CD851BE1A4763DB91C2A440E6",
+        "readbackSha256": "69AED4AB7D8B1E3E3B5B391064E8F831F28B1C38D5914DB72AA89692094DA1FB"
+      }
+    ]
+  },
+  "nativeIapCatalogCleanup": {
+    "ProjectId": "e2a0973f-0e92-4ae4-b9a7-a3ddcad4a02f",
+    "EnvironmentId": "65ce1106-f46b-4026-8b6e-aec73c73772a",
+    "StartedAtUtc": "2026-12-07T21:01:47.4111813Z",
+    "Completed": true,
+    "Deletes": [
+      {
+        "Path": "catalog/coins_large",
+        "ExpectedContentHash": "JB3YZPfgK28evjnqUC2WO0kehe7XD+jhxvtXrqOz9DE=",
+        "StartedAtUtc": "2026-12-07T21:01:48.5285170Z",
+        "Outcome": "DeletedAndVerified",
+        "HttpStatus": 200,
+        "FinishedAtUtc": "2026-12-07T21:01:49.0749203Z"
+      },
+      {
+        "Path": "catalog/no_ads",
+        "ExpectedContentHash": "aDKJ3REj5Fb2PgBNtBH1x/knfc9St/0u7iwJxUXO4X0=",
+        "StartedAtUtc": "2026-12-07T21:01:49.4016690Z",
+        "Outcome": "DeletedAndVerified",
+        "HttpStatus": 200,
+        "FinishedAtUtc": "2026-12-07T21:01:49.9499392Z"
+      },
+      {
+        "Path": "catalog/skin_bundle",
+        "ExpectedContentHash": "YmFklz5Cl72yFSJtthYhYnUQ6oYoZZDPePfxWBG8gwE=",
+        "StartedAtUtc": "2026-12-07T21:01:50.2750968Z",
+        "Outcome": "DeletedAndVerified",
+        "HttpStatus": 200,
+        "FinishedAtUtc": "2026-12-07T21:01:50.7092406Z"
+      }
+    ],
+    "DevelopmentCount": 8,
+    "ProductionCount": 8,
+    "RetainedDevelopmentRecordsUnchanged": true,
+    "ProductionRecordsUnchanged": true,
+    "FinishedAtUtc": "2026-12-07T21:01:51.3683748Z"
+  }
+}

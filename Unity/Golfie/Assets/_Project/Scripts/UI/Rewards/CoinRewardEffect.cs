@@ -14,6 +14,7 @@ namespace Golfie.UI.Rewards
     {
         internal const int Capacity = 12;
         private const float Duration = 0.7f;
+        private const float MaximumScale = 0.5f;
 
 #if UNITY_EDITOR
         private const bool CheckCollection = true;
@@ -69,21 +70,22 @@ namespace Golfie.UI.Rewards
             if (count == 0) return;
 
             transform.SetAsLastSibling();
-            Vector2 end = _root.InverseTransformPoint(target.TransformPoint(target.rect.center));
+            Rect bounds = FlightBounds();
+            Vector2 end = Clamp(_root.InverseTransformPoint(target.TransformPoint(target.rect.center)), bounds);
             Vector2 origin = end + Vector2.down * 170f;
             for (int i = 0; i < count; i++)
             {
                 float angle = (i + 0.5f) * (Mathf.PI * 2f / count);
                 Vector2 spread = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 52f;
                 Image image = _pool.Get();
-                Vector2 start = origin + spread;
+                Vector2 start = Clamp(origin + spread, bounds);
                 image.rectTransform.anchoredPosition = start;
                 image.rectTransform.localScale = Vector3.zero;
                 _flights[_activeCount++] = new Flight
                 {
                     Image = image,
                     Start = start,
-                    Control = start + new Vector2(spread.x, 110f),
+                    Control = Clamp(start + new Vector2(spread.x, 110f), bounds),
                     Time = -i * 0.025f,
                     Rotation = (i % 5 - 2) * 12f
                 };
@@ -101,7 +103,7 @@ namespace Golfie.UI.Rewards
                 return;
             }
 
-            Vector2 end = _root.InverseTransformPoint(target.TransformPoint(target.rect.center));
+            Vector2 end = Clamp(_root.InverseTransformPoint(target.TransformPoint(target.rect.center)), FlightBounds());
             for (int i = _activeCount - 1; i >= 0; i--)
             {
                 ref Flight flight = ref _flights[i];
@@ -119,10 +121,24 @@ namespace Golfie.UI.Rewards
                 rect.anchoredPosition = Vector2.LerpUnclamped(
                     Vector2.LerpUnclamped(flight.Start, flight.Control, travel),
                     Vector2.LerpUnclamped(flight.Control, end, travel), travel);
-                rect.localScale = Vector3.one * (Mathf.Min(t * 8f, 1f) * Mathf.Lerp(0.5f, 0.16f, t * t));
+                rect.localScale = Vector3.one * (Mathf.Min(t * 8f, 1f) * Mathf.Lerp(MaximumScale, 0.16f, t * t));
                 rect.localRotation = Quaternion.Euler(0f, 0f, flight.Rotation * (1f - t));
             }
         }
+
+        private Rect FlightBounds()
+        {
+            Rect bounds = _root.rect;
+            // A Bezier stays inside its control points; the inset also contains every rotated coin corner.
+            float inset = Mathf.Min(coinPrefab.rectTransform.rect.size.magnitude * MaximumScale * 0.5f,
+                Mathf.Min(bounds.width, bounds.height) * 0.5f);
+            bounds.min += Vector2.one * inset;
+            bounds.max -= Vector2.one * inset;
+            return bounds;
+        }
+
+        private static Vector2 Clamp(Vector2 point, Rect bounds) =>
+            new(Mathf.Clamp(point.x, bounds.xMin, bounds.xMax), Mathf.Clamp(point.y, bounds.yMin, bounds.yMax));
 
         private Image CreateCoin()
         {

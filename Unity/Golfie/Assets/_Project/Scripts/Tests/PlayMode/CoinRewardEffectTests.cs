@@ -127,6 +127,52 @@ namespace Golfie.Economy.Tests
         }
 
         [UnityTest]
+        public IEnumerator RewardFlightsStayInsideTheRootAtEveryTargetEdge()
+        {
+            Configure(Config);
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            var home = Object.FindAnyObjectByType<HomeScreen>();
+            yield return Ready(home);
+            var effect = Field<CoinRewardEffect>(home, "coinRewards");
+            var target = Field<RectTransform>(effect, "target");
+            var root = (RectTransform)effect.transform;
+            Rect bounds = root.rect;
+            Vector3 originalTarget = target.position;
+            var corners = new Vector3[4];
+            var images = effect.GetComponentsInChildren<Image>(true);
+            var edges = new[]
+            {
+                bounds.min, bounds.max,
+                new Vector2(bounds.xMin, bounds.yMax), new Vector2(bounds.xMax, bounds.yMin)
+            };
+            try
+            {
+                foreach (Vector2 edge in edges)
+                {
+                    target.position += root.TransformPoint(edge) - target.TransformPoint(target.rect.center);
+                    effect.Play(CoinRewardEffect.Capacity);
+                    for (int step = 0; step < 32; step++)
+                    {
+                        effect.Advance(0.04f);
+                        foreach (Image coin in images)
+                        {
+                            if (!coin.gameObject.activeSelf) continue;
+                            coin.rectTransform.GetWorldCorners(corners);
+                            foreach (Vector3 corner in corners)
+                            {
+                                Vector2 point = root.InverseTransformPoint(corner);
+                                Assert.That(point.x, Is.InRange(bounds.xMin - 0.01f, bounds.xMax + 0.01f));
+                                Assert.That(point.y, Is.InRange(bounds.yMin - 0.01f, bounds.yMax + 0.01f));
+                            }
+                        }
+                    }
+                    Assert.That(effect.ActiveCount, Is.Zero);
+                }
+            }
+            finally { target.position = originalTarget; }
+        }
+
+        [UnityTest]
         public IEnumerator WarmRentAnimateAndReturnDoesNotAllocateManagedMemory()
         {
             Configure(Config);

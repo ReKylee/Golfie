@@ -94,7 +94,7 @@ internal sealed partial class PlayerData
             throw new InvalidOperationException("Every mutation requires the loaded revision lock.");
         if (_changes.Count > EconomyLimits.AtomicKeys)
             throw new InvalidOperationException("The transaction exceeds the atomic Cloud Save batch limit.");
-        var body = new SetItemBatchBody(_changes.Select(pair => new SetItemBody(pair.Key, pair.Value,
+        var body = new SetItemBatchBody(_changes.Select(pair => new SetItemBody(pair.Key, Encode(pair.Value),
             pair.Key == SaveKeys.Revision.Name ? RevisionLock : null)).ToList());
         try
         {

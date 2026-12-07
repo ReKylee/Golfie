@@ -138,7 +138,8 @@ namespace Golfie.Purchasing
             string hash = string.IsNullOrEmpty(google?.PurchaseToken) ? null : RequestFingerprint.PurchaseToken(google.PurchaseToken);
             if (hash != null && _deliveries.TryGetValue(hash, out var active))
             {
-                if (active.Order is DeferredOrder && order is PendingOrder)
+                if (order is PendingOrder && (active.Order is DeferredOrder ||
+                    active.Order is PendingOrder && !HasKnownProduct(active.Order) && HasKnownProduct(order)))
                     _deliveries[hash] = (order, active.Confirmation);
                 return;
             }
@@ -169,6 +170,12 @@ namespace Golfie.Purchasing
             bool refreshOrder = false;
             try
             {
+                if (order is PendingOrder && !HasKnownProduct(order))
+                {
+                    await ResolvePendingProductAsync(hash);
+                    return;
+                }
+                _productResolutions.Remove(hash);
                 var request = new RedeemPurchaseRequest
                 {
                     ProfileId = google.ObfuscatedProfileId,
@@ -206,12 +213,7 @@ namespace Golfie.Purchasing
                     refreshOrder = true;
                     return;
                 }
-                var confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                _deliveries[hash] = (pending, confirmation);
-                _controller.ConfirmPurchase(pending);
-                await WithTimeout(confirmation.Task);
-                if (!await confirmation.Task)
-                    throw new InvalidOperationException("Google Play confirmation failed.");
+                await ConfirmAsync(pending, hash);
                 if (IsCurrentPlayer())
                 {
                     SetStatus(google.ObfuscatedProfileId, "Purchase delivered.");
@@ -229,11 +231,25 @@ namespace Golfie.Purchasing
             }
         }
 
+        private async Task ConfirmAsync(PendingOrder order, string hash)
+        {
+            // Unknown native types cannot decide whether Google should consume or acknowledge the token.
+            if (!HasKnownProduct(order))
+                throw new InvalidOperationException("Google Play must resolve the product before confirming payment.");
+            var confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _deliveries[hash] = (order, confirmation);
+            _controller.ConfirmPurchase(order);
+            await WithTimeout(confirmation.Task);
+            if (!await confirmation.Task)
+                throw new InvalidOperationException("Google Play confirmation failed.");
+        }
+
         private PendingOrder ReleaseDelivery(string hash, Order original)
         {
             var latest = _deliveries[hash].Order;
             _deliveries.Remove(hash);
-            return original is DeferredOrder ? latest as PendingOrder : null;
+            return latest is PendingOrder pending && (original is DeferredOrder ||
+                !HasKnownProduct(original) && HasKnownProduct(pending)) ? pending : null;
         }
 
         private void Confirmed(string store, Order order)

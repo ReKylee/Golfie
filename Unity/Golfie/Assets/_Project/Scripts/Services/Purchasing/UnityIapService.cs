@@ -27,6 +27,7 @@ namespace Golfie.Purchasing
         private CatalogAudience _audience;
         private string _profileKey;
         private Task<int> _loading;
+        private Task _connecting, _restoring;
         private Dictionary<OfferDefinition, string> _nativeIds;
         private double _expiresAt;
         private int _generation;
@@ -37,11 +38,34 @@ namespace Golfie.Purchasing
             _integrity = integrity ?? throw new ArgumentNullException(nameof(integrity));
         }
 
+        // Construct the native controller during authenticated binding, before the first Shop opens.
+        public void Initialize()
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(UnityIapService));
+            if (_controller != null || UnityIAPServices.GetDefaultStore() != GooglePlay.Name ||
+                UnityServices.State != ServicesInitializationState.Initialized ||
+                !AuthenticationService.Instance.IsAuthorized || AuthenticationService.Instance.PlayerId != _save.PlayerId)
+                return;
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+            using var marker = CreateControllerMarker.Auto();
+#endif
+            var controller = new PurchasingController(GooglePlay.Name);
+            _auth = AuthenticationService.Instance;
+            _controller = controller;
+            _auth.SignedOut += Invalidate;
+            _auth.Expired += Invalidate;
+            _controller.OnStoreDisconnected += OnDisconnected;
+            _controller.OnAuthAccountChanged += OnAccountChanged;
+            _controller.OnProductsFetched += ClearPrices;
+            ListenForOrders();
+        }
+
         public void Invalidate()
         {
             _generation++;
             _nativeIds = null;
             _ordersLoaded = false;
+            _productResolutions.Clear();
             ClearStatus();
         }
 
@@ -83,24 +107,12 @@ namespace Golfie.Purchasing
             _definition = _save.Session?.Definition;
             if (UnityIAPServices.GetDefaultStore() != GooglePlay.Name) return 0;
             if (UnityServices.State != ServicesInitializationState.Initialized ||
-                !AuthenticationService.Instance.IsAuthorized || !_save.IsOnline || _save.Session == null)
+                !AuthenticationService.Instance.IsAuthorized || AuthenticationService.Instance.PlayerId != _save.PlayerId ||
+                !_save.IsOnline || _save.Session == null)
                 throw new InvalidOperationException("Connect before loading Google Play purchases.");
 
-            if (_controller == null)
-            {
-#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-                using var marker = CreateControllerMarker.Auto();
-#endif
-                _profileKey = _save.Session.ProfileKey;
-                _auth = AuthenticationService.Instance;
-                _auth.SignedOut += Invalidate;
-                _auth.Expired += Invalidate;
-                _controller = new PurchasingController(GooglePlay.Name);
-                _controller.OnStoreDisconnected += OnDisconnected;
-                _controller.OnAuthAccountChanged += OnAccountChanged;
-                _controller.OnProductsFetched += ClearPrices;
-                ListenForOrders();
-            }
+            Initialize();
+            _profileKey = _save.Session.ProfileKey;
 
             int generation = _generation;
             _audience = new CatalogAudience(_auth.PlayerId, _auth.Targeting.ReleaseId, _auth.Targeting.VariantTags);
@@ -113,17 +125,15 @@ namespace Golfie.Purchasing
 
             // Include retired definitions so the native store can recover pending paid orders.
             var definitions = GooglePlayCatalog.FilterDefinitions(remote.GetProducts(GooglePlay.Name));
-            if (_controller.GetConnectionState(GooglePlay.Name) != ConnectionState.Connected)
-                await WithTimeout(_controller.Connect(GooglePlay.Name));
+            await ConnectAsync();
             RequireCurrentRefresh(generation);
-            if (_controller.GetConnectionState(GooglePlay.Name) != ConnectionState.Connected)
-                throw new InvalidOperationException("Cannot connect to Google Play.");
 
             var products = definitions.Count == 0 ? new List<Product>() : await FetchAsync(definitions);
             RequireCurrentRefresh(generation);
             _nativeIds = GooglePlayCatalog.FetchedIds(_definition, definitions, products);
             _expiresAt = UnityEngine.Time.realtimeSinceStartupAsDouble + MaxPriceAgeSeconds;
-            if (restore) _controller.FetchPurchases(GooglePlay.Name);
+            if (restore) await RestoreAsync();
+            RequireCurrentRefresh(generation);
             return _nativeIds.Count;
         }
 

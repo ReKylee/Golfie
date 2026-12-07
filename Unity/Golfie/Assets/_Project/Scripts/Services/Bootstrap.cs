@@ -36,6 +36,7 @@ namespace Golfie.Services
         private PlayerAnalytics _analytics;
         private PlayIntegrity _integrity;
         private UnitySaveService _save;
+        private UnityIapService _iap;
         private bool _gameOpen, _refreshing, _destroyed;
         private float _nextRetry, _retryDelay = 5f;
 
@@ -109,13 +110,16 @@ namespace Golfie.Services
         {
             var next = new UnitySaveService(Application.persistentDataPath, environment, playerId, _integrity.RequestAsync);
             var economy = new EconomyService(_config, courses, next);
-            ServiceProvider.Iap?.Dispose();
+            _iap?.Dispose();
             ServiceProvider.Economy?.Dispose();
             _save?.Dispose();
             _save = next;
             ServiceProvider.Save = next;
             ServiceProvider.Economy = economy;
-            ServiceProvider.Iap = new UnityIapService(next, _integrity);
+            _iap = new UnityIapService(next, _integrity);
+            ServiceProvider.Iap = _iap;
+            try { _iap.Initialize(); }
+            catch (Exception error) { Debug.LogWarning($"Store initialization unavailable ({error.GetType().Name})."); }
             next.SessionChanged += RecordAssignment;
             next.CommandsApplied += _analytics.RecordCommands;
         }
@@ -185,6 +189,7 @@ namespace Golfie.Services
                 if (_destroyed || !ReferenceEquals(save, _save)) return;
                 await ServiceProvider.Economy.PrepareOfflineAsync();
                 succeeded = true;
+                RestorePurchases(_iap);
             }
             catch (Exception error)
             {
@@ -195,6 +200,16 @@ namespace Golfie.Services
                 _refreshing = false;
                 _retryDelay = succeeded ? 5f : Mathf.Min(_retryDelay * 2f, 120f);
                 _nextRetry = Time.realtimeSinceStartup + _retryDelay;
+            }
+        }
+
+        private async void RestorePurchases(UnityIapService iap)
+        {
+            try { await iap.RestoreAsync(); }
+            catch (Exception error)
+            {
+                if (!_destroyed && ReferenceEquals(iap, _iap))
+                    Debug.LogWarning($"Purchase recovery unavailable ({error.GetType().Name}).");
             }
         }
 
@@ -219,7 +234,7 @@ namespace Golfie.Services
                 _account.Dispose();
             }
             _analytics?.Dispose();
-            ServiceProvider.Iap?.Dispose();
+            _iap?.Dispose();
             ServiceProvider.Economy?.Dispose();
             _save?.Dispose();
             if (economyAsset?.IsValid() == true) economyAsset.ReleaseAsset();

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -120,7 +121,8 @@ namespace Golfie.Editor.Economy
             target.Check();
             CheckSources(plan.SourceText);
             var active = Require(local, SaveKeys.ConfigKey);
-            Write(active, version);
+            await WriteAsync(active, version, File.ReadAllText(active.File.Path), cancellation);
+            target.Check();
             await DeployPaths(new[] { active.File.Path }, target, cancellation);
             var remote = await FetchRemoteAsync(target, cancellation);
             if (!remote.TryGetValue(SaveKeys.ConfigKey, out var value) || value.ToObject<int>() != version)

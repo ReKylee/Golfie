@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Unity.Services.RemoteConfig.Editor.Authoring.Core.Model;
@@ -72,30 +74,74 @@ namespace Golfie.Editor.Economy
         internal static void ValidateEntry(RemoteConfigEntry entry) =>
             EconomySchema.Validate(Document(entry), SchemaPath, entry.Key);
 
-        internal static void Write(RemoteConfigEntry entry, object value)
+        internal static void Write(RemoteConfigEntry entry, object value, string expectedSource)
+        {
+            string json = Encode(entry, value, out var next);
+            AssetDatabase.ReleaseCachedFileHandles();
+            // Unity's native close callback is synchronous. A single attempt may fail, but never waits or retries.
+            WriteFile(Path.GetFullPath(entry.File.Path), json, expectedSource);
+            entry.Value = next;
+        }
+
+        internal static async Task WriteAsync(RemoteConfigEntry entry, object value, string expectedSource = null,
+            CancellationToken cancellation = default)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            string json = Encode(entry, value, out var next);
+            string path = Path.GetFullPath(entry.File.Path);
+            AssetDatabase.ReleaseCachedFileHandles();
+            await Task.Run(async () =>
+            {
+                for (int attempt = 0; ; attempt++)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    try
+                    {
+                        WriteFile(path, json, expectedSource);
+                        return;
+                    }
+                    catch (IOException error) when (attempt < 4 && IsSharingConflict(error))
+                    {
+                        await Task.Delay(40 << attempt, cancellation).ConfigureAwait(false);
+                    }
+                }
+            }, cancellation);
+            entry.Value = next;
+        }
+
+        private static bool IsSharingConflict(IOException error) =>
+            // Windows sharing violation, lock violation, or a transient ReplaceFile deletion conflict.
+            (uint)error.HResult is 0x80070020u or 0x80070021u or 0x80070497u;
+
+        private static string Encode(RemoteConfigEntry entry, object value, out JToken next)
         {
             if (!ValueType(entry.Key).IsInstanceOfType(value)) throw new ArgumentException("Wrong resource type for " + entry.Key);
             var previous = entry.Value;
-            entry.Value = ToToken(value);
+            next = ToToken(value);
+            entry.Value = next;
             try
             {
                 ValidateEntry(entry);
-                string json = Document(entry).ToString(Formatting.Indented) + "\n";
-                Directory.CreateDirectory(Path.GetDirectoryName(entry.File.Path)!);
-                string temporary = entry.File.Path + ".tmp";
-                File.WriteAllText(temporary, json);
-                if (File.Exists(entry.File.Path))
-                {
-                    // Native importers can retain handles after a synchronous import.
-                    AssetDatabase.ReleaseCachedFileHandles();
-                    File.Replace(temporary, entry.File.Path, null);
-                }
-                else File.Move(temporary, entry.File.Path);
+                return Document(entry).ToString(Formatting.Indented) + "\n";
             }
-            catch
+            finally { entry.Value = previous; }
+        }
+
+        private static void WriteFile(string path, string json, string expectedSource)
+        {
+            string directory = Path.GetDirectoryName(path)!;
+            Directory.CreateDirectory(directory);
+            string temporary = Path.Combine(directory, "." + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+            try
             {
-                entry.Value = previous;
-                throw;
+                File.WriteAllText(temporary, json);
+                CheckSource(path, expectedSource);
+                if (expectedSource != null) File.Replace(temporary, path, null);
+                else File.Move(temporary, path);
+            }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
             }
         }
 

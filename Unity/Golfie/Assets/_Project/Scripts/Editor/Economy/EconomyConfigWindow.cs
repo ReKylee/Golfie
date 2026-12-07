@@ -209,7 +209,7 @@ namespace Golfie.Editor.Economy
                     GUILayout.FlexibleSpace();
                     GUILayout.Label(hasUnsavedChanges ? "Unsaved" : "Saved", EditorStyles.miniLabel, GUILayout.Width(48));
                     using (new EditorGUI.DisabledScope(!hasUnsavedChanges))
-                        if (GUILayout.Button("Save", GUILayout.Width(60), GUILayout.Height(23))) Run(SaveResource);
+                        if (GUILayout.Button("Save", GUILayout.Width(60), GUILayout.Height(23))) RunAsync(SaveResourceAsync, true);
                     if (GUILayout.Button(EditorGUIUtility.IconContent("_Popup"), EditorStyles.miniButton, GUILayout.Width(22), GUILayout.Height(23))) ShowResourceMenu();
                 }
                 EditorGUILayout.LabelField(new GUIContent(_selected, _entries[_selected].File.Path), EditorStyles.miniLabel);
@@ -267,7 +267,7 @@ namespace Golfie.Editor.Economy
         private void ShowResourceMenu()
         {
             var menu = new GenericMenu();
-            if (_selected.Contains("_v") && _pull == null && _publish == null) menu.AddItem(new GUIContent("Fork new version"), false, () => Run(ForkResource));
+            if (_selected.Contains("_v") && _pull == null && _publish == null) menu.AddItem(new GUIContent("Fork new version"), false, () => RunAsync(ForkResourceAsync, true));
             if (hasUnsavedChanges) menu.AddItem(new GUIContent("Discard edits"), false, DiscardChanges);
             menu.AddSeparator("");
             menu.AddItem(new GUIContent("Copy resource key"), false, () => EditorGUIUtility.systemCopyBuffer = _selected);
@@ -275,11 +275,12 @@ namespace Golfie.Editor.Economy
             menu.ShowAsContext();
         }
 
-        private void ForkResource()
+        private async Task ForkResourceAsync(CancellationToken cancellation)
         {
             var fork = EconomyResources.Fork(_entries[_selected], _draft.Value, _entries);
-            EconomyResources.Write(fork, EconomyResources.ReadValue(fork));
-            AssetDatabase.ImportAsset(fork.File.Path);
+            await EconomyResources.WriteAsync(fork, EconomyResources.ReadValue(fork), cancellation: cancellation);
+            if (!this) return;
+            AssetDatabase.ImportAsset(fork.File.Path, ImportAssetOptions.ForceSynchronousImport);
             hasUnsavedChanges = false;
             Reload();
             Select(fork.Key);
@@ -297,15 +298,34 @@ namespace Golfie.Editor.Economy
                 EditorUtility.DisplayDialog("Golfie Economy", _message, "Close");
         }
 
-        public override void SaveChanges() { Run(SaveResource); if (!hasUnsavedChanges) base.SaveChanges(); }
-        public override void DiscardChanges() { hasUnsavedChanges = false; Run(() => Select(_selected)); base.DiscardChanges(); }
+        public override void SaveChanges()
+        {
+            if (_operation != null) throw new InvalidOperationException("Wait for the current resource operation before closing.");
+            // Unity cancels native close when this synchronous callback throws; do not hide a failed save.
+            var entry = _entries[_selected];
+            EconomyResources.Write(entry, _draft.Value, _sourceText);
+            SavedResource(entry);
+            base.SaveChanges();
+        }
 
-        private void SaveResource()
+        public override void DiscardChanges()
+        {
+            if (_operation != null) throw new InvalidOperationException("Wait for the current resource operation before discarding edits.");
+            hasUnsavedChanges = false;
+            Run(() => Select(_selected));
+            base.DiscardChanges();
+        }
+
+        private async Task SaveResourceAsync(CancellationToken cancellation)
         {
             var entry = _entries[_selected];
-            EconomyResources.CheckSources(new Dictionary<string, string> { [entry.File.Path] = _sourceText });
-            EconomyResources.Write(entry, _draft.Value);
-            AssetDatabase.ImportAsset(entry.File.Path);
+            await EconomyResources.WriteAsync(entry, _draft.Value, _sourceText, cancellation);
+            if (this) SavedResource(entry);
+        }
+
+        private void SavedResource(RemoteConfigEntry entry)
+        {
+            AssetDatabase.ImportAsset(entry.File.Path, ImportAssetOptions.ForceSynchronousImport);
             _sourceText = File.ReadAllText(entry.File.Path);
             hasUnsavedChanges = false;
             ClearPreview();
@@ -326,9 +346,9 @@ namespace Golfie.Editor.Economy
 
         private void ClearPreview() { _publish = null; _pull = null; _previewTree?.Dispose(); _previewTree = null; }
         private void Run(Action action) { try { action(); } catch (Exception error) { Message(error.Message, MessageType.Error); } }
-        private async void RunAsync(Func<CancellationToken, Task> action)
+        private async void RunAsync(Func<CancellationToken, Task> action, bool allowUnsaved = false)
         {
-            if (_operation != null || hasUnsavedChanges) return;
+            if (_operation != null || (hasUnsavedChanges && !allowUnsaved)) return;
             _operation = new CancellationTokenSource();
             try { await action(_operation.Token); }
             catch (OperationCanceledException) { Message("Operation canceled."); }

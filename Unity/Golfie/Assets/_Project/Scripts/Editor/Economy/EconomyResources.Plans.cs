@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using Golfie.Contracts;
 using Golfie.Save;
 using Newtonsoft.Json.Linq;
@@ -87,17 +89,23 @@ namespace Golfie.Editor.Economy
             }
         }
 
-        internal static void ApplyPull(PullPlan plan)
+        internal static async Task ApplyPullAsync(PullPlan plan, CancellationToken cancellation = default)
         {
             CheckSources(plan.SourceText);
-            foreach (var entry in plan.Changes) Write(entry, ReadValue(entry));
+            foreach (var entry in plan.Changes)
+                await WriteAsync(entry, ReadValue(entry), plan.SourceText[entry.File.Path], cancellation);
         }
 
         internal static void CheckSources(IReadOnlyDictionary<string, string> expected)
         {
             foreach (var file in expected)
-                if ((File.Exists(file.Key) ? File.ReadAllText(file.Key) : null) != file.Value)
-                    throw new InvalidOperationException(file.Key + " changed after the preview. Reload and compare again.");
+                CheckSource(file.Key, file.Value);
+        }
+
+        private static void CheckSource(string path, string expected)
+        {
+            if ((File.Exists(path) ? File.ReadAllText(path) : null) != expected)
+                throw new InvalidOperationException(path + " changed after the preview. Reload and compare again.");
         }
 
         private static string NewPath(string key)

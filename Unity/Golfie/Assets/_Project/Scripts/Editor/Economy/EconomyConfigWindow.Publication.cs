@@ -129,11 +129,12 @@ namespace Golfie.Editor.Economy
                     ClearPreview();
                     Message("Resources and manifest published. Activate when this version should become the default.");
                 });
-                if (_pull != null && GUILayout.Button("Apply pull", GUILayout.Width(95))) Run(() =>
+                if (_pull != null && GUILayout.Button("Apply pull", GUILayout.Width(95))) RunAsync(async token =>
                 {
                     _target.Check();
-                    EconomyResources.ApplyPull(_pull);
-                    foreach (var entry in _pull.Changes) AssetDatabase.ImportAsset(entry.File.Path);
+                    await EconomyResources.ApplyPullAsync(_pull, token);
+                    _target.Check();
+                    foreach (var entry in _pull.Changes) AssetDatabase.ImportAsset(entry.File.Path, ImportAssetOptions.ForceSynchronousImport);
                     Reload();
                     Message("Pulled the active remote version. Unrelated local versions were retained.");
                 });

@@ -1,8 +1,11 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using Golfie.Contracts;
 using Golfie.Editor.Economy;
 using Golfie.Economy;
@@ -14,6 +17,7 @@ using Unity.Services.RemoteConfig.Editor.Authoring.Core.Model;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Golfie.Tests
 {
@@ -58,14 +62,14 @@ namespace Golfie.Tests
             Assert.That(error.Message, Does.Contain(field + " is outside its allowed range."));
         }
 
-        [Test]
-        public void StructuredWindowEditSavesOnlyTheSelectedResource()
+        [UnityTest]
+        public IEnumerator StructuredWindowEditSavesOnlyTheSelectedResource()
         {
             var local = EconomyResources.ReadAll();
             var source = local.Values.First(entry => EconomyResources.ValueType(entry.Key) == typeof(AbilityDefinition));
             string originalText = File.ReadAllText(source.File.Path);
             var editable = AtPath(source, _folder + "/Ability.rc");
-            EconomyResources.Write(editable, EconomyResources.ReadValue(editable));
+            yield return Complete(EconomyResources.WriteAsync(editable, EconomyResources.ReadValue(editable)));
             AssetDatabase.ImportAsset(editable.File.Path, ImportAssetOptions.ForceSynchronousImport);
             var window = ScriptableObject.CreateInstance<EconomyConfigWindow>();
             try
@@ -79,21 +83,21 @@ namespace Golfie.Tests
                 int expected = ((AbilityDefinition)EconomyResources.ReadValue(editable)).CoinsPrice + 17;
                 price.ValueEntry.WeakSmartValue = expected;
                 tree.ApplyChanges();
-                Invoke(window, "SaveResource");
+                yield return Complete((Task)Invoke(window, "SaveResourceAsync", CancellationToken.None));
                 Assert.That(((AbilityDefinition)EconomyResources.ReadValue(EconomyResources.ReadFile(editable.File.Path))).CoinsPrice, Is.EqualTo(expected));
                 Assert.That(File.ReadAllText(source.File.Path), Is.EqualTo(originalText));
             }
             finally { UnityEngine.Object.DestroyImmediate(window); }
         }
 
-        [Test]
-        public void CatalogDetailEditsWriteBackStructGrantsToOnlyThatCatalog()
+        [UnityTest]
+        public IEnumerator CatalogDetailEditsWriteBackStructGrantsToOnlyThatCatalog()
         {
             var local = EconomyResources.ReadAll();
             var source = local.Values.First(entry => EconomyResources.ValueType(entry.Key) == typeof(CatalogDefinition));
             string originalText = File.ReadAllText(source.File.Path);
             var editable = AtPath(source, _folder + "/Catalog.rc");
-            EconomyResources.Write(editable, EconomyResources.ReadValue(editable));
+            yield return Complete(EconomyResources.WriteAsync(editable, EconomyResources.ReadValue(editable)));
             AssetDatabase.ImportAsset(editable.File.Path, ImportAssetOptions.ForceSynchronousImport);
             Assert.That(AssetDatabase.LoadMainAssetAtPath(editable.File.Path), Is.Not.Null);
             string assetGuid = AssetDatabase.AssetPathToGUID(editable.File.Path);
@@ -113,14 +117,14 @@ namespace Golfie.Tests
                 Assert.That(amount, Is.Not.Null);
                 amount.ValueEntry.WeakSmartValue = expected;
                 tree.ApplyChanges();
-                Invoke(window, "SaveResource");
+                yield return Complete((Task)Invoke(window, "SaveResourceAsync", CancellationToken.None));
                 var saved = (CatalogDefinition)EconomyResources.ReadValue(EconomyResources.ReadFile(editable.File.Path));
                 Assert.That(saved.Items[itemIndex].Grants[grantIndex].Amount, Is.EqualTo(expected));
                 AssetDatabase.ImportAsset(editable.File.Path, ImportAssetOptions.ForceSynchronousImport);
                 Assert.That(AssetDatabase.LoadMainAssetAtPath(editable.File.Path), Is.Not.Null);
                 amount.ValueEntry.WeakSmartValue = expected + 1;
                 tree.ApplyChanges();
-                Invoke(window, "SaveResource");
+                yield return Complete((Task)Invoke(window, "SaveResourceAsync", CancellationToken.None));
                 saved = (CatalogDefinition)EconomyResources.ReadValue(EconomyResources.ReadFile(editable.File.Path));
                 Assert.That(saved.Items[itemIndex].Grants[grantIndex].Amount, Is.EqualTo(expected + 1));
                 Assert.That(AssetDatabase.AssetPathToGUID(editable.File.Path), Is.EqualTo(assetGuid));
@@ -129,12 +133,12 @@ namespace Golfie.Tests
             finally { UnityEngine.Object.DestroyImmediate(window); }
         }
 
-        [Test]
-        public void GrantChoicesUseNativeNamesAndPreserveUnresolvedKeys()
+        [UnityTest]
+        public IEnumerator GrantChoicesUseNativeNamesAndPreserveUnresolvedKeys()
         {
             var source = EconomyResources.ReadAll().Values.First(entry => EconomyResources.ValueType(entry.Key) == typeof(CatalogDefinition));
             var editable = AtPath(source, _folder + "/Catalog.rc");
-            EconomyResources.Write(editable, EconomyResources.ReadValue(editable));
+            yield return Complete(EconomyResources.WriteAsync(editable, EconomyResources.ReadValue(editable)));
             AssetDatabase.ImportAsset(editable.File.Path, ImportAssetOptions.ForceSynchronousImport);
             var window = ScriptableObject.CreateInstance<EconomyConfigWindow>();
             try
@@ -160,7 +164,7 @@ namespace Golfie.Tests
                 Assert.That(key.GetAttribute<GrantReferenceAttribute>(), Is.Not.Null);
                 key.ValueEntry.WeakSmartValue = choices.Keys[choice];
                 tree.ApplyChanges();
-                Invoke(window, "SaveResource");
+                yield return Complete((Task)Invoke(window, "SaveResourceAsync", CancellationToken.None));
                 var saved = (CatalogDefinition)EconomyResources.ReadValue(EconomyResources.ReadFile(editable.File.Path));
                 Assert.That(saved.Items[0].Grants[0].Key, Is.EqualTo(target));
 
@@ -170,7 +174,7 @@ namespace Golfie.Tests
                 Invoke(window, "RefreshDesignPreview");
                 Assert.That(window.GrantTargets.Keys, Does.Not.Contain(unresolved));
                 Assert.That(key.ValueEntry.WeakSmartValue, Is.EqualTo(unresolved));
-                Invoke(window, "SaveResource");
+                yield return Complete((Task)Invoke(window, "SaveResourceAsync", CancellationToken.None));
                 saved = (CatalogDefinition)EconomyResources.ReadValue(EconomyResources.ReadFile(editable.File.Path));
                 Assert.That(saved.Items[0].Grants[0].Key, Is.EqualTo(unresolved));
             }
@@ -207,8 +211,89 @@ namespace Golfie.Tests
             }
         }
 
-        [Test]
-        public void PublicationPlanIncludesOnlyTheNewDomainAndManifest()
+        [UnityTest]
+        public IEnumerator AtomicSaveRetriesAfterAFileLockReleases()
+        {
+            var source = EconomyResources.ReadAll().Values.First(entry => EconomyResources.ValueType(entry.Key) == typeof(AbilityDefinition));
+            var editable = AtPath(source, _folder + "/Ability.rc");
+            yield return Complete(EconomyResources.WriteAsync(editable, EconomyResources.ReadValue(editable)));
+            AssetDatabase.ImportAsset(editable.File.Path, ImportAssetOptions.ForceSynchronousImport);
+            string original = File.ReadAllText(editable.File.Path);
+            object previous = editable.Value;
+            var changed = (AbilityDefinition)EconomyResources.ReadValue(editable);
+            changed.CoinsPrice++;
+            Task save;
+            using (var held = File.Open(editable.File.Path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                save = EconomyResources.WriteAsync(editable, changed, original);
+                double until = EditorApplication.timeSinceStartup + 0.15;
+                while (EditorApplication.timeSinceStartup < until) yield return null;
+                Assert.That(save.IsCompleted, Is.False, "The Editor can advance while the worker waits for file access.");
+                Assert.That(editable.Value, Is.SameAs(previous));
+                Assert.That(File.ReadAllText(editable.File.Path), Is.EqualTo(original));
+            }
+            yield return Complete(save);
+            Assert.That(((AbilityDefinition)EconomyResources.ReadValue(editable)).CoinsPrice, Is.EqualTo(changed.CoinsPrice));
+            Assert.That(((AbilityDefinition)EconomyResources.ReadValue(EconomyResources.ReadFile(editable.File.Path))).CoinsPrice,
+                Is.EqualTo(changed.CoinsPrice));
+            Assert.That(Directory.GetFiles(_folder, "*.tmp"), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator PersistentFileLockPreservesTheOriginalAndUnsavedWindow()
+        {
+            var source = EconomyResources.ReadAll().Values.First(entry => EconomyResources.ValueType(entry.Key) == typeof(AbilityDefinition));
+            var editable = AtPath(source, _folder + "/Ability.rc");
+            yield return Complete(EconomyResources.WriteAsync(editable, EconomyResources.ReadValue(editable)));
+            AssetDatabase.ImportAsset(editable.File.Path, ImportAssetOptions.ForceSynchronousImport);
+            string original = File.ReadAllText(editable.File.Path);
+            object previous = editable.Value;
+            var window = ScriptableObject.CreateInstance<EconomyConfigWindow>();
+            try
+            {
+                Field("_entries").SetValue(window, new Dictionary<string, RemoteConfigEntry> { [editable.Key] = editable });
+                Invoke(window, "Select", editable.Key);
+                var draft = (EconomyConfigWindow.EditableValue)Field("_draft").GetValue(window);
+                ((AbilityDefinition)draft.Value).CoinsPrice++;
+                typeof(EditorWindow).GetProperty("hasUnsavedChanges")!.SetValue(window, true);
+                using var held = File.Open(editable.File.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var save = (Task)Invoke(window, "SaveResourceAsync", CancellationToken.None);
+                while (!save.IsCompleted) yield return null;
+                Assert.Throws<IOException>(() => save.GetAwaiter().GetResult());
+                Assert.Throws<IOException>(window.SaveChanges, "Native close must receive the failure instead of discarding the draft.");
+                Assert.That(window.hasUnsavedChanges, Is.True);
+                Assert.That(editable.Value, Is.SameAs(previous));
+                Assert.That(File.ReadAllText(editable.File.Path), Is.EqualTo(original));
+                Assert.That(Directory.GetFiles(_folder, "*.tmp"), Is.Empty);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(window); }
+        }
+
+        [UnityTest]
+        public IEnumerator AtomicRetryRejectsAnExternalEdit()
+        {
+            var source = EconomyResources.ReadAll().Values.First(entry => EconomyResources.ValueType(entry.Key) == typeof(AbilityDefinition));
+            var editable = AtPath(source, _folder + "/Ability.rc");
+            yield return Complete(EconomyResources.WriteAsync(editable, EconomyResources.ReadValue(editable)));
+            string original = File.ReadAllText(editable.File.Path);
+            object previous = editable.Value;
+            var changed = (AbilityDefinition)EconomyResources.ReadValue(editable);
+            changed.CoinsPrice++;
+            using var held = File.Open(editable.File.Path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Write);
+            Task save = EconomyResources.WriteAsync(editable, changed, original);
+            double until = EditorApplication.timeSinceStartup + 0.08;
+            while (EditorApplication.timeSinceStartup < until) yield return null;
+            Assert.That(save.IsCompleted, Is.False);
+            File.AppendAllText(editable.File.Path, "\n");
+            while (!save.IsCompleted) yield return null;
+            Assert.Throws<InvalidOperationException>(() => save.GetAwaiter().GetResult());
+            Assert.That(File.ReadAllText(editable.File.Path), Is.EqualTo(original + "\n"));
+            Assert.That(editable.Value, Is.SameAs(previous));
+            Assert.That(Directory.GetFiles(_folder, "*.tmp"), Is.Empty);
+        }
+
+        [UnityTest]
+        public IEnumerator PublicationPlanIncludesOnlyTheNewDomainAndManifest()
         {
             var local = EconomyResources.ReadAll();
             var remote = Snapshot(local);
@@ -218,7 +303,7 @@ namespace Golfie.Tests
             ability.File.Path = _folder + "/AbilityV2.rc";
             var abilityValue = (AbilityDefinition)EconomyResources.ReadValue(ability);
             abilityValue.CoinsPrice++;
-            EconomyResources.Write(ability, abilityValue);
+            yield return Complete(EconomyResources.WriteAsync(ability, abilityValue));
             local.Add(ability.Key, ability);
 
             var manifestSource = local[SaveKeys.ConfigVersion(definition.Version)];
@@ -226,7 +311,7 @@ namespace Golfie.Tests
             manifest.File.Path = _folder + "/ManifestNext.rc";
             var manifestValue = (EconomyManifest)EconomyResources.ReadValue(manifest);
             manifestValue.Abilities[0] = ability.Key;
-            EconomyResources.Write(manifest, manifestValue);
+            yield return Complete(EconomyResources.WriteAsync(manifest, manifestValue));
             local.Add(manifest.Key, manifest);
 
             var plan = EconomyResources.PlanPublish(local, remote, manifestValue.Version);
@@ -249,8 +334,8 @@ namespace Golfie.Tests
             Assert.That(error.Message, Does.Contain("Fork"));
         }
 
-        [Test]
-        public void PullRefusesToOverwriteAFileChangedAfterItsPreview()
+        [UnityTest]
+        public IEnumerator PullRefusesToOverwriteAFileChangedAfterItsPreview()
         {
             var local = EconomyResources.ReadAll();
             var remote = Snapshot(local);
@@ -258,13 +343,15 @@ namespace Golfie.Tests
             var changed = AtPath(local[key], _folder + "/Ability.rc");
             var value = (AbilityDefinition)EconomyResources.ReadValue(changed);
             value.CoinsPrice++;
-            EconomyResources.Write(changed, value);
+            yield return Complete(EconomyResources.WriteAsync(changed, value));
             local[key] = changed;
             var plan = EconomyResources.PlanPull(local, remote);
             Assert.That(plan.Changes.Select(entry => entry.Key), Is.EqualTo(new[] { key }));
             File.AppendAllText(changed.File.Path, "\n");
             string externalEdit = File.ReadAllText(changed.File.Path);
-            Assert.Throws<InvalidOperationException>(() => EconomyResources.ApplyPull(plan));
+            Task pull = EconomyResources.ApplyPullAsync(plan);
+            while (!pull.IsCompleted) yield return null;
+            Assert.Throws<InvalidOperationException>(() => pull.GetAwaiter().GetResult());
             Assert.That(File.ReadAllText(changed.File.Path), Is.EqualTo(externalEdit));
         }
 
@@ -308,6 +395,12 @@ namespace Golfie.Tests
         private static Dictionary<string, JToken> Snapshot(IReadOnlyDictionary<string, RemoteConfigEntry> entries) =>
             entries.ToDictionary(pair => pair.Key, pair => EconomyResources.Token(pair.Value.Value).DeepClone(), StringComparer.Ordinal);
 
+        private static IEnumerator Complete(Task task)
+        {
+            while (!task.IsCompleted) yield return null;
+            task.GetAwaiter().GetResult();
+        }
+
         private static RemoteConfigEntry AtPath(RemoteConfigEntry source, string path)
         {
             var file = new RemoteConfigFile { Path = path, Entries = new List<RemoteConfigEntry>() };
@@ -317,7 +410,7 @@ namespace Golfie.Tests
         }
 
         private static FieldInfo Field(string name) => typeof(EconomyConfigWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
-        private static void Invoke(EconomyConfigWindow window, string name, params object[] values) =>
+        private static object Invoke(EconomyConfigWindow window, string name, params object[] values) =>
             typeof(EconomyConfigWindow).GetMethod(name, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, values);
     }
 }

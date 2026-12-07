@@ -122,6 +122,12 @@ namespace Golfie.Economy.Tests
         public IEnumerator UnpricedPacksRemainVisibleAndCannotSubmitUntilARealQuoteArrives()
         {
             Configure(AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Data/Config/EconomyConfig.asset"));
+            var starter = Save.Session.Definition.Catalogs.SelectMany(catalog => catalog.Offers)
+                .Single(offer => offer.CatalogListingId == "starter_pack");
+            Assert.That(ServiceProvider.Economy.IsOfferOpen(starter), Is.False);
+            int firstWinTime = checked((int)(Save.EstimatedServerUnixTime - SaveKeys.FirstWinEpoch.ToUnixTimeSeconds()));
+            Save.Confirm((SaveKeys.FirstWinTime(starter.Window.FirstWinCourseId), firstWinTime));
+            Assert.That(ServiceProvider.Economy.IsOfferOpen(starter), Is.True);
             var loading = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             var iap = new QuotedStore { Price = null, Loading = loading.Task };
             ServiceProvider.Iap = iap;

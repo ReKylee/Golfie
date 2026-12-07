@@ -4,6 +4,7 @@ using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Unity.Services.RemoteConfig.Editor.Authoring.Core.Model;
+using UnityEditor;
 
 namespace Golfie.Editor.Economy
 {
@@ -83,7 +84,12 @@ namespace Golfie.Editor.Economy
                 Directory.CreateDirectory(Path.GetDirectoryName(entry.File.Path)!);
                 string temporary = entry.File.Path + ".tmp";
                 File.WriteAllText(temporary, json);
-                if (File.Exists(entry.File.Path)) File.Replace(temporary, entry.File.Path, null);
+                if (File.Exists(entry.File.Path))
+                {
+                    // Native importers can retain handles after a synchronous import.
+                    AssetDatabase.ReleaseCachedFileHandles();
+                    File.Replace(temporary, entry.File.Path, null);
+                }
                 else File.Move(temporary, entry.File.Path);
             }
             catch

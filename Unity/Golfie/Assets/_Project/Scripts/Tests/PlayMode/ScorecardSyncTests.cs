@@ -31,8 +31,16 @@ namespace Golfie.Economy.Tests
             while (!home.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(home.IsReady, Is.True);
 
-            home.Practice(course);
-            var scorecard = Object.FindAnyObjectByType<Scorecard>();
+            // Follow the native map transition so the Iris parent is active before Practice runs.
+            home.PlayLevel(0);
+            Scorecard scorecard = null;
+            deadline = Time.realtimeSinceStartup + 5f;
+            while (!scorecard && Time.realtimeSinceStartup < deadline)
+            {
+                scorecard = Object.FindAnyObjectByType<Scorecard>();
+                yield return null;
+            }
+            Assert.That(scorecard, Is.Not.Null, "Selecting the course must open its Scorecard.");
             var group = Field<CanvasGroup>(scorecard, "group");
             deadline = Time.realtimeSinceStartup + 3f;
             while (!group.interactable && Time.realtimeSinceStartup < deadline) yield return null;

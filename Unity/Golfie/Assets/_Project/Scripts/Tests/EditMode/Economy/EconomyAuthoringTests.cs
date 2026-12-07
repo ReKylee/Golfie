@@ -95,6 +95,8 @@ namespace Golfie.Tests
             var editable = AtPath(source, _folder + "/Catalog.rc");
             EconomyResources.Write(editable, EconomyResources.ReadValue(editable));
             AssetDatabase.ImportAsset(editable.File.Path, ImportAssetOptions.ForceSynchronousImport);
+            Assert.That(AssetDatabase.LoadMainAssetAtPath(editable.File.Path), Is.Not.Null);
+            string assetGuid = AssetDatabase.AssetPathToGUID(editable.File.Path);
             var window = ScriptableObject.CreateInstance<EconomyConfigWindow>();
             try
             {
@@ -114,6 +116,14 @@ namespace Golfie.Tests
                 Invoke(window, "SaveResource");
                 var saved = (CatalogDefinition)EconomyResources.ReadValue(EconomyResources.ReadFile(editable.File.Path));
                 Assert.That(saved.Items[itemIndex].Grants[grantIndex].Amount, Is.EqualTo(expected));
+                AssetDatabase.ImportAsset(editable.File.Path, ImportAssetOptions.ForceSynchronousImport);
+                Assert.That(AssetDatabase.LoadMainAssetAtPath(editable.File.Path), Is.Not.Null);
+                amount.ValueEntry.WeakSmartValue = expected + 1;
+                tree.ApplyChanges();
+                Invoke(window, "SaveResource");
+                saved = (CatalogDefinition)EconomyResources.ReadValue(EconomyResources.ReadFile(editable.File.Path));
+                Assert.That(saved.Items[itemIndex].Grants[grantIndex].Amount, Is.EqualTo(expected + 1));
+                Assert.That(AssetDatabase.AssetPathToGUID(editable.File.Path), Is.EqualTo(assetGuid));
                 Assert.That(File.ReadAllText(source.File.Path), Is.EqualTo(originalText));
             }
             finally { UnityEngine.Object.DestroyImmediate(window); }

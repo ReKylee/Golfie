@@ -14,6 +14,7 @@ namespace Golfie.Save
         {
             if (command == null || !Guid.TryParseExact(command.Id, "N", out _))
                 throw new ArgumentException("A command needs a stable request ID.", nameof(command));
+            command = PlayerSave.Copy(command);
             await _gate.WaitAsync();
             try
             {
@@ -26,9 +27,7 @@ namespace Golfie.Save
                 if (command.Kind == CommandKind.Win && _data.Attempt?.Id != command.AttemptId)
                     return Result(command.Id, CommandStatus.Rejected, "This round is not active.");
 
-                var next = _data.Clone();
-                next.Pending.Add(PlayerSave.Copy(command));
-                Commit(next);
+                await CommitAsync(next => next.Pending.Add(command));
                 if (!IsOnline) return Result(command.Id, CommandStatus.Pending);
                 var batch = await FlushCoreAsync();
                 // Submit starts with an empty queue, so its response contains only this command.
@@ -41,7 +40,7 @@ namespace Golfie.Save
                 _online = false;
                 return Result(command.Id, CommandStatus.Pending, "The command is saved for retry.");
             }
-            finally { _gate.Release(); StatusChanged?.Invoke(); }
+            finally { ReleaseGate(); }
         }
 
         public async Task FlushAsync()
@@ -51,15 +50,11 @@ namespace Golfie.Save
             {
                 CheckIdentity();
                 if (NeedsReview)
-                {
-                    var next = _data.Clone();
-                    next.Conflict = null;
-                    Commit(next);
-                }
+                    await CommitAsync(next => next.Conflict = null);
                 await FlushCoreAsync();
             }
             catch (Exception error) when (IsServiceFailure(error)) { _online = false; throw; }
-            finally { _gate.Release(); StatusChanged?.Invoke(); }
+            finally { ReleaseGate(); }
         }
 
         private async Task<BatchResult> FlushCoreAsync()
@@ -74,24 +69,25 @@ namespace Golfie.Save
                 bool createdHere = _data.InFlight == null;
                 if (createdHere)
                 {
-                    // A retained online round and an offline permit can use different rules versions.
-                    var first = _data.Pending[0];
-                    int count = 1;
-                    if (first.Kind == CommandKind.OfflineWin)
-                        while (count < _data.Pending.Count && count < EconomyLimits.BatchCommands &&
-                            _data.Pending[count].Kind == CommandKind.OfflineWin &&
-                            _data.Pending[count].AttemptId == first.AttemptId &&
-                            _data.Pending[count].RulesVersion == first.RulesVersion) count++;
-                    var commands = new GameCommand[count];
-                    for (int i = 0; i < count; i++) commands[i] = PlayerSave.Copy(_data.Pending[i]);
-                    var next = _data.Clone();
-                    next.InFlight = new ExecuteBatchRequest
+                    await CommitAsync(next =>
                     {
-                        BatchId = Guid.NewGuid().ToString("N"),
-                        ExpectedRevision = _data.Revision,
-                        Commands = commands
-                    };
-                    Commit(next);
+                        // A retained online round and an offline permit can use different rules versions.
+                        var first = next.Pending[0];
+                        int count = 1;
+                        if (first.Kind == CommandKind.OfflineWin)
+                            while (count < next.Pending.Count && count < EconomyLimits.BatchCommands &&
+                                next.Pending[count].Kind == CommandKind.OfflineWin &&
+                                next.Pending[count].AttemptId == first.AttemptId &&
+                                next.Pending[count].RulesVersion == first.RulesVersion) count++;
+                        var commands = new GameCommand[count];
+                        for (int i = 0; i < count; i++) commands[i] = PlayerSave.Copy(next.Pending[i]);
+                        next.InFlight = new ExecuteBatchRequest
+                        {
+                            BatchId = Guid.NewGuid().ToString("N"),
+                            ExpectedRevision = next.Revision,
+                            Commands = commands
+                        };
+                    });
                 }
                 var pending = _data.InFlight;
                 string fingerprint = RequestFingerprint.Batch(_data.Session.ProfileKey, pending);
@@ -99,7 +95,7 @@ namespace Golfie.Save
                 if (previous != null)
                 {
                     last = previous;
-                    Acknowledge(pending, previous);
+                    await AcknowledgeAsync(pending, previous);
                     continue;
                 }
 
@@ -110,10 +106,11 @@ namespace Golfie.Save
                     // Only a new batch is known not to have reached Cloud Code. An earlier send may have committed.
                     if (createdHere && !pending.Commands.Any(IsResultClaim))
                     {
-                        var next = _data.Clone();
-                        next.RemoveAcknowledged(pending);
-                        next.InFlight = null;
-                        Commit(next);
+                        await CommitAsync(next =>
+                        {
+                            next.RemoveAcknowledged(pending);
+                            next.InFlight = null;
+                        });
                     }
                     throw;
                 }
@@ -138,40 +135,39 @@ namespace Golfie.Save
                     previous = FindBatch(pending.BatchId, fingerprint);
                     if (previous != null)
                     {
-                        Acknowledge(pending, previous);
+                        await AcknowledgeAsync(pending, previous);
                         last = previous;
                         continue;
                     }
-                    var next = _data.Clone();
                     // Spending never gets a new request ID after a conflict.
-                    if (rebases++ == 0 && next.CanRebaseResults(pending))
+                    if (rebases++ == 0 && _data.CanRebaseResults(pending))
                     {
-                        next.InFlight = null;
-                        Commit(next);
+                        await CommitAsync(next => next.InFlight = null);
                         continue;
                     }
-                    next.Conflict = "Progress changed on another device. Review the pending change.";
-                    Commit(next);
+                    await CommitAsync(next =>
+                        next.Conflict = "Progress changed on another device. Review the pending change.");
                     break;
                 }
 
                 if (response.Status != CommandStatus.Applied)
                 {
-                    var next = _data.Clone();
-                    if (pending.Commands.Any(IsResultClaim))
-                        next.Conflict = response.Reason ?? "This result could not be accepted. Review it before continuing.";
-                    else
+                    await CommitAsync(next =>
                     {
-                        next.RemoveAcknowledged(pending);
-                        next.InFlight = null;
-                    }
-                    Commit(next);
+                        if (pending.Commands.Any(IsResultClaim))
+                            next.Conflict = response.Reason ?? "This result could not be accepted. Review it before continuing.";
+                        else
+                        {
+                            next.RemoveAcknowledged(pending);
+                            next.InFlight = null;
+                        }
+                    });
                     break;
                 }
 
                 if (response.Revision > _data.Revision + 1)
                     await RefreshCoreAsync();
-                Acknowledge(pending, response);
+                await AcknowledgeAsync(pending, response);
             }
             return last;
         }
@@ -184,13 +180,11 @@ namespace Golfie.Save
             return batch.Result;
         }
 
-        private void Acknowledge(ExecuteBatchRequest request, BatchResult response)
+        private async Task AcknowledgeAsync(ExecuteBatchRequest request, BatchResult response)
         {
-            var next = _data.Clone();
-            next.Acknowledge(request, response);
-            Commit(next);
-            ProgressChanged?.Invoke();
-            CommandsApplied?.Invoke(request.Commands, response);
+            await CommitAsync(next => next.Acknowledge(request, response));
+            if (CanPublish) ProgressChanged?.Invoke();
+            if (CanPublish) CommandsApplied?.Invoke(request.Commands, response);
         }
 
         private static bool IsResultClaim(GameCommand command) =>

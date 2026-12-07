@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using Golfie.Contracts;
 using Golfie.Save;
@@ -25,7 +26,7 @@ namespace Golfie.Tests
         private IAuthenticationService _auth;
         private string _previousProfile, _previousPlayer, _testProfile, _testPlayer, _directory, _path;
         private bool _previousSignedIn, _switched;
-        private int _proofRequests;
+        private int _proofRequests, _callerThread;
         private UnitySaveService _save;
 
         [UnitySetUp]
@@ -33,6 +34,7 @@ namespace Golfie.Tests
 
         private async Task ConnectAsync()
         {
+            _callerThread = Thread.CurrentThread.ManagedThreadId;
             Assert.That(UnityEngine.Object.FindAnyObjectByType<Bootstrap>(), Is.Null,
                 "Run this explicit fixture in an empty test scene without Bootstrap.");
             if (UnityServices.State != ServicesInitializationState.Initialized)
@@ -56,7 +58,7 @@ namespace Golfie.Tests
             _path = Path.Combine(_directory, "cloudsave-v6",
                 RequestFingerprint.AccountId(Environment + "/" + _testPlayer) + ".json");
             _proofRequests = 0;
-            _save = CreateSave();
+            _save = await CreateSaveAsync();
             await _save.OpenSessionAsync();
         }
 
@@ -77,7 +79,7 @@ namespace Golfie.Tests
             };
             saved.Write(_path);
             string fingerprint = RequestFingerprint.Batch(saved.Session.ProfileKey, saved.InFlight);
-            _save = CreateSave();
+            _save = await CreateSaveAsync();
 
             await ExpectProofFailure(_save.FlushAsync());
 
@@ -101,7 +103,7 @@ namespace Golfie.Tests
             // Exercise the stricter client path without changing the development server's policy.
             before.Session.RequiresIntegrity = true;
             before.Write(_path);
-            _save = CreateSave();
+            _save = await CreateSaveAsync();
             await _save.RefreshAsync();
 
             await ExpectProofFailure(_save.SubmitAsync(Command(_save.Session.Definition.Version)));
@@ -139,8 +141,14 @@ namespace Golfie.Tests
             Assert.That(restored.InFlight, Is.Null);
         }
 
-        private UnitySaveService CreateSave() => new(_directory, Environment, _testPlayer, _ =>
+        private Task<UnitySaveService> CreateSaveAsync() => UnitySaveService.CreateAsync(_directory, Environment, _testPlayer, _ =>
         {
+            Assert.That(Thread.CurrentThread.ManagedThreadId, Is.EqualTo(_callerThread),
+                "Device-proof acquisition must stay on the Unity caller context.");
+            var durable = PlayerSave.Read(_path, Environment, _testPlayer);
+            Assert.That(durable.InFlight, Is.Not.Null, "Persist the exact batch before requesting proof or sending it.");
+            Assert.That(durable.Pending.Count, Is.GreaterThanOrEqualTo(durable.InFlight.Commands.Length));
+            Assert.That(_save.IsSyncing, Is.True);
             _proofRequests++;
             return Task.FromException<string>(new ProofUnavailableException());
         });

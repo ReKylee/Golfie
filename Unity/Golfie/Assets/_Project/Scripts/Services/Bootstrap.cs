@@ -37,6 +37,10 @@ namespace Golfie.Services
         private PlayIntegrity _integrity;
         private UnitySaveService _save;
         private UnityIapService _iap;
+        private AsyncOperation _sceneLoad;
+        private Task<bool> _binding;
+        private string _bindingPlayerId;
+        private int _bindingGeneration;
         private bool _gameOpen, _refreshing, _destroyed;
         private float _nextRetry, _retryDelay = 5f;
 
@@ -85,12 +89,20 @@ namespace Golfie.Services
             _account = new UnityAccount(environment, CanSwitchAccount, PrepareAccountSwitchAsync);
             _account.IdentityChanged += ApplyIdentity;
             ServiceProvider.Account = _account;
-            BindPlayer("offline");
+            var local = BindPlayerAsync("offline");
+            while (!local.IsCompleted) yield return null;
+            if (local.IsFaulted)
+            {
+                Debug.LogException(local.Exception.GetBaseException(), this);
+                yield break;
+            }
+            if (_destroyed) yield break;
 
             var connection = _account.ConnectAsync();
             float deadline = Time.realtimeSinceStartup + 3f;
-            while (!connection.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
-            OpenGame();
+            while ((!connection.IsCompleted || _binding?.IsCompleted == false) &&
+                Time.realtimeSinceStartup < deadline) yield return null;
+            yield return OpenGame();
             RefreshAccount(true);
 
             var tick = new WaitForSecondsRealtime(5f);
@@ -106,9 +118,26 @@ namespace Golfie.Services
             }
         }
 
-        private void BindPlayer(string playerId)
+        private Task<bool> BindPlayerAsync(string playerId)
         {
-            var next = new UnitySaveService(Application.persistentDataPath, environment, playerId, _integrity.RequestAsync);
+            if (_bindingPlayerId == playerId && _binding?.IsCompleted == false) return _binding;
+            if (_save?.PlayerId == playerId) return Task.FromResult(true);
+            _bindingPlayerId = playerId;
+            return _binding = BindPlayerCoreAsync(playerId, ++_bindingGeneration);
+        }
+
+        private async Task<bool> BindPlayerCoreAsync(string playerId, int generation)
+        {
+            // Capture Unity-owned values before the file and DTO work leaves the main thread.
+            var next = await UnitySaveService.CreateAsync(Application.persistentDataPath,
+                environment, playerId, _integrity.RequestAsync);
+            // Let the current scene finish binding its services before changing their owner.
+            if (IsCurrentBinding(playerId, generation) && _sceneLoad is { isDone: false }) await _sceneLoad;
+            if (!IsCurrentBinding(playerId, generation))
+            {
+                next.Dispose();
+                return false;
+            }
             var economy = new EconomyService(_config, courses, next);
             _iap?.Dispose();
             ServiceProvider.Economy?.Dispose();
@@ -122,14 +151,20 @@ namespace Golfie.Services
             catch (Exception error) { Debug.LogWarning($"Store initialization unavailable ({error.GetType().Name})."); }
             next.SessionChanged += RecordAssignment;
             next.CommandsApplied += _analytics.RecordCommands;
+            if (_gameOpen) await OpenGame();
+            return true;
         }
+
+        private bool IsCurrentBinding(string playerId, int generation) =>
+            !_destroyed && generation == _bindingGeneration &&
+            (playerId == "offline" || _account.PlayerId == playerId);
 
         private void RecordAssignment()
         {
             if (_save.Session != null) _analytics.RecordAssignment(_save.Session);
         }
 
-        private void ApplyIdentity()
+        private async void ApplyIdentity()
         {
             if (_destroyed) return;
             string playerId = _account.PlayerId;
@@ -146,18 +181,23 @@ namespace Golfie.Services
                 return;
             }
             _analytics.Suspend();
-            BindPlayer(playerId);
-            if (_gameOpen) OpenGame();
+            _save?.SetSuspended(true);
+            try { await BindPlayerAsync(playerId); }
+            catch (Exception error)
+            {
+                if (!_destroyed)
+                    Debug.LogWarning($"Saved progress unavailable ({error.GetType().Name}).");
+            }
         }
 
-        private void OpenGame()
+        private AsyncOperation OpenGame()
         {
             _gameOpen = true;
             ServiceProvider.Settings.RestoreVolumes(mixer);
-            SceneManager.LoadScene("Game");
+            return _sceneLoad = SceneManager.LoadSceneAsync("Game");
         }
 
-        private bool CanSwitchAccount() => !_refreshing && _save != null &&
+        private bool CanSwitchAccount() => !_refreshing && _binding?.IsCompleted != false && _save != null &&
             !_save.IsSyncing && _save.PendingCount == 0 &&
             _save.ActiveAttempt == null && ServiceProvider.Iap?.IsBusy != true;
 
@@ -179,6 +219,7 @@ namespace Golfie.Services
             try
             {
                 if (!await _account.ConnectAsync() || _destroyed) return;
+                if (!await BindPlayerAsync(_account.PlayerId) || _destroyed) return;
                 var save = _save;
                 _analytics.Bind(_account.PlayerId);
                 if (save.PlayerId != _account.PlayerId) return;
@@ -188,18 +229,22 @@ namespace Golfie.Services
                 if (save.PendingCount > 0 && !save.NeedsReview) await save.FlushAsync();
                 if (_destroyed || !ReferenceEquals(save, _save)) return;
                 await ServiceProvider.Economy.PrepareOfflineAsync();
+                if (_destroyed || !ReferenceEquals(save, _save)) return;
                 succeeded = true;
                 RestorePurchases(_iap);
             }
             catch (Exception error)
             {
-                Debug.LogWarning($"Cloud sync unavailable ({error.GetType().Name}).");
+                if (!_destroyed) Debug.LogWarning($"Cloud sync unavailable ({error.GetType().Name}).");
             }
             finally
             {
                 _refreshing = false;
-                _retryDelay = succeeded ? 5f : Mathf.Min(_retryDelay * 2f, 120f);
-                _nextRetry = Time.realtimeSinceStartup + _retryDelay;
+                if (!_destroyed)
+                {
+                    _retryDelay = succeeded ? 5f : Mathf.Min(_retryDelay * 2f, 120f);
+                    _nextRetry = Time.realtimeSinceStartup + _retryDelay;
+                }
             }
         }
 

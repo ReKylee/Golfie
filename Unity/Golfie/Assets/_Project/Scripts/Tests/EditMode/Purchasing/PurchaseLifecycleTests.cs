@@ -24,9 +24,9 @@ namespace Golfie.Economy.Tests
         private UnityIapService _iap;
 
         [SetUp]
-        public void SetUp()
+        public async Task SetUp()
         {
-            _save = new UnitySaveService(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")),
+            _save = await UnitySaveService.CreateAsync(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")),
                 "development", "offline", _ => Task.FromResult("unused"));
             _iap = new UnityIapService(_save, new PlayIntegrity(1234));
             Set("_purchaseProfile", CurrentProfile);

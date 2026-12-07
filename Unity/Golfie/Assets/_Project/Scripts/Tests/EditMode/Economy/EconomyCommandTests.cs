@@ -278,15 +278,16 @@ namespace Golfie.Economy.Tests
             public Task OpenSessionAsync() => throw new NotSupportedException();
             public Task RefreshAsync() => throw new NotSupportedException();
             public Task FlushAsync() => throw new NotSupportedException();
-            public CommandResult BeginOffline(string courseId)
+            public Task<CommandResult> BeginOfflineAsync(string courseId)
             {
                 OfflineCourseId = courseId;
-                return new CommandResult { Status = CommandStatus.Applied };
+                return Task.FromResult(new CommandResult { Status = CommandStatus.Applied });
             }
-            public CommandResult CompleteOffline(GameCommand command) => throw new NotSupportedException();
-            public CommandResult AbandonOffline() => AbandonResult ?? throw new NotSupportedException();
+            public Task<CommandResult> CompleteOfflineAsync(GameCommand command) => throw new NotSupportedException();
+            public Task<CommandResult> AbandonOfflineAsync() =>
+                Task.FromResult(AbandonResult ?? throw new NotSupportedException());
             public CommandResult AbandonResult { get; set; }
-            public void DiscardPending() => throw new NotSupportedException();
+            public Task DiscardPendingAsync() => throw new NotSupportedException();
             public void Dispose() { }
         }
     }

@@ -92,7 +92,8 @@ namespace Golfie.UI
             _busy = true;
             try
             {
-                if (_reviewedConflict != null && _reviewedConflict == Conflict) _save.DiscardPending();
+                if (_reviewedConflict != null && _reviewedConflict == Conflict)
+                    await _save.DiscardPendingAsync();
                 _reviewedConflict = null;
                 Refresh();
                 if (ServiceProvider.Account != null && !await ServiceProvider.Account.ConnectAsync()) return;

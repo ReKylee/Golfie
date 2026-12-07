@@ -28,9 +28,9 @@ namespace Golfie.Save
         Task RefreshAsync();
         Task<CommandResult> SubmitAsync(GameCommand command);
         Task FlushAsync();
-        CommandResult BeginOffline(string courseId);
-        CommandResult CompleteOffline(GameCommand command);
-        CommandResult AbandonOffline();
-        void DiscardPending();
+        Task<CommandResult> BeginOfflineAsync(string courseId);
+        Task<CommandResult> CompleteOfflineAsync(GameCommand command);
+        Task<CommandResult> AbandonOfflineAsync();
+        Task DiscardPendingAsync();
     }
 }

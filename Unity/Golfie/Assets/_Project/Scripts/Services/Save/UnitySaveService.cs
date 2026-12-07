@@ -21,6 +21,7 @@ namespace Golfie.Save
     /// <summary>
     /// Reads protected Cloud Save data directly and persists unconfirmed commands before sending them.
     /// </summary>
+    /// <remarks>Call instance operations on Unity's main thread; detached cache work runs on a worker.</remarks>
     public sealed partial class UnitySaveService : ISaveService
     {
         private readonly string _path;
@@ -28,7 +29,7 @@ namespace Golfie.Save
         private readonly SemaphoreSlim _gate = new(1, 1);
         private PlayerSave _data;
         private SessionInfo _sessionView;
-        private bool _online, _disposed, _suspended;
+        private bool _online, _disposed, _suspended, _changedWhileSuspended;
         private Dictionary<string, ProcessedBatch> _batches = new(StringComparer.Ordinal);
         private HashSet<string> _readKeys;
         private int _nextOfflineSlot;
@@ -58,14 +59,21 @@ namespace Golfie.Save
         public event Action SessionChanged;
         public event Action<GameCommand[], BatchResult> CommandsApplied;
 
-        public UnitySaveService(string directory, string environment, string playerId,
+        public static Task<UnitySaveService> CreateAsync(string directory, string environment, string playerId,
             Func<string, Task<string>> integrity)
         {
             if (string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException(nameof(playerId));
-            _integrity = integrity ?? throw new ArgumentNullException(nameof(integrity));
-            _path = Path.Combine(directory, "cloudsave-v6",
+            if (integrity == null) throw new ArgumentNullException(nameof(integrity));
+            string path = Path.Combine(directory, "cloudsave-v6",
                 RequestFingerprint.AccountId(environment + "/" + playerId) + ".json");
-            _data = PlayerSave.Read(_path, environment, playerId);
+            return Task.Run(() => new UnitySaveService(path, integrity, PlayerSave.Read(path, environment, playerId)));
+        }
+
+        private UnitySaveService(string path, Func<string, Task<string>> integrity, PlayerSave data)
+        {
+            _path = path;
+            _integrity = integrity;
+            _data = data;
             _sessionView = PlayerSave.Copy(_data.Session);
             _readKeys = ReadKeys(_data.Session);
             _nextOfflineSlot = NextOfflineSlot(_data);
@@ -105,7 +113,7 @@ namespace Golfie.Save
                 _online = false;
                 throw;
             }
-            finally { _gate.Release(); StatusChanged?.Invoke(); }
+            finally { ReleaseGate(); }
         }
 
         public async Task RefreshAsync()
@@ -113,14 +121,23 @@ namespace Golfie.Save
             await _gate.WaitAsync();
             try { await RefreshCoreAsync(); }
             catch (Exception error) when (IsServiceFailure(error)) { _online = false; throw; }
-            finally { _gate.Release(); StatusChanged?.Invoke(); }
+            finally { ReleaseGate(); }
         }
 
         private async Task RefreshCoreAsync(SessionInfo session = null)
         {
             CheckIdentity();
-            if (session != null) _data.RetainLocalDefinitions(session);
-            var sessionKeys = session == null ? _readKeys : ReadKeys(session);
+            var sessionKeys = _readKeys;
+            if (session != null)
+            {
+                var current = _data;
+                sessionKeys = await Task.Run(() =>
+                {
+                    current.RetainLocalDefinitions(session);
+                    return ReadKeys(session);
+                });
+                CheckIdentity();
+            }
             var keys = _data.InFlight == null ? sessionKeys :
                 new HashSet<string>(sessionKeys) { SaveKeys.Batches.Name };
             var items = await ReadSnapshotAsync(keys);
@@ -131,27 +148,33 @@ namespace Golfie.Save
             if (revision < _data.Revision)
                 throw new InvalidDataException("Cloud Save returned an older revision.");
 
-            var next = _data.Clone();
-            next.Session = session ?? _data.Session;
-            next.Values = new Dictionary<string, int>(items.Count);
+            var values = new Dictionary<string, int>(items.Count);
             foreach (var pair in items)
             {
                 string key = pair.Key;
                 if (key == SaveKeys.Revision.Name || key == SaveKeys.Attempt.Name ||
                     key == SaveKeys.Offline.Name || key == SaveKeys.Batches.Name) continue;
-                next.Values.Add(key, pair.Value.Value.GetAs<int>());
+                values.Add(key, pair.Value.Value.GetAs<int>());
             }
-            next.Revision = revision;
-            next.Attempt = Read(SaveKeys.Attempt);
-            next.Offline = Read(SaveKeys.Offline);
+            var attempt = Read(SaveKeys.Attempt);
+            var offline = Read(SaveKeys.Offline);
             var history = Read(SaveKeys.Batches) ?? Array.Empty<ProcessedBatch>();
-            var batches = new Dictionary<string, ProcessedBatch>(history.Length, StringComparer.Ordinal);
-            foreach (var batch in history) batches.Add(batch.Id, batch);
-            Commit(next, sessionKeys);
+            Dictionary<string, ProcessedBatch> batches = null;
+            await CommitAsync(next =>
+            {
+                next.Session = session ?? next.Session;
+                next.Values = values;
+                next.Revision = revision;
+                next.Attempt = attempt;
+                next.Offline = offline;
+                batches = new Dictionary<string, ProcessedBatch>(history.Length, StringComparer.Ordinal);
+                foreach (var batch in history) batches.Add(batch.Id, batch);
+            }, sessionKeys);
+            CheckIdentity();
             _batches = batches;
             _online = true;
             if (session != null) SessionChanged?.Invoke();
-            ProgressChanged?.Invoke();
+            if (CanPublish) ProgressChanged?.Invoke();
         }
 
         private async Task<Dictionary<string, Item>> ReadSnapshotAsync(HashSet<string> keys)
@@ -237,18 +260,35 @@ namespace Golfie.Save
             }
         }
 
-        private void Commit(PlayerSave next, HashSet<string> sessionKeys = null)
+        private async Task CommitAsync(Action<PlayerSave> update, HashSet<string> sessionKeys = null)
         {
-            bool sessionChanged = !ReferenceEquals(next.Session, _data.Session);
-            if (sessionChanged) PlayerSave.ValidateDefinitions(next.Session);
-            var view = sessionChanged ? PlayerSave.Copy(next.Session) : _sessionView;
-            var keys = sessionChanged ? sessionKeys ?? ReadKeys(next.Session) : _readKeys;
-            int nextSlot = NextOfflineSlot(next);
-            next.Write(_path);
-            _data = next;
-            _sessionView = view;
-            _readKeys = keys;
-            _nextOfflineSlot = nextSlot;
+            CheckActive();
+            var current = _data;
+            var currentView = _sessionView;
+            var currentKeys = _readKeys;
+            // The gate owns the canonical snapshot. Workers only mutate its detached candidate.
+            var saved = await Task.Run(() =>
+            {
+                var next = current.Clone();
+                update(next);
+                bool sessionChanged = !ReferenceEquals(next.Session, current.Session);
+                if (sessionChanged) PlayerSave.ValidateDefinitions(next.Session);
+                var view = sessionChanged ? PlayerSave.Copy(next.Session) : currentView;
+                var keys = sessionChanged ? sessionKeys ?? ReadKeys(next.Session) : currentKeys;
+                int nextSlot = NextOfflineSlot(next);
+                next.Write(_path);
+                return (Data: next, View: view, Keys: keys, NextSlot: nextSlot);
+            });
+            if (_disposed) throw new ObjectDisposedException(nameof(UnitySaveService));
+            _data = saved.Data;
+            _sessionView = saved.View;
+            _readKeys = saved.Keys;
+            _nextOfflineSlot = saved.NextSlot;
+            if (_suspended)
+            {
+                _changedWhileSuspended = true;
+                throw new InvalidOperationException("An account switch is in progress.");
+            }
         }
 
         private bool Authorized => UnityServices.State == ServicesInitializationState.Initialized &&
@@ -257,15 +297,40 @@ namespace Golfie.Save
 
         private void CheckIdentity()
         {
+            CheckActive();
+            if (!Authorized) throw new InvalidOperationException("Connect this player's Unity account first.");
+        }
+
+        private void CheckActive()
+        {
             if (_disposed) throw new ObjectDisposedException(nameof(UnitySaveService));
             if (_suspended) throw new InvalidOperationException("An account switch is in progress.");
-            if (!Authorized) throw new InvalidOperationException("Connect this player's Unity account first.");
+        }
+
+        private bool CanPublish => !_disposed && !_suspended;
+
+        private void ReleaseGate()
+        {
+            _gate.Release();
+            if (CanPublish) StatusChanged?.Invoke();
         }
 
         public void SetSuspended(bool suspended)
         {
+            if (_disposed) return;
             _suspended = suspended;
-            StatusChanged?.Invoke();
+            if (suspended)
+            {
+                StatusChanged?.Invoke();
+                return;
+            }
+            if (_changedWhileSuspended)
+            {
+                _changedWhileSuspended = false;
+                SessionChanged?.Invoke();
+                if (CanPublish) ProgressChanged?.Invoke();
+            }
+            if (CanPublish) StatusChanged?.Invoke();
         }
 
         private static bool IsServiceFailure(Exception error) =>

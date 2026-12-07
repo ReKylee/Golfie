@@ -93,7 +93,7 @@ namespace Golfie.Economy
             var assigned = Config.FindCourse(courseId, version);
             if (assigned?.Approved != true) return Rejected("This course is unavailable for rewarded play.");
             if (!IsCourseUnlocked(assigned)) return Rejected("This course is locked.");
-            if (offline) return Task.FromResult(_save.BeginOffline(courseId));
+            if (offline) return _save.BeginOfflineAsync(courseId);
             var request = CurrentCommand(CommandKind.Begin);
             request.CourseId = courseId;
             return _save.SubmitAsync(request);
@@ -108,12 +108,12 @@ namespace Golfie.Economy
             request.CoinPickups = coinPickups;
             request.StickerBits = stickerBits;
             return _save.HasOfflineAttempt
-                ? Task.FromResult(_save.CompleteOffline(request)) : _save.SubmitAsync(request);
+                ? _save.CompleteOfflineAsync(request) : _save.SubmitAsync(request);
         }
 
         public Task<CommandResult> AbandonAsync()
         {
-            if (_save.HasOfflineAttempt) return Task.FromResult(_save.AbandonOffline());
+            if (_save.HasOfflineAttempt) return _save.AbandonOfflineAsync();
             var attempt = _save.ActiveAttempt;
             return attempt == null ? Rejected("There is no active round.") :
                 _save.SubmitAsync(RoundCommand(CommandKind.Abandon, attempt));

@@ -156,10 +156,13 @@ namespace Golfie.Economy.Tests
             public Task OpenSessionAsync() => Task.CompletedTask;
             public Task RefreshAsync() => Task.CompletedTask;
             public Task FlushAsync() => Task.CompletedTask;
-            public CommandResult BeginOffline(string courseId) => new() { Status = CommandStatus.Rejected };
-            public CommandResult CompleteOffline(GameCommand command) => new() { Status = CommandStatus.Rejected };
-            public CommandResult AbandonOffline() => new() { Status = CommandStatus.Rejected };
-            public void DiscardPending() { }
+            public Task<CommandResult> BeginOfflineAsync(string courseId) =>
+                Task.FromResult(new CommandResult { Status = CommandStatus.Rejected });
+            public Task<CommandResult> CompleteOfflineAsync(GameCommand command) =>
+                Task.FromResult(new CommandResult { Status = CommandStatus.Rejected });
+            public Task<CommandResult> AbandonOfflineAsync() =>
+                Task.FromResult(new CommandResult { Status = CommandStatus.Rejected });
+            public Task DiscardPendingAsync() => Task.CompletedTask;
             public void Dispose() => _values.Clear();
         }
     }

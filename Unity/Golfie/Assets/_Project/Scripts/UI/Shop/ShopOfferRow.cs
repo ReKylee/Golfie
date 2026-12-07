@@ -44,11 +44,12 @@ namespace Golfie.UI
 		internal bool Matches(OfferDefinition offer, string quote) =>
 			ReferenceEquals(Offer, offer) && USku == offer.USku && QuotedPrice == quote;
 
-		internal void ShowEligibility(bool eligible, bool owned)
+		internal void ShowEligibility(bool eligible, bool owned, string storeState)
 		{
-			string label = owned ? "Owned" : QuotedPrice;
+			bool quoted = !string.IsNullOrWhiteSpace(QuotedPrice);
+			string label = owned ? "Owned" : quoted ? QuotedPrice : storeState;
 			if (price.text != label) price.text = label;
-			buy.interactable = eligible;
+			buy.interactable = eligible && quoted;
 		}
 
 		private static string Describe(ItemDefinition item)

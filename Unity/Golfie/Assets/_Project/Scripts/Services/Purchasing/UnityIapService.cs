@@ -7,12 +7,18 @@ using Golfie.Save;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using UnityEngine.Purchasing;
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+using Unity.Profiling;
+#endif
 
 namespace Golfie.Purchasing
 {
     internal sealed partial class UnityIapService : IIapService
     {
         private const double MaxPriceAgeSeconds = 5 * 60;
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+        private static readonly ProfilerMarker CreateControllerMarker = new("Golfie.IAP.CreateController");
+#endif
         private readonly ISaveService _save;
         private readonly PlayIntegrity _integrity;
         private IAuthenticationService _auth;
@@ -39,7 +45,12 @@ namespace Golfie.Purchasing
             ClearStatus();
         }
 
-        private void OnDisconnected(string store, StoreConnectionFailureDescription failure) => Invalidate();
+        private void OnDisconnected(string store, StoreConnectionFailureDescription failure)
+        {
+            // Connect completes normally on failure; its callback is the only source of the native reason.
+            UnityEngine.Debug.LogWarning($"Store connection unavailable ({store}): {failure.Message}");
+            Invalidate();
+        }
         private void OnAccountChanged(string store) => Invalidate();
         private void ClearPrices(string store, List<Product> products) => _nativeIds = null;
 
@@ -77,6 +88,9 @@ namespace Golfie.Purchasing
 
             if (_controller == null)
             {
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+                using var marker = CreateControllerMarker.Auto();
+#endif
                 _profileKey = _save.Session.ProfileKey;
                 _auth = AuthenticationService.Instance;
                 _auth.SignedOut += Invalidate;
@@ -93,7 +107,8 @@ namespace Golfie.Purchasing
             RequireCurrentPlayer();
             var remote = new RemoteCatalogProvider();
             var result = await remote.FetchRemoteCatalog();
-            if (!result.Success) throw new InvalidOperationException("Could not load the Unity IAP Remote Catalog.");
+            if (!result.Success)
+                throw new InvalidOperationException("Could not load the Unity IAP Remote Catalog.", result.Exception);
             RequireCurrentRefresh(generation);
 
             // Include retired definitions so the native store can recover pending paid orders.
@@ -134,9 +149,9 @@ namespace Golfie.Purchasing
             var fetch = new TaskCompletionSource<List<Product>>(TaskCreationOptions.RunContinuationsAsynchronously);
             void Loaded(string store, List<Product> products) => fetch.TrySetResult(products);
             void Failed(string store, ProductFetchFailed failure) =>
-                fetch.TrySetException(new InvalidOperationException("Google Play could not load product prices."));
+                fetch.TrySetException(new InvalidOperationException($"Google Play could not load product prices: {failure.FailureReason}"));
             void Disconnected(string store, StoreConnectionFailureDescription failure) =>
-                fetch.TrySetException(new InvalidOperationException("Google Play disconnected."));
+                fetch.TrySetException(new InvalidOperationException($"Google Play disconnected: {failure.Message}"));
 
             _controller.OnProductsFetched += Loaded;
             _controller.OnProductsFetchFailed += Failed;

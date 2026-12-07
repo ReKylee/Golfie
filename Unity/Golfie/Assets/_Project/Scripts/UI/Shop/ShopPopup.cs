@@ -12,11 +12,20 @@ using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.UI;
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+using Unity.Profiling;
+#endif
 
 namespace Golfie.UI
 {
 	public sealed class ShopPopup : MonoBehaviour
 	{
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+		private static readonly ProfilerMarker OpenContentMarker = new("Golfie.Shop.OpenContent");
+		private static readonly ProfilerMarker OpenStoreMarker = new("Golfie.Shop.OpenStore");
+		private static readonly ProfilerMarker ItemsReadyMarker = new("Golfie.Shop.ItemsReady");
+		private static readonly ProfilerMarker CreateRowMarker = new("Golfie.Shop.CreateRow");
+#endif
 		[SerializeField, Required] private Popup popup;
 		[SerializeField, Required] private ShopOfferRow template;
 		[SerializeField, Required] private ScrollRect offers;
@@ -57,8 +66,14 @@ namespace Golfie.UI
 			_save.StatusChanged += SaveStatusChanged;
 			_iap.PurchaseDelivered += Delivered;
 			_iap.StatusChanged += StoreStatusChanged;
-			RefreshOffers(true);
-			LoadPrices();
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+			using (OpenContentMarker.Auto())
+#endif
+				RefreshOffers(true);
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+			using (OpenStoreMarker.Auto())
+#endif
+				LoadPrices();
 		}
 
 		private void OnDisable()
@@ -119,7 +134,7 @@ namespace Golfie.UI
 			_loadingPrices = true;
 			RefreshState();
 			try { await _iap.LoadAsync(); }
-			catch (Exception) { Debug.LogWarning("Could not load store prices. Reopen the shop to retry."); }
+			catch (Exception error) { Debug.LogWarning($"Store prices unavailable: {error.GetBaseException().Message}"); }
 			if (!this || !isActiveAndEnabled || generation != _loadGeneration) return;
 			_loadingPrices = false;
 			RefreshOffers(true);
@@ -135,6 +150,9 @@ namespace Golfie.UI
 			_itemLoad = Addressables.LoadAssetsAsync<Item>(keys, null, Addressables.MergeMode.Union, false);
 			_itemLoad.Completed += operation =>
 			{
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+				using var marker = ItemsReadyMarker.Auto();
+#endif
 				if (!this || !isActiveAndEnabled || generation != _loadGeneration ||
 					!ReferenceEquals(definition, _economy.Config.Definition)) return;
 				if (operation.Result != null)
@@ -234,8 +252,10 @@ namespace Golfie.UI
 							!item || !InCategory(item is Skin)) continue;
 						if (!_rows.TryGetValue(offer.CatalogListingId, out var row))
 						{
+#if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
+							using var marker = CreateRowMarker.Auto();
+#endif
 							string quote = Price(offer);
-							if (string.IsNullOrWhiteSpace(quote)) continue;
 							int version = _definition.Version;
 							string listing = offer.CatalogListingId, sku = offer.USku;
 							row = Instantiate(template, offers.content);
@@ -256,12 +276,17 @@ namespace Golfie.UI
 		private void RefreshState()
 		{
 			if (!isActiveAndEnabled) return;
+			string storeState = !_save.IsOnline ? "Offline" :
+				_save.NeedsReview ? "Sync required" :
+				_save.IsSyncing || _save.PendingCount > 0 ? "Syncing" :
+				_loadingPrices ? "Connecting" : "Unavailable";
 			foreach (var row in _rows.Values)
-				row.ShowEligibility(!_buying && !_iap.IsBusy && _economy.CanPurchase(row.Offer),
-					row.IsSkin && _save.Load(row.OwnershipKey) > 0);
+				row.ShowEligibility(!_buying && !_iap.IsBusy &&
+					(!_loadingPrices || row.Offer.Kind != PurchaseKind.Iap) && _economy.CanPurchase(row.Offer),
+					row.IsSkin && _save.Load(row.OwnershipKey) > 0, storeState);
 			empty.gameObject.SetActive(_rows.Count == 0);
 			empty.text = _itemLoad.IsValid() && !_itemLoad.IsDone ? "Opening the collection…" :
-				_category == 2 ? "No packs available right now.\nConnect to the store to check again." :
+				_category == 2 ? "No packs are available in this collection." :
 				"No offers are available in this collection.";
 			string message = !_save.IsOnline ? "Offline · Browse your collection. Reconnect to shop." :
 				_save.NeedsReview || _save.IsSyncing || _save.PendingCount > 0 ? _save.SyncMessage :
@@ -272,7 +297,7 @@ namespace Golfie.UI
 
 		private async void Buy(OfferDefinition offer, string listing, string sku, string price, int version)
 		{
-			if (_buying || !isActiveAndEnabled) return;
+			if (_buying || !isActiveAndEnabled || string.IsNullOrWhiteSpace(price)) return;
 			if (!_economy.CanSpend) { RefreshState(); return; }
 			_buying = true;
 			int generation = _loadGeneration;

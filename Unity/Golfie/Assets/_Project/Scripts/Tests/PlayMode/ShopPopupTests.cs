@@ -119,6 +119,67 @@ namespace Golfie.Economy.Tests
         }
 
         [UnityTest]
+        public IEnumerator UnpricedPacksRemainVisibleAndCannotSubmitUntilARealQuoteArrives()
+        {
+            Configure(AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Data/Config/EconomyConfig.asset"));
+            var loading = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var iap = new QuotedStore { Price = null, Loading = loading.Task };
+            ServiceProvider.Iap = iap;
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            var shop = Object.FindAnyObjectByType<ShopPopup>(FindObjectsInactive.Include);
+            shop.Open();
+            int expected = Save.Session.Definition.Catalogs.Sum(catalog => catalog.Offers.Length);
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (shop.GetComponentsInChildren<ShopOfferRow>().Length != expected && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(shop.GetComponentsInChildren<ShopOfferRow>().Length, Is.EqualTo(expected),
+                "The assigned catalog remains browseable before the native store returns prices.");
+
+            shop.SelectCategory(2);
+            var packs = shop.GetComponentsInChildren<ShopOfferRow>();
+            Assert.That(packs.Length, Is.EqualTo(Save.Session.Definition.Catalogs
+                .Sum(catalog => catalog.Offers.Count(offer => offer.Kind == PurchaseKind.Iap))));
+            Assert.That(packs.All(row => Field<TMP_Text>(row, "price").text == "Connecting"), Is.True);
+            Assert.That(packs.All(row => !Field<Button>(row, "buy").IsInteractable()), Is.True);
+            var unavailable = packs.Single(row => row.Offer.CatalogListingId == "coin_bundle_small");
+            Field<Button>(unavailable, "buy").onClick.Invoke();
+            Assert.That(iap.Submitted, Is.EqualTo(default((string, string, string))));
+
+            loading.SetResult(0);
+            deadline = Time.realtimeSinceStartup + 10f;
+            while (Field<TMP_Text>(unavailable, "price").text == "Connecting" && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(packs.All(row => Field<TMP_Text>(row, "price").text == "Unavailable"), Is.True);
+            var originalCard = unavailable.GetEntityId();
+            Save.SetOnline(false);
+            Assert.That(packs.All(row => Field<TMP_Text>(row, "price").text == "Offline"), Is.True);
+            Assert.That(unavailable.GetEntityId(), Is.EqualTo(originalCard));
+            Assert.That(packs.All(row => !Field<Button>(row, "buy").IsInteractable()), Is.True);
+
+            Save.SetOnline(true);
+            iap.Price = "1,49 €";
+            iap.ReportStatus(null);
+            deadline = Time.realtimeSinceStartup + 10f;
+            while (unavailable && unavailable.isActiveAndEnabled && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.That(!unavailable || !unavailable.isActiveAndEnabled, Is.True,
+                "A newly available quote replaces the button that captured no price.");
+            var quoted = shop.GetComponentsInChildren<ShopOfferRow>()
+                .Single(row => row.Offer.CatalogListingId == "coin_bundle_small");
+            Assert.That(Field<TMP_Text>(quoted, "price").text, Is.EqualTo(iap.Price));
+            Assert.That(Field<Button>(quoted, "buy").IsInteractable(), Is.True);
+
+            var reconnecting = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            iap.Loading = reconnecting.Task;
+            Save.SetOnline(false);
+            Save.SetOnline(true);
+            Assert.That(Field<Button>(quoted, "buy").IsInteractable(), Is.False,
+                "A retained quote must remain disabled until the reconnecting store finishes refreshing.");
+            reconnecting.SetResult(1);
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ClosingOrDestroyingShopReleasesAddressablesAndReopenUsesCurrentAssignment()
         {
             Configure(AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Data/Config/EconomyConfig.asset"));
@@ -170,6 +231,7 @@ namespace Golfie.Economy.Tests
             public string StatusMessage { get; private set; }
             public event System.Action StatusChanged;
             public string Price = "1,49 €";
+            public Task<int> Loading;
             public bool InvalidateOnPriceRead;
             public (string, string, string) Submitted;
             public event System.Action PurchaseDelivered { add { } remove { } }
@@ -180,7 +242,7 @@ namespace Golfie.Economy.Tests
                 StatusMessage = message;
                 StatusChanged?.Invoke();
             }
-            public Task<int> LoadAsync() => Task.FromResult(1);
+            public Task<int> LoadAsync() => Loading ?? Task.FromResult(1);
             public string LocalizedPrice(OfferDefinition offer)
             {
                 if (offer.CatalogListingId != "coin_bundle_small") return null;

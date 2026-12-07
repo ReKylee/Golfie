@@ -1,0 +1,159 @@
+fileFormatVersion: 2
+guid: 515de7a44ea341e8bd626a043f06dd88
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 0
+    sRGBTexture: 1
+  isReadable: 0
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 2
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  spriteMode: 2
+  spriteMeshType: 0
+  spritePixelsToUnits: 100
+  spriteGenerateFallbackPhysicsShape: 0
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  textureType: 8
+  textureShape: 1
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    textureFormat: -1
+    textureCompression: 2
+    compressionQuality: 50
+    overridden: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    textureFormat: 50
+    textureCompression: 1
+    compressionQuality: 50
+    overridden: 1
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Canopy 1
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 512
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      spriteID: d968254d0079467eb1b19103c4286d28
+      internalID: 21300002
+    - serializedVersion: 2
+      name: Canopy 2
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 512
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      spriteID: c4304ffeed344be89db17e8878a551ca
+      internalID: 21300004
+    - serializedVersion: 2
+      name: Canopy 3
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      spriteID: 8cbff5f2db784fac9e1ccb3b1d49d050
+      internalID: 21300006
+    - serializedVersion: 2
+      name: Canopy 4
+      rect:
+        serializedVersion: 2
+        x: 512
+        y: 0
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      spriteID: 6d636d60f0cf4a38987fc46077f457c2
+      internalID: 21300008
+    - serializedVersion: 2
+      name: Apple
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 512
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      spriteID: bf9131c2763b49edafcfb833d94f7e5c
+      internalID: 21300010
+    - serializedVersion: 2
+      name: Pear
+      rect:
+        serializedVersion: 2
+        x: 1536
+        y: 512
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      spriteID: d089b4c6166f4528ae17cc8618f23d7c
+      internalID: 21300012
+    - serializedVersion: 2
+      name: Blossom
+      rect:
+        serializedVersion: 2
+        x: 1024
+        y: 0
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      spriteID: 191f83205ebe45cbb7a78c1664978bb7
+      internalID: 21300014
+    - serializedVersion: 2
+      name: Cypress
+      rect:
+        serializedVersion: 2
+        x: 1536
+        y: 0
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      spriteID: f5938e12c34749729a4556796f957f68
+      internalID: 21300016
+    nameFileIdTable:
+      Canopy 1: 21300002
+      Canopy 2: 21300004
+      Canopy 3: 21300006
+      Canopy 4: 21300008
+      Apple: 21300010
+      Pear: 21300012
+      Blossom: 21300014
+      Cypress: 21300016

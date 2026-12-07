@@ -1,0 +1,422 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe3aae4056a449ce921d736e132551d5, type: 3}
+  m_Name: EconomyConfig
+  m_EditorClassIdentifier: Golfie.Economy::Golfie.Economy.EconomyConfig
+  definition:
+    Version: 8
+    Manifest:
+      Version: 8
+      Progression: golfie_progression_v1
+      Wins: golfie_wins_v1
+      DailyGifts: golfie_daily_gifts_v1
+      Club: golfie_club_v1
+      Continue: golfie_continue_v1
+      Abilities:
+      - golfie_ability_undo_v1
+      - golfie_ability_magnet_v1
+      Courses:
+      - golfie_course_101_v1
+      - golfie_course_102_v1
+      - golfie_course_103_v1
+      - golfie_course_104_v1
+      - golfie_course_105_v1
+      - golfie_course_106_v1
+      Catalogs:
+      - golfie_catalog_core_shop_v3
+    Courses:
+    - Id: 101
+      PreviousId: 0
+      Approved: 0
+      MoveLimit: 6
+      TwoStarMoves: 1
+      ThreeStarMoves: 3
+      CoinPickups: 5
+      StickerBits: 3
+    - Id: 102
+      PreviousId: 101
+      Approved: 0
+      MoveLimit: 6
+      TwoStarMoves: 1
+      ThreeStarMoves: 3
+      CoinPickups: 5
+      StickerBits: 4
+    - Id: 103
+      PreviousId: 102
+      Approved: 0
+      MoveLimit: 6
+      TwoStarMoves: 1
+      ThreeStarMoves: 3
+      CoinPickups: 5
+      StickerBits: 24
+    - Id: 104
+      PreviousId: 103
+      Approved: 0
+      MoveLimit: 6
+      TwoStarMoves: 1
+      ThreeStarMoves: 3
+      CoinPickups: 5
+      StickerBits: 224
+    - Id: 105
+      PreviousId: 104
+      Approved: 0
+      MoveLimit: 6
+      TwoStarMoves: 1
+      ThreeStarMoves: 3
+      CoinPickups: 5
+      StickerBits: 256
+    - Id: 106
+      PreviousId: 105
+      Approved: 0
+      MoveLimit: 6
+      TwoStarMoves: 1
+      ThreeStarMoves: 3
+      CoinPickups: 5
+      StickerBits: 1536
+    Wins:
+      XpCompletion: 40
+      XpAdditionalStar: 20
+      XpFirstCompletion: 40
+      XpNewSticker: 20
+      CoinsByStars: 320000006400000096000000i
+      CoinsPerPickup: 5
+      StickerSlots: 11
+      StickersPerPage: 5
+      DiamondsPerPage: 1
+    Progression:
+      InitialRequirement: 100
+      Growth: 50
+      MaximumRequirement: 800
+      Ranks:
+      - Id: caddie
+        Title: Caddie
+        BadgeColor:
+          R: 0.65882355
+          G: 0.4392157
+          B: 0.24705882
+          A: 1
+        MinimumLevel: 1
+      - Id: junior_member
+        Title: Junior Member
+        BadgeColor:
+          R: 0.6039216
+          G: 0.6392157
+          B: 0.67058825
+          A: 1
+        MinimumLevel: 2
+      - Id: member
+        Title: Member
+        BadgeColor:
+          R: 0.83137256
+          G: 0.6627451
+          B: 0.24313726
+          A: 1
+        MinimumLevel: 4
+      - Id: senior_member
+        Title: Senior Member
+        BadgeColor:
+          R: 0.24313726
+          G: 0.49803922
+          B: 0.3529412
+          A: 1
+        MinimumLevel: 7
+      - Id: club_captain
+        Title: Club Captain
+        BadgeColor:
+          R: 0.18431373
+          G: 0.30980393
+          B: 0.56078434
+          A: 1
+        MinimumLevel: 11
+      - Id: club_champion
+        Title: Club Champion
+        BadgeColor:
+          R: 0.5568628
+          G: 0.17254902
+          B: 0.22745098
+          A: 1
+        MinimumLevel: 16
+      - Id: tour_pro
+        Title: Tour Pro
+        BadgeColor:
+          R: 0.03
+          G: 0.45
+          B: 0.48
+          A: 1
+        MinimumLevel: 22
+      - Id: tour_champion
+        Title: Tour Champion
+        BadgeColor:
+          R: 0.43
+          G: 0.24
+          B: 0.67
+          A: 1
+        MinimumLevel: 29
+      - Id: major_winner
+        Title: Major Winner
+        BadgeColor:
+          R: 0.76
+          G: 0.27
+          B: 0.08
+          A: 1
+        MinimumLevel: 37
+      - Id: golf_legend
+        Title: Golf Legend
+        BadgeColor:
+          R: 0.15
+          G: 0.17
+          B: 0.28
+          A: 1
+        MinimumLevel: 46
+    DailyGifts:
+    - Coins: 50
+      Diamonds: 0
+    - Coins: 75
+      Diamonds: 0
+    - Coins: 100
+      Diamonds: 0
+    - Coins: 125
+      Diamonds: 0
+    - Coins: 150
+      Diamonds: 0
+    - Coins: 200
+      Diamonds: 0
+    - Coins: 0
+      Diamonds: 1
+    Abilities:
+    - Id: undo
+      Effect: 0
+      CoinsPrice: 50
+      InitialFreeUses: 3
+      WeeklyFreeUses: 1
+      MaxUsesPerAttempt: 0
+    - Id: magnet
+      Effect: 1
+      CoinsPrice: 200
+      InitialFreeUses: 1
+      WeeklyFreeUses: 1
+      MaxUsesPerAttempt: 1
+    Continue:
+      ExtraMoves: 5
+      DiamondPrices: 010000000200000003000000i
+    Club:
+      PortalTier: 5
+      WindFieldTier: 6
+      GoldTier: 10
+      Tiers:
+      - CoinsPrice: 0
+        LengthMultiplier: 1
+        Bounces: 0
+      - CoinsPrice: 100
+        LengthMultiplier: 1.2
+        Bounces: 0
+      - CoinsPrice: 138
+        LengthMultiplier: 1.4
+        Bounces: 0
+      - CoinsPrice: 190
+        LengthMultiplier: 1.4
+        Bounces: 1
+      - CoinsPrice: 263
+        LengthMultiplier: 1.6
+        Bounces: 1
+      - CoinsPrice: 363
+        LengthMultiplier: 1.6
+        Bounces: 1
+      - CoinsPrice: 500
+        LengthMultiplier: 1.6
+        Bounces: 1
+      - CoinsPrice: 691
+        LengthMultiplier: 1.8
+        Bounces: 1
+      - CoinsPrice: 953
+        LengthMultiplier: 1.8
+        Bounces: 2
+      - CoinsPrice: 1315
+        LengthMultiplier: 1.8
+        Bounces: 3
+      - CoinsPrice: 1815
+        LengthMultiplier: 2
+        Bounces: 3
+    Catalogs:
+    - Id: core_shop
+      Items:
+      - USku: com.theclub.golfie.ball.01
+        Grants:
+        - Key: item_com_theclub_golfie_ball_01
+          Amount: 1
+          Limit: 1
+      - USku: com.theclub.golfie.club.01
+        Grants:
+        - Key: item_com_theclub_golfie_club_01
+          Amount: 1
+          Limit: 1
+      - USku: com.theclub.golfie.coin.bundle.large
+        Grants:
+        - Key: coins
+          Amount: 9000
+          Limit: 2147483647
+        - Key: diamonds
+          Amount: 36
+          Limit: 2147483647
+      - USku: com.theclub.golfie.coin.bundle.medium
+        Grants:
+        - Key: coins
+          Amount: 3500
+          Limit: 2147483647
+        - Key: diamonds
+          Amount: 14
+          Limit: 2147483647
+      - USku: com.theclub.golfie.coin.bundle.small
+        Grants:
+        - Key: coins
+          Amount: 1250
+          Limit: 2147483647
+        - Key: diamonds
+          Amount: 5
+          Limit: 2147483647
+      - USku: com.theclub.golfie.diamonds.large
+        Grants:
+        - Key: diamonds
+          Amount: 120
+          Limit: 2147483647
+      - USku: com.theclub.golfie.diamonds.medium
+        Grants:
+        - Key: diamonds
+          Amount: 55
+          Limit: 2147483647
+      - USku: com.theclub.golfie.diamonds.small
+        Grants:
+        - Key: diamonds
+          Amount: 10
+          Limit: 2147483647
+      - USku: com.theclub.golfie.diamonds.xl
+        Grants:
+        - Key: diamonds
+          Amount: 260
+          Limit: 2147483647
+      - USku: com.theclub.golfie.starter.pack
+        Grants:
+        - Key: coins
+          Amount: 1250
+          Limit: 2147483647
+        - Key: diamonds
+          Amount: 30
+          Limit: 2147483647
+        - Key: item_com_theclub_golfie_ball_01
+          Amount: 1
+          Limit: 1
+      Window:
+        Kind: 0
+        StartsAt: 0
+        DurationSeconds: 0
+        FirstWinCourseId: 0
+      Offers:
+      - CatalogListingId: ball_01
+        USku: com.theclub.golfie.ball.01
+        Kind: 0
+        CoinsPrice: 400
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: club_01
+        USku: com.theclub.golfie.club.01
+        Kind: 0
+        CoinsPrice: 500
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: coin_bundle_small
+        USku: com.theclub.golfie.coin.bundle.small
+        Kind: 1
+        CoinsPrice: 0
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: coin_bundle_medium
+        USku: com.theclub.golfie.coin.bundle.medium
+        Kind: 1
+        CoinsPrice: 0
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: coin_bundle_large
+        USku: com.theclub.golfie.coin.bundle.large
+        Kind: 1
+        CoinsPrice: 0
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: diamonds_small
+        USku: com.theclub.golfie.diamonds.small
+        Kind: 1
+        CoinsPrice: 0
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: diamonds_medium
+        USku: com.theclub.golfie.diamonds.medium
+        Kind: 1
+        CoinsPrice: 0
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: diamonds_large
+        USku: com.theclub.golfie.diamonds.large
+        Kind: 1
+        CoinsPrice: 0
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: diamonds_xl
+        USku: com.theclub.golfie.diamonds.xl
+        Kind: 1
+        CoinsPrice: 0
+        DiamondsPrice: 0
+        Window:
+          Kind: 0
+          StartsAt: 0
+          DurationSeconds: 0
+          FirstWinCourseId: 0
+      - CatalogListingId: starter_pack
+        USku: com.theclub.golfie.starter.pack
+        Kind: 1
+        CoinsPrice: 0
+        DiamondsPrice: 0
+        Window:
+          Kind: 2
+          StartsAt: 0
+          DurationSeconds: 259200
+          FirstWinCourseId: 106

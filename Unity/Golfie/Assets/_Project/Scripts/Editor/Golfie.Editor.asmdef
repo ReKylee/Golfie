@@ -1,0 +1,23 @@
+{
+  "name": "Golfie.Editor",
+  "rootNamespace": "Golfie.Editor",
+  "references": [
+    "Golfie.UI",
+    "Golfie.Services",
+    "Golfie.Economy",
+    "Golfie.Contracts",
+    "Golfie.Save",
+    "Golfie.Purchasing",
+    "Unity.Purchasing",
+    "UnityEditor.TestRunner",
+    "UnityEngine.TestRunner",
+    "Unity.Services.RemoteConfig.Editor.Authoring.Core",
+    "Unity.Services.DeploymentApi",
+    "Unity.Services.Core.Environments.Editor",
+    "Unity.Addressables",
+    "Unity.Addressables.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ]
+}

@@ -137,3 +137,10 @@ crashlytics-build.properties
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
 .vscode/
+!/.vscode/
+/.vscode/*
+!/.vscode/settings.json
+.env
+.env.*
+!.env.example
+GolfieCloudSave.xml

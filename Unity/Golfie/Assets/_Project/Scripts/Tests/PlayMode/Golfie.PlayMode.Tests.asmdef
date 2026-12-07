@@ -1,0 +1,34 @@
+{
+    "name":  "Golfie.PlayMode.Tests",
+    "rootNamespace":  "Golfie.Tests",
+    "references":  [
+                       "Golfie.Contracts",
+                       "Golfie.Save",
+                       "Golfie.Courses",
+                       "Golfie.Economy",
+                       "Golfie.Purchasing",
+                       "Golfie.Services",
+                       "Golfie.UI",
+                       "Golfie.Editor",
+                       "Unity.Addressables",
+                       "Unity.ResourceManager",
+                       "UnityEngine.UI",
+                       "Unity.TextMeshPro",
+                       "UnityEngine.TestRunner",
+                       "UnityEditor.TestRunner",
+                       "Unity.Services.Authentication",
+                       "Unity.Services.Core",
+                       "Unity.Services.Core.Environments",
+                       "Unity.Services.Core.Internal"
+                   ],
+    "overrideReferences":  true,
+    "precompiledReferences":  [
+                                  "nunit.framework.dll",
+                                  "Newtonsoft.Json.dll"
+                              ],
+    "autoReferenced":  false,
+    "defineConstraints":  [
+                              "UNITY_INCLUDE_TESTS",
+                              "UNITY_EDITOR"
+                          ]
+}

@@ -1,0 +1,16 @@
+{
+    "$schema":  "../../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_ability_magnet_v1":  {
+                                                     "Id":  "magnet",
+                                                     "Effect":  1,
+                                                     "CoinsPrice":  200,
+                                                     "InitialFreeUses":  1,
+                                                     "WeeklyFreeUses":  1,
+                                                     "MaxUsesPerAttempt":  1
+                                                 }
+                },
+    "types":  {
+                  "golfie_ability_magnet_v1":  "JSON"
+              }
+}

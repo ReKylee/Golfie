@@ -1,0 +1,11 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/triggers.schema.json",
+  "Configs": [
+    {
+      "Name": "google-refund-reconciliation",
+      "EventType": "com.unity.services.scheduler.google-refund-reconciliation.v1",
+      "ActionUrn": "urn:ugs:cloud-code:GolfieEconomy/ReconcileGooglePurchases",
+      "ActionType": "cloud-code"
+    }
+  ]
+}

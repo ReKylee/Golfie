@@ -1,13 +1,14 @@
-using System.Threading;
-using System.Threading.Tasks;
+using UnityEngine.Audio;
 
-namespace _Project.Scripts.Services.Settings
+namespace Golfie.Services
 {
     public interface ISettingsService
     {
-        ValueTask<float> GetMusicVolumeAsync(CancellationToken cancellationToken = default);
-        ValueTask<float> GetSfxVolumeAsync(CancellationToken cancellationToken = default);
-        ValueTask SetMusicVolumeAsync(float volume, CancellationToken cancellationToken = default);
-        ValueTask SetSfxVolumeAsync(float volume, CancellationToken cancellationToken = default);
+        void RestoreVolumes(AudioMixer mixer);
+        float GetVolume(AudioMixerGroup group);
+        void SetVolume(AudioMixerGroup group, float volume);
+        bool GetAnalyticsConsent(string playerId);
+        void SetAnalyticsConsent(string playerId, bool enabled);
+        void Flush();
     }
 }

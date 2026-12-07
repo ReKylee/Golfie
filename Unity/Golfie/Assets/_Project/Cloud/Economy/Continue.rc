@@ -1,0 +1,16 @@
+{
+    "$schema":  "../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_continue_v1":  {
+                                               "ExtraMoves":  5,
+                                               "DiamondPrices":  [
+                                                                     1,
+                                                                     2,
+                                                                     3
+                                                                 ]
+                                           }
+                },
+    "types":  {
+                  "golfie_continue_v1":  "JSON"
+              }
+}

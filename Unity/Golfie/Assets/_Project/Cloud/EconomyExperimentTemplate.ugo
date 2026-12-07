@@ -1,0 +1,27 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/game-overrides.schema.json",
+  "Overrides": {
+    "Economy experiment template": {
+      "Description": "Inactive authoring template. Both variants use the current authored economy manifest 8. Publish a new immutable definition and select its version in the second variant before deploying and enabling a test.",
+      "Audience": { "Targets": [] },
+      "Rollout": 0,
+      "Condition": { "Value": "false" },
+      "Variants": [
+        {
+          "Weight": 50,
+          "RemoteConfig": {
+            "Entries": { "golfie_economy": 8 },
+            "Types": { "golfie_economy": "INT" }
+          }
+        },
+        {
+          "Weight": 50,
+          "RemoteConfig": {
+            "Entries": { "golfie_economy": 8 },
+            "Types": { "golfie_economy": "INT" }
+          }
+        }
+      ]
+    }
+  }
+}

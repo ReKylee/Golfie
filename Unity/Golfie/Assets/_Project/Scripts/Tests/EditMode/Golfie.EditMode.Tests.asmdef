@@ -1,0 +1,40 @@
+{
+    "name":  "Golfie.EditMode.Tests",
+    "rootNamespace":  "Golfie.Tests",
+    "references":  [
+                       "Golfie.Contracts",
+                       "Golfie.Courses",
+                       "Golfie.Economy",
+                       "Golfie.Purchasing",
+                       "Golfie.Services",
+                       "Golfie.Editor",
+                       "Unity.Addressables",
+                       "Unity.Addressables.Editor",
+                       "Unity.Services.Authentication.PlayerAccounts",
+                       "Unity.Services.Core",
+                       "Unity.Services.CloudSave",
+                       "Unity.Services.CloudCode",
+                       "Unity.Purchasing",
+                       "UnityEditor.Purchasing.Editor.Authoring.Core",
+                       "Unity.Services.DeploymentApi",
+                       "Unity.Services.RemoteConfig.Editor.Authoring.Core",
+                       "UnityEngine.TestRunner",
+                       "UnityEditor.TestRunner",
+                       "Golfie.Save"
+                   ],
+    "includePlatforms":  [
+                             "Editor"
+                         ],
+    "overrideReferences":  true,
+    "precompiledReferences":  [
+                                  "nunit.framework.dll",
+                                  "Newtonsoft.Json.dll",
+                                  "Sirenix.OdinInspector.Editor.dll",
+                                  "Sirenix.Utilities.Editor.dll",
+                                  "Sirenix.OdinValidator.Editor.dll"
+                              ],
+    "autoReferenced":  false,
+    "defineConstraints":  [
+                              "UNITY_INCLUDE_TESTS"
+                          ]
+}

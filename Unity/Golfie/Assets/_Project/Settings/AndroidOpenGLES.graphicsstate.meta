@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 120093ae5527aa24fbddf7a9e22faab1
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 12391, guid: 0000000000000000e000000000000000, type: 0}
+  runtimePlatform: 11
+  graphicsDeviceType: 11
+  version: 0
+  qualityLevelName: Mobile
+  shaderVariantCount: 20
+  graphicsStateCount: 0

@@ -1,0 +1,747 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Golfie Remote Config resource",
+  "description": "One canonical Remote Config resource per file. EconomyIndex also checks references and economic invariants before publication.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "entries"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^golfie_economy_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/manifest"
+        },
+        "^golfie_progression_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/progression"
+        },
+        "^golfie_wins_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/wins"
+        },
+        "^golfie_daily_gifts_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/daily_gifts"
+        },
+        "^golfie_club_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/club"
+        },
+        "^golfie_continue_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/continue"
+        },
+        "^golfie_ability_[a-z0-9_]+_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/ability"
+        },
+        "^golfie_course_[0-9]+_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/course"
+        },
+        "^golfie_catalog_[a-z0-9_]+_v[1-9][0-9]*$": {
+          "$ref": "#/$defs/catalog"
+        },
+        "^golfie_economy$": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "^golfie_require_integrity$": {
+          "type": "boolean"
+        }
+      }
+    },
+    "types": {
+      "type": "object",
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "patternProperties": {
+        "^golfie_economy_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_progression_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_wins_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_daily_gifts_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_club_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_continue_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_ability_[a-z0-9_]+_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_course_[0-9]+_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_catalog_[a-z0-9_]+_v[1-9][0-9]*$": {
+          "type": "string",
+          "enum": [
+            "JSON"
+          ]
+        },
+        "^golfie_economy$": {
+          "type": "string",
+          "enum": [
+            "INT"
+          ]
+        },
+        "^golfie_require_integrity$": {
+          "type": "string",
+          "enum": [
+            "BOOL"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+    },
+    "sku": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^com\\.theclub\\.golfie\\.[a-z0-9]+(?:\\.[a-z0-9]+)*$"
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Version",
+        "Progression",
+        "Wins",
+        "DailyGifts",
+        "Club",
+        "Continue",
+        "Abilities",
+        "Courses",
+        "Catalogs"
+      ],
+      "properties": {
+        "Version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "Progression": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^golfie_progression_v[1-9][0-9]*$"
+        },
+        "Wins": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^golfie_wins_v[1-9][0-9]*$"
+        },
+        "DailyGifts": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^golfie_daily_gifts_v[1-9][0-9]*$"
+        },
+        "Club": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^golfie_club_v[1-9][0-9]*$"
+        },
+        "Continue": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^golfie_continue_v[1-9][0-9]*$"
+        },
+        "Abilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^golfie_ability_[a-z0-9_]+_v[1-9][0-9]*$"
+          },
+          "minItems": 0,
+          "maxItems": 512
+        },
+        "Courses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^golfie_course_[0-9]+_v[1-9][0-9]*$"
+          },
+          "minItems": 0,
+          "maxItems": 512
+        },
+        "Catalogs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^golfie_catalog_[a-z0-9_]+_v[1-9][0-9]*$"
+          },
+          "minItems": 0,
+          "maxItems": 512
+        }
+      }
+    },
+    "progression": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "InitialRequirement",
+        "Growth",
+        "MaximumRequirement",
+        "Ranks"
+      ],
+      "properties": {
+        "InitialRequirement": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "Growth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "MaximumRequirement": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "Ranks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rank"
+          },
+          "minItems": 1,
+          "maxItems": 10000
+        }
+      }
+    },
+    "rank": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Id",
+        "Title",
+        "BadgeColor",
+        "MinimumLevel"
+      ],
+      "properties": {
+        "Id": {
+          "$ref": "#/$defs/id"
+        },
+        "Title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": ".*\\S.*"
+        },
+        "BadgeColor": {
+          "$ref": "#/$defs/rgba"
+        },
+        "MinimumLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        }
+      }
+    },
+    "rgba": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "R",
+        "G",
+        "B",
+        "A"
+      ],
+      "properties": {
+        "R": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "G": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "B": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "A": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "wins": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "XpCompletion",
+        "XpAdditionalStar",
+        "XpFirstCompletion",
+        "XpNewSticker",
+        "CoinsByStars",
+        "CoinsPerPickup",
+        "StickerSlots",
+        "StickersPerPage",
+        "DiamondsPerPage"
+      ],
+      "properties": {
+        "XpCompletion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "XpAdditionalStar": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "XpFirstCompletion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "XpNewSticker": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "CoinsByStars": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "CoinsPerPickup": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "StickerSlots": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "StickersPerPage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "DiamondsPerPage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "daily_gifts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reward"
+      },
+      "minItems": 1
+    },
+    "reward": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Coins",
+        "Diamonds"
+      ],
+      "properties": {
+        "Coins": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "Diamonds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "club": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "PortalTier",
+        "WindFieldTier",
+        "GoldTier",
+        "Tiers"
+      ],
+      "properties": {
+        "PortalTier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "WindFieldTier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "GoldTier": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "Tiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/club_tier"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "club_tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "CoinsPrice",
+        "LengthMultiplier",
+        "Bounces"
+      ],
+      "properties": {
+        "CoinsPrice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "LengthMultiplier": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3.4028234663852886e+38
+        },
+        "Bounces": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "continue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ExtraMoves",
+        "DiamondPrices"
+      ],
+      "properties": {
+        "ExtraMoves": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "DiamondPrices": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "ability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Id",
+        "Effect",
+        "CoinsPrice",
+        "InitialFreeUses",
+        "WeeklyFreeUses",
+        "MaxUsesPerAttempt"
+      ],
+      "properties": {
+        "Id": {
+          "$ref": "#/$defs/id"
+        },
+        "Effect": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "CoinsPrice": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "InitialFreeUses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "WeeklyFreeUses": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "MaxUsesPerAttempt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "course": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Id",
+        "PreviousId",
+        "Approved",
+        "MoveLimit",
+        "TwoStarMoves",
+        "ThreeStarMoves",
+        "CoinPickups",
+        "StickerBits"
+      ],
+      "properties": {
+        "Id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "PreviousId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "Approved": {
+          "type": "boolean"
+        },
+        "MoveLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "TwoStarMoves": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "ThreeStarMoves": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "CoinPickups": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "StickerBits": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "USku",
+        "Grants"
+      ],
+      "properties": {
+        "USku": {
+          "$ref": "#/$defs/sku"
+        },
+        "Grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/grant"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      }
+    },
+    "grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Key",
+        "Amount",
+        "Limit"
+      ],
+      "properties": {
+        "Key": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^(coins|diamonds|item_com_theclub_golfie_[a-z0-9_]+)$"
+        },
+        "Amount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "Limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "sale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Kind",
+        "StartsAt",
+        "DurationSeconds",
+        "FirstWinCourseId"
+      ],
+      "properties": {
+        "Kind": {
+          "type": "integer",
+          "enum": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        "StartsAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9223372036854775807
+        },
+        "DurationSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9223372036854775807
+        },
+        "FirstWinCourseId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Id",
+        "Items",
+        "Window",
+        "Offers"
+      ],
+      "properties": {
+        "Id": {
+          "$ref": "#/$defs/id"
+        },
+        "Items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          },
+          "minItems": 0
+        },
+        "Window": {
+          "$ref": "#/$defs/sale"
+        },
+        "Offers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/offer"
+          },
+          "minItems": 0
+        }
+      }
+    },
+    "offer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "CatalogListingId",
+        "USku",
+        "Kind",
+        "CoinsPrice",
+        "DiamondsPrice",
+        "Window"
+      ],
+      "properties": {
+        "CatalogListingId": {
+          "$ref": "#/$defs/id"
+        },
+        "USku": {
+          "$ref": "#/$defs/sku"
+        },
+        "Kind": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "CoinsPrice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "DiamondsPrice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "Window": {
+          "$ref": "#/$defs/sale"
+        }
+      }
+    }
+  }
+}

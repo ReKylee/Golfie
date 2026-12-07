@@ -1,0 +1,16 @@
+{
+    "$schema":  "../../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_ability_undo_v1":  {
+                                                   "Id":  "undo",
+                                                   "Effect":  0,
+                                                   "CoinsPrice":  50,
+                                                   "InitialFreeUses":  3,
+                                                   "WeeklyFreeUses":  1,
+                                                   "MaxUsesPerAttempt":  0
+                                               }
+                },
+    "types":  {
+                  "golfie_ability_undo_v1":  "JSON"
+              }
+}

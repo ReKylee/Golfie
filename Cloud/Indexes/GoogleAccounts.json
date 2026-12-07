@@ -1,0 +1,10 @@
+{
+  "indexConfig": {
+    "fields": [
+      {
+        "key": "account_id",
+        "asc": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+    "$schema":  "../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_daily_gifts_v1":  [
+                                                  {
+                                                      "Coins":  50,
+                                                      "Diamonds":  0
+                                                  },
+                                                  {
+                                                      "Coins":  75,
+                                                      "Diamonds":  0
+                                                  },
+                                                  {
+                                                      "Coins":  100,
+                                                      "Diamonds":  0
+                                                  },
+                                                  {
+                                                      "Coins":  125,
+                                                      "Diamonds":  0
+                                                  },
+                                                  {
+                                                      "Coins":  150,
+                                                      "Diamonds":  0
+                                                  },
+                                                  {
+                                                      "Coins":  200,
+                                                      "Diamonds":  0
+                                                  },
+                                                  {
+                                                      "Coins":  0,
+                                                      "Diamonds":  1
+                                                  }
+                                              ]
+                },
+    "types":  {
+                  "golfie_daily_gifts_v1":  "JSON"
+              }
+}

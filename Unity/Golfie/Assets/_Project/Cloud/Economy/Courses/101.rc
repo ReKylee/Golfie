@@ -1,0 +1,18 @@
+{
+    "$schema":  "../../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_course_101_v1":  {
+                                                 "Id":  101,
+                                                 "PreviousId":  0,
+                                                 "Approved":  false,
+                                                 "MoveLimit":  6,
+                                                 "TwoStarMoves":  1,
+                                                 "ThreeStarMoves":  3,
+                                                 "CoinPickups":  5,
+                                                 "StickerBits":  3
+                                             }
+                },
+    "types":  {
+                  "golfie_course_101_v1":  "JSON"
+              }
+}

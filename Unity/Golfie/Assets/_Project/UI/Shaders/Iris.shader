@@ -1,69 +1,58 @@
-// Silent-film iris: covers everything outside a circle. Animate _Radius (canvas units) and
-// _Center (0-1 across the rect) on a material instance.
 Shader "Golfie/UI/Iris"
 {
     Properties
     {
-        [PerRendererData] _MainTex ("Unused", 2D) = "white" {}
-        _Color ("Tint", Color) = (1,1,1,1)
-        _Center ("Centre (0-1)", Vector) = (0.5, 0.5, 0, 0)
-        _Radius ("Radius", Float) = 3000
-        _Feather ("Feather", Float) = 10
-
-        _StencilComp ("Stencil Comparison", Float) = 8
-        _Stencil ("Stencil ID", Float) = 0
-        _StencilOp ("Stencil Operation", Float) = 0
-        _StencilWriteMask ("Stencil Write Mask", Float) = 255
-        _StencilReadMask ("Stencil Read Mask", Float) = 255
-        _ColorMask ("Color Mask", Float) = 15
+        [PerRendererData] _MainTex ("UI Texture", 2D) = "white" {}
+        _Feather ("Edge Feather (canvas units)", Range(0, 128)) = 8
+        [HideInInspector] _Circle ("Center and size", Vector) = (0,0,1,1)
+        [HideInInspector] _Radius ("Radius", Float) = 0
     }
-
     SubShader
     {
-        Tags { "Queue"="Transparent" "IgnoreProjector"="True" "RenderType"="Transparent" "PreviewType"="Plane" }
-
-        Stencil
+        Tags
         {
-            Ref [_Stencil]
-            Comp [_StencilComp]
-            Pass [_StencilOp]
-            ReadMask [_StencilReadMask]
-            WriteMask [_StencilWriteMask]
+            "Queue"="Transparent" "RenderType"="Transparent"
         }
-
         Cull Off
-        Lighting Off
         ZWrite Off
         ZTest [unity_GUIZTestMode]
-        Blend One OneMinusSrcAlpha
-        ColorMask [_ColorMask]
+        Blend SrcAlpha OneMinusSrcAlpha
 
         Pass
         {
-            Name "Default"
-        CGPROGRAM
+            CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #pragma target 3.0
+            #include "UnityCG.cginc"
 
-            #include "GolfieUI.cginc"
+            float4 _Circle;
+            float _Radius;
+            float _Feather;
 
-            half4 _Color;
-            float4 _Center;
-            float _Radius, _Feather;
+            struct Varyings {
+                float4 position : SV_POSITION;
+                float2 offset : TEXCOORD0;
+                half4 color : COLOR;
+            };
 
-            v2f vert(appdata_t v) { return GolfieVert(v, _Color); }
-
-            half4 frag(v2f i) : SV_Target
-            {
-                float2 size = RectSize(i.uv, i.local.xy);
-                float d = length((i.uv - _Center.xy) * size) - _Radius;
-                // A soft warm ring inside the edge, like light falling off in an old lens.
-                half3 col = lerp(i.color.rgb, half3(0.16, 0.1, 0.05), exp(-Sq((d + _Feather * 3) / (_Feather * 3))) * 0.6);
-                half a = saturate(smoothstep(-_Feather, _Feather, d) + exp(-Sq((d + _Feather * 3) / (_Feather * 3))) * 0.35);
-                return GolfieFinish(half4(col, a * i.color.a), i);
+            Varyings vert(appdata_full v) {
+                Varyings o;
+                o.position = UnityObjectToClipPos(v.vertex);
+                o.offset = v.texcoord.xy * _Circle.zw - _Circle.xy;
+                o.color = v.color;
+                return o;
             }
-        ENDCG
+
+            half4 frag(Varyings i) : SV_Target {
+                // Feather inward so a zero radius always covers the center.
+                UNITY_BRANCH
+                if (_Feather > 0.0)
+                    i.color.a *= smoothstep(-_Feather, 0.0, length(i.offset) - _Radius);
+                else
+                    i.color.a *= step(_Radius * _Radius, dot(i.offset, i.offset));
+                return i.color;
+            }
+            ENDCG
         }
     }
 }

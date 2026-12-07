@@ -1,0 +1,276 @@
+{
+    "$schema":  "../../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_catalog_core_shop_v3":  {
+                                                        "Id":  "core_shop",
+                                                        "Window":  {
+                                                                       "Kind":  0,
+                                                                       "StartsAt":  0,
+                                                                       "DurationSeconds":  0,
+                                                                       "FirstWinCourseId":  0
+                                                                   },
+                                                        "Items":  [
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.ball.01",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "item_com_theclub_golfie_ball_01",
+                                                                                             "Amount":  1,
+                                                                                             "Limit":  1
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.club.01",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "item_com_theclub_golfie_club_01",
+                                                                                             "Amount":  1,
+                                                                                             "Limit":  1
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.coin.bundle.large",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "coins",
+                                                                                             "Amount":  9000,
+                                                                                             "Limit":  2147483647
+                                                                                         },
+                                                                                         {
+                                                                                             "Key":  "diamonds",
+                                                                                             "Amount":  36,
+                                                                                             "Limit":  2147483647
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.coin.bundle.medium",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "coins",
+                                                                                             "Amount":  3500,
+                                                                                             "Limit":  2147483647
+                                                                                         },
+                                                                                         {
+                                                                                             "Key":  "diamonds",
+                                                                                             "Amount":  14,
+                                                                                             "Limit":  2147483647
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.coin.bundle.small",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "coins",
+                                                                                             "Amount":  1250,
+                                                                                             "Limit":  2147483647
+                                                                                         },
+                                                                                         {
+                                                                                             "Key":  "diamonds",
+                                                                                             "Amount":  5,
+                                                                                             "Limit":  2147483647
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.diamonds.large",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "diamonds",
+                                                                                             "Amount":  120,
+                                                                                             "Limit":  2147483647
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.diamonds.medium",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "diamonds",
+                                                                                             "Amount":  55,
+                                                                                             "Limit":  2147483647
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.diamonds.small",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "diamonds",
+                                                                                             "Amount":  10,
+                                                                                             "Limit":  2147483647
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.diamonds.xl",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "diamonds",
+                                                                                             "Amount":  260,
+                                                                                             "Limit":  2147483647
+                                                                                         }
+                                                                                     ]
+                                                                      },
+                                                                      {
+                                                                          "USku":  "com.theclub.golfie.starter.pack",
+                                                                          "Grants":  [
+                                                                                         {
+                                                                                             "Key":  "coins",
+                                                                                             "Amount":  1250,
+                                                                                             "Limit":  2147483647
+                                                                                         },
+                                                                                         {
+                                                                                             "Key":  "diamonds",
+                                                                                             "Amount":  30,
+                                                                                             "Limit":  2147483647
+                                                                                         },
+                                                                                         {
+                                                                                             "Key":  "item_com_theclub_golfie_ball_01",
+                                                                                             "Amount":  1,
+                                                                                             "Limit":  1
+                                                                                         }
+                                                                                     ]
+                                                                      }
+                                                                  ],
+                                                        "Offers":  [
+                                                                       {
+                                                                           "CatalogListingId":  "ball_01",
+                                                                           "USku":  "com.theclub.golfie.ball.01",
+                                                                           "Kind":  0,
+                                                                           "CoinsPrice":  400,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "club_01",
+                                                                           "USku":  "com.theclub.golfie.club.01",
+                                                                           "Kind":  0,
+                                                                           "CoinsPrice":  500,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "coin_bundle_small",
+                                                                           "USku":  "com.theclub.golfie.coin.bundle.small",
+                                                                           "Kind":  1,
+                                                                           "CoinsPrice":  0,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "coin_bundle_medium",
+                                                                           "USku":  "com.theclub.golfie.coin.bundle.medium",
+                                                                           "Kind":  1,
+                                                                           "CoinsPrice":  0,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "coin_bundle_large",
+                                                                           "USku":  "com.theclub.golfie.coin.bundle.large",
+                                                                           "Kind":  1,
+                                                                           "CoinsPrice":  0,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "diamonds_small",
+                                                                           "USku":  "com.theclub.golfie.diamonds.small",
+                                                                           "Kind":  1,
+                                                                           "CoinsPrice":  0,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "diamonds_medium",
+                                                                           "USku":  "com.theclub.golfie.diamonds.medium",
+                                                                           "Kind":  1,
+                                                                           "CoinsPrice":  0,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "diamonds_large",
+                                                                           "USku":  "com.theclub.golfie.diamonds.large",
+                                                                           "Kind":  1,
+                                                                           "CoinsPrice":  0,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "diamonds_xl",
+                                                                           "USku":  "com.theclub.golfie.diamonds.xl",
+                                                                           "Kind":  1,
+                                                                           "CoinsPrice":  0,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  0,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  0,
+                                                                                          "FirstWinCourseId":  0
+                                                                                      }
+                                                                       },
+                                                                       {
+                                                                           "CatalogListingId":  "starter_pack",
+                                                                           "USku":  "com.theclub.golfie.starter.pack",
+                                                                           "Kind":  1,
+                                                                           "CoinsPrice":  0,
+                                                                           "DiamondsPrice":  0,
+                                                                           "Window":  {
+                                                                                          "Kind":  2,
+                                                                                          "StartsAt":  0,
+                                                                                          "DurationSeconds":  259200,
+                                                                                          "FirstWinCourseId":  106
+                                                                                      }
+                                                                       }
+                                                                   ]
+                                                    }
+                },
+    "types":  {
+                  "golfie_catalog_core_shop_v3":  "JSON"
+              }
+}

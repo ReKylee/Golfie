@@ -28,18 +28,22 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _NoiseTex:
+        m_Texture: {fileID: 2800000, guid: 20a82adcfc2c4ebda7c55d17bb178371, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Bevel: 26
+    - _Bevel: 41
     - _BevelStrength: 0.45
     - _ColorMask: 15
     - _Gloss: 8
     - _Gradient: 0.06
     - _Grain: 4
-    - _GrainScale: 2.2
-    - _GrainStrength: 0.12
+    - _GrainScale: 2.75
+    - _GrainStrength: 0.52
     - _Occlusion: 0
-    - _Outline: 9
+    - _Outline: 5
     - _Radius: 24
     - _Shape: 1
     - _Sheen: 0
@@ -50,14 +54,14 @@ Material:
     - _StencilOp: 0
     - _StencilReadMask: 255
     - _StencilWriteMask: 255
-    - _StitchDash: 10
-    - _StitchInset: 12
-    - _StitchWidth: 0
+    - _StitchDash: 12
+    - _StitchInset: 14
+    - _StitchWidth: 3.3
     - _UseUIAlphaClip: 0
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _LightDir: {r: -0.45, g: 0.9, b: 0, a: 0}
     - _OutlineColor: {r: 0.24705882, g: 0.47843137, b: 0.18039216, a: 0.55}
-    - _StitchColor: {r: 0.93, g: 0.87, b: 0.73, a: 1}
+    - _StitchColor: {r: 0.92941177, g: 0.88235295, b: 0.6666667, a: 0.89411765}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

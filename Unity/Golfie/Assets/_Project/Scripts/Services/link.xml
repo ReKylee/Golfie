@@ -1,0 +1,7 @@
+<linker>
+  <!-- SDK responses and durable saves are deserialized through Newtonsoft.Json. -->
+  <assembly fullname="Golfie.Contracts" preserve="all" />
+  <assembly fullname="Golfie.Save">
+    <type fullname="Golfie.Save.PlayerSave" preserve="all" />
+  </assembly>
+</linker>

@@ -1,0 +1,83 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/project-access-policy.schema.json",
+  "Statements": [
+    {
+      "Sid": "DenyPlayerCloudSaveWrites",
+      "Action": [
+        "Write"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-save:/**",
+      "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerOpenSessionScoped",
+      "Action": [
+        "*"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/OpenSessionScoped",
+      "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerExecuteBatchScoped",
+      "Action": [
+        "*"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/ExecuteBatchScoped",
+      "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerPreparePurchaseScoped",
+      "Action": [
+        "*"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/PreparePurchaseScoped",
+      "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerRedeemPurchaseScoped",
+      "Action": [
+        "*"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/RedeemPurchaseScoped",
+      "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerReconcileGooglePurchases",
+      "Action": [
+        "*"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/ReconcileGooglePurchases",
+      "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerReadGoogleRefunds",
+      "Action": [
+        "*"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/ReadGoogleRefunds",
+      "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerReadGooglePurchaseReviews",
+      "Action": ["*"],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/ReadGooglePurchaseReviews",
+      "Version": "1.0.0"
+    }
+  ]
+}

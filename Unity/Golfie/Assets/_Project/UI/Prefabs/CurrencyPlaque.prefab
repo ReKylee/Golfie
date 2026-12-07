@@ -99,7 +99,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 29f057e776df2094b973011b35712029, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UI::Golfie.UI.PressFeedback
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.PressFeedback
   pressedScale: 0.9
 --- !u!114 &3997684774745861745
 MonoBehaviour:
@@ -112,8 +112,8 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 046d181fa3488ed44880228a5cd36ea6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: UI::Golfie.UI.CurrencyLabel
-  currency: 0
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.CurrencyLabel
+  saveKey: coins
   label: {fileID: 8385200233784576506}
 --- !u!1 &299762450661806558
 GameObject:
@@ -339,6 +339,7 @@ GameObject:
   - component: {fileID: 195921804360323090}
   - component: {fileID: 4068735161824994685}
   - component: {fileID: 6281418292933306463}
+  - component: {fileID: 697173172954673216}
   m_Layer: 5
   m_Name: Body
   m_TagString: Untagged
@@ -403,6 +404,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &697173172954673216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1102518426570157420}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 020ee4c1798a3d243a4b8cbfee6cac2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.PositionAsUV1
 --- !u!1 &2198453119117768709
 GameObject:
   m_ObjectHideFlags: 0

@@ -31,14 +31,28 @@ MonoBehaviour:
     m_Compliance:
       m_Status: 0
       m_Violations: []
-  m_ScopedRegistries: []
-  m_UserSelectedRegistryName: 
+  m_ScopedRegistries:
+  - m_Id: scoped:project:package.openupm.com
+    m_Name: package.openupm.com
+    m_Url: https://package.openupm.com
+    m_Scopes:
+    - com.google.play.common
+    - com.google.play.core
+    - com.google.play.integrity
+    m_IsDefault: 0
+    m_IsUnityRegistry: 0
+    m_Capabilities: 0
+    m_ConfigSource: 4
+    m_Compliance:
+      m_Status: 0
+      m_Violations: []
+  m_UserSelectedRegistryName: package.openupm.com
   m_UserAddingNewScopedRegistry: 0
   m_RegistryInfoDraft:
     m_Modified: 0
     m_ErrorMessage: 
     m_UserModificationsEntityId:
-      m_rawData: 1099511639896
+      m_rawData: 1099511639860
     m_OriginalEntityId:
-      m_rawData: 1099511639895
+      m_rawData: 1099511639859
   m_LoadAssets: -1

@@ -36,12 +36,12 @@ GraphicsSettings:
   - {fileID: 10783, guid: 0000000000000000f000000000000000, type: 0}
   m_PreloadedShaders: []
   m_PreloadShadersBatchTimeLimit: -1
-  m_GraphicsStateCollection: {fileID: 0}
-  m_CollectionStartupAction: 0
+  m_GraphicsStateCollection: {fileID: -6766982352335285333, guid: 120093ae5527aa24fbddf7a9e22faab1, type: 3}
+  m_CollectionStartupAction: 2
   m_TraceSavePath: TracedCollection
   m_TraceSendToEditor: 1
   m_AdditionalWarmupCollections: []
-  m_WarmupAsync: 1
+  m_WarmupAsync: 0
   m_EnableCacheMissTracing: 0
   m_WarmupProgressivelyLimit: -1
   m_CacheMissCollectionPath: CacheMissCollection

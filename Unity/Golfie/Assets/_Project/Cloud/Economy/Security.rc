@@ -1,0 +1,9 @@
+{
+    "$schema":  "../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_require_integrity":  false
+                },
+    "types":  {
+                  "golfie_require_integrity":  "BOOL"
+              }
+}

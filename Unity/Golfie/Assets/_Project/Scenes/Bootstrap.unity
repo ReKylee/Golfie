@@ -147,7 +147,15 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f9af9418300622941869f64296413670, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Services::_Project.Scripts.Services.Bootstrap
+  m_EditorClassIdentifier: Golfie.Services::Golfie.Services.Bootstrap
+  economyAsset:
+    m_AssetGUID: 5072ac7f3f90494abb84715aedb32de6
+    m_SubObjectName:
+    m_SubObjectType:
+    m_SubObjectGUID:
+    m_EditorAssetChanged: 0
+  courses: {fileID: 11400000, guid: bb75618f72734392a9762418bc43142d, type: 2}
+  mixer: {fileID: 24100000, guid: 11b60e16057ace447b701677b25a16a4, type: 2}
 --- !u!4 &342707146
 Transform:
   m_ObjectHideFlags: 0

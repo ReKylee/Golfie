@@ -1,0 +1,94 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Shop Catalogs
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Shop Catalogs
+  m_GUID: 3767fc879c743f0468cf645d2306fa78
+  m_SerializeEntries:
+  - m_GUID: 2c9f124d192f46569e228f873be1caa7
+    m_Address: com.theclub.golfie.coin.bundle.large
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 5072ac7f3f90494abb84715aedb32de6
+    m_Address: Assets/_Project/Data/Config/EconomyConfig.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 8460999decdc4276adfe1fecf06b486a
+    m_Address: com.theclub.golfie.diamonds.small
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 87d7f69f23c841b180de61b130e8ca3b
+    m_Address: com.theclub.golfie.coin.bundle.medium
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 9fc0a15f0e394248aa5964c5f7452404
+    m_Address: com.theclub.golfie.diamonds.xl
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a168f9300c3a442189cf58ebf0a8dc7f
+    m_Address: com.theclub.golfie.coin.bundle.small
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: a822922f91f64e0881e015e9bb7e5da0
+    m_Address: com.theclub.golfie.diamonds.large
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: d2b7766f134a4a0eb37c6add7d9ac150
+    m_Address: com.theclub.golfie.starter.pack
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: e00233b80c5a4af8975faaae5a5cc699
+    m_Address: com.theclub.golfie.club.01
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f31d650b8ace489f9a25223cf9fd53d9
+    m_Address: com.theclub.golfie.ball.01
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: f58c3e8b48aa45e6806d6a91346bda8a
+    m_Address: com.theclub.golfie.diamonds.medium
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  m_ReadOnly: 0
+  m_Settings: {fileID: 11400000, guid: 7a87f321ab6cd724eabaca5381d7d29a, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 52f888d4b7ca1224a98022286f8ab017, type: 2}
+    - {fileID: 11400000, guid: 4c66bd6646a811f4a837a1d1ce330446, type: 2}
+    m_SchemaDisplayOrder:
+    - Shop Catalogs_BundledAssetGroupSchema
+    - Shop Catalogs_ContentUpdateGroupSchema
+  m_IncludeInBuild: 1
+  m_IncludeInBuildMigrated: 1

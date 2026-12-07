@@ -1,21 +1,18 @@
 {
-    "name": "UI",
-    "rootNamespace": "",
-    "references": [
-        "GUID:61584d0b26910724ba27c1b4948185c6",
-        "GUID:b931122be71afd54a964381526a44e67",
-        "GUID:3b570a5146f9d4f0fa107ed4559471a3",
-        "GUID:3aa1866a824b5472da50fe142777d95f",
-        "GUID:6055be8ebefd69e48b49212b09b47b2f",
-        "GUID:2bafac87e7f4b9b418d9448d219b01ab"
-    ],
-    "includePlatforms": [],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "Golfie.UI",
+  "rootNamespace": "Golfie.UI",
+  "references": [
+    "Golfie.Contracts",
+    "Golfie.Save",
+    "Golfie.Courses",
+    "Golfie.Economy",
+    "Golfie.Purchasing",
+    "Golfie.Services",
+    "LitMotion",
+    "LitMotion.Extensions",
+    "Unity.TextMeshPro",
+    "UnityEngine.UI",
+    "Unity.Addressables",
+    "Unity.ResourceManager"
+  ]
 }

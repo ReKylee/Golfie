@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d2f92adc82140f49e872fa448881135, type: 3}
+  m_Name: coin_bundle_medium
+  m_EditorClassIdentifier: Golfie.Economy::Golfie.Economy.Item
+  uSku: com.theclub.golfie.coin.bundle.medium
+  displayName: Pouch of Coins
+  preview: {fileID: 3286163911610860551, guid: d0fb6c61d9bbb2e4bb7803a479d5fa0d, type: 3}

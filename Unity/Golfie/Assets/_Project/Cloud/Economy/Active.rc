@@ -1,0 +1,9 @@
+{
+    "$schema":  "../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_economy":  8
+                },
+    "types":  {
+                  "golfie_economy":  "INT"
+              }
+}

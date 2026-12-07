@@ -1,0 +1,12 @@
+{
+  "name": "Golfie.Save",
+  "rootNamespace": "Golfie.Save",
+  "references": [
+    "Golfie.Contracts",
+    "Unity.Services.CloudSave",
+    "Unity.Services.CloudCode",
+    "Unity.Services.Authentication",
+    "Unity.Services.Core",
+    "Unity.Newtonsoft.Json"
+  ]
+}

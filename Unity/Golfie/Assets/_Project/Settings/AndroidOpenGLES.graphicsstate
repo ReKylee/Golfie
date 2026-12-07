@@ -1,0 +1,313 @@
+{
+    "m_Name": "",
+    "serializedVersion": "2",
+    "m_Version": 0,
+    "m_DeviceRenderer": 11,
+    "m_RuntimePlatform": 11,
+    "m_QualityLevelName": "Mobile",
+    "m_VariantInfoMap": [
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "2d0c7e9fe30954f47d9f613e1413ec6f"
+            },
+            "second": {
+                "shaderName": "TextMeshPro/Mobile/Distance Field",
+                "shaderAssetGUID": "fe393ace9b354375a9cb14cdbbc28be4",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "6d8c05a1d9a80f17c0425cf89c30483f"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Surface",
+                "shaderAssetGUID": "f341d482c6cc2e64ea3418fb4df5f4e9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "UNITY_UI_CLIP_RECT _GRAIN_NONE",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "7720de7bef1a2f7379b712a2825d6a06"
+            },
+            "second": {
+                "shaderName": "Hidden/Internal-GUITexture",
+                "shaderAssetGUID": "0860a397848c35f488bf42d3c36a3330",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "f344c4878e69953429356ca6599eec3e"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Surface",
+                "shaderAssetGUID": "f341d482c6cc2e64ea3418fb4df5f4e9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "_GRAIN_PAPER",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "16e536575342c84a292a19be46e8efca"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Fairway",
+                "shaderAssetGUID": "813326de96aa19b4284b82476c12be2f",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "5e2db89a62e6360039aec8432692cb2c"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Surface",
+                "shaderAssetGUID": "f341d482c6cc2e64ea3418fb4df5f4e9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "UNITY_UI_CLIP_RECT _GRAIN_PAPER",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "6da1f7f7af2f011b6e40f3d467e7538a"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Surface",
+                "shaderAssetGUID": "f341d482c6cc2e64ea3418fb4df5f4e9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "_GRAIN_LEATHER",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "807df7e595a4d8e746979114609926ac"
+            },
+            "second": {
+                "shaderName": "Sprites/Default",
+                "shaderAssetGUID": "55da7ac78da6cee4b8f4d92d555c4aca",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "921d0999166f2d79d427262aaa2568e7"
+            },
+            "second": {
+                "shaderName": "TextMeshPro/Mobile/Distance Field",
+                "shaderAssetGUID": "fe393ace9b354375a9cb14cdbbc28be4",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "UNITY_UI_CLIP_RECT",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "a5e1607387b1b747db51bae6c250b70f"
+            },
+            "second": {
+                "shaderName": "Skybox/Procedural",
+                "shaderAssetGUID": "06b4f5c51b2b24d5d956d4841451489d",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "_SUNDISK_SIMPLE",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "408af1d0e137f899e8f4c515d38d8e61"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Pennant",
+                "shaderAssetGUID": "4daf1307e50e9ec40a138cdd600d3837",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "4746fc5a2f377a51992db3ef98022855"
+            },
+            "second": {
+                "shaderName": "UI/Default",
+                "shaderAssetGUID": "203dea5f7870f4649b7b371a655d12b9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "UNITY_UI_CLIP_RECT",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "c526bbf78b9c490babd451bae1dde4f7"
+            },
+            "second": {
+                "shaderName": "Hidden/Universal/CoreBlit",
+                "shaderAssetGUID": "93446b5c5339d4f00b85c159e1159b7c",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "",
+                "subShaderIndex": 0,
+                "passIndex": 23,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "c59ed7119894b9f932141beb4a48924c"
+            },
+            "second": {
+                "shaderName": "TextMeshPro/Mobile/Distance Field",
+                "shaderAssetGUID": "fe393ace9b354375a9cb14cdbbc28be4",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "UNDERLAY_ON",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "db42ddba76ec8e458390e1cb91a5d889"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Surface",
+                "shaderAssetGUID": "f341d482c6cc2e64ea3418fb4df5f4e9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "_GRAIN_METAL",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "0fabbfbdb4ac46f6dea7e3169de24ec1"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Iris",
+                "shaderAssetGUID": "786c24aa8b01ad94cade08deeed78396",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "36f30ba8fa954c1366eacdc1800b9f5b"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Surface",
+                "shaderAssetGUID": "f341d482c6cc2e64ea3418fb4df5f4e9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "UNITY_UI_CLIP_RECT _GRAIN_LEATHER",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "457303de2e11d43a78a4368c75f941e5"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Surface",
+                "shaderAssetGUID": "f341d482c6cc2e64ea3418fb4df5f4e9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "_GRAIN_NONE",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "501b7d9891fcefa205898a1c95814f77"
+            },
+            "second": {
+                "shaderName": "Golfie/UI/Surface",
+                "shaderAssetGUID": "f341d482c6cc2e64ea3418fb4df5f4e9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "_GRAIN_FELT",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        },
+        {
+            "first": {
+                "serializedVersion": "2",
+                "Hash": "920b9237e51a3c50f1e7e8d3b148b202"
+            },
+            "second": {
+                "shaderName": "UI/Default",
+                "shaderAssetGUID": "203dea5f7870f4649b7b371a655d12b9",
+                "shaderAssetLocalIdentifierInFile": 4800000,
+                "keywordNames": "",
+                "subShaderIndex": 0,
+                "passIndex": 0,
+                "graphicsStateInfoSet": []
+            }
+        }
+    ],
+    "m_VertexLayoutInfoMap": [],
+    "m_RenderPassInfoMap": [],
+    "m_RenderStateMap": []
+}

@@ -1,0 +1,10 @@
+{
+  "indexConfig": {
+    "fields": [
+      {
+        "key": "record_kind",
+        "asc": true
+      }
+    ]
+  }
+}

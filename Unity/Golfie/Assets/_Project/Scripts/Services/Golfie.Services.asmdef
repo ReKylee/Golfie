@@ -1,14 +1,18 @@
 {
-    "name": "Services",
-    "rootNamespace": "",
-    "references": [],
-    "includePlatforms": [],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [],
-    "versionDefines": [],
-    "noEngineReferences": false
+    "name":  "Golfie.Services",
+    "rootNamespace":  "Golfie.Services",
+    "references":  [
+                       "Golfie.Courses",
+                       "Golfie.Economy",
+                       "Golfie.Purchasing",
+                       "Unity.Addressables",
+                       "Unity.ResourceManager",
+                       "Unity.Services.Core",
+                       "Unity.Services.Core.Environments",
+                       "Unity.Services.Analytics",
+                       "Unity.Services.Authentication",
+                       "Unity.Services.Authentication.PlayerAccounts",
+                       "Golfie.Save",
+                       "Golfie.Contracts"
+                   ]
 }

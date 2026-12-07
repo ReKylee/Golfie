@@ -1,0 +1,125 @@
+{
+    "$schema":  "../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_progression_v1":  {
+                                                  "InitialRequirement":  100,
+                                                  "Growth":  50,
+                                                  "MaximumRequirement":  800,
+                                                  "Ranks":  [
+                                                                {
+                                                                    "Id":  "caddie",
+                                                                    "MinimumLevel":  1,
+                                                                    "Title":  "Caddie",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.65882355,
+                                                                                       "G":  0.4392157,
+                                                                                       "B":  0.24705882,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "junior_member",
+                                                                    "MinimumLevel":  2,
+                                                                    "Title":  "Junior Member",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.6039216,
+                                                                                       "G":  0.6392157,
+                                                                                       "B":  0.67058825,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "member",
+                                                                    "MinimumLevel":  4,
+                                                                    "Title":  "Member",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.83137256,
+                                                                                       "G":  0.6627451,
+                                                                                       "B":  0.24313726,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "senior_member",
+                                                                    "MinimumLevel":  7,
+                                                                    "Title":  "Senior Member",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.24313726,
+                                                                                       "G":  0.49803922,
+                                                                                       "B":  0.3529412,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "club_captain",
+                                                                    "MinimumLevel":  11,
+                                                                    "Title":  "Club Captain",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.18431373,
+                                                                                       "G":  0.30980393,
+                                                                                       "B":  0.56078434,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "club_champion",
+                                                                    "MinimumLevel":  16,
+                                                                    "Title":  "Club Champion",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.5568628,
+                                                                                       "G":  0.17254902,
+                                                                                       "B":  0.22745098,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "tour_pro",
+                                                                    "MinimumLevel":  22,
+                                                                    "Title":  "Tour Pro",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.03,
+                                                                                       "G":  0.45,
+                                                                                       "B":  0.48,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "tour_champion",
+                                                                    "MinimumLevel":  29,
+                                                                    "Title":  "Tour Champion",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.43,
+                                                                                       "G":  0.24,
+                                                                                       "B":  0.67,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "major_winner",
+                                                                    "MinimumLevel":  37,
+                                                                    "Title":  "Major Winner",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.76,
+                                                                                       "G":  0.27,
+                                                                                       "B":  0.08,
+                                                                                       "A":  1
+                                                                                   }
+                                                                },
+                                                                {
+                                                                    "Id":  "golf_legend",
+                                                                    "MinimumLevel":  46,
+                                                                    "Title":  "Golf Legend",
+                                                                    "BadgeColor":  {
+                                                                                       "R":  0.15,
+                                                                                       "G":  0.17,
+                                                                                       "B":  0.28,
+                                                                                       "A":  1
+                                                                                   }
+                                                                }
+                                                            ]
+                                              }
+                },
+    "types":  {
+                  "golfie_progression_v1":  "JSON"
+              }
+}

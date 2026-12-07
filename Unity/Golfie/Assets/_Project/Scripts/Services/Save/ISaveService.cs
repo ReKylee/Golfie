@@ -1,17 +1,36 @@
-#nullable enable
-
-using System.Threading;
+using System;
 using System.Threading.Tasks;
+using Golfie.Contracts;
 
-namespace _Project.Scripts.Services.Save
+namespace Golfie.Save
 {
-    public interface ISaveService
+    /// <summary>
+    /// Confirmed player data and durable commands awaiting Cloud Code validation.
+    /// </summary>
+    public interface ISaveService : IDisposable
     {
-        ValueTask<T> LoadAsync<T>(SaveKey<T> key, CancellationToken cancellationToken = default) where T : notnull;
-
-        ValueTask SaveAsync<T>(SaveKey<T> key, T value, CancellationToken cancellationToken = default)
-            where T : notnull;
-
-        ValueTask FlushAsync(CancellationToken cancellationToken = default);
+        T Load<T>(SaveKey<T> key);
+        string PlayerId { get; }
+        SessionInfo Session { get; }
+        long EstimatedServerUnixTime { get; }
+        AttemptData ActiveAttempt { get; }
+        bool IsOnline { get; }
+        bool IsSyncing { get; }
+        bool NeedsReview { get; }
+        bool HasOfflineAttempt { get; }
+        int PendingCount { get; }
+        string SyncMessage { get; }
+        event Action ProgressChanged;
+        event Action StatusChanged;
+        event Action SessionChanged;
+        event Action<GameCommand[], BatchResult> CommandsApplied;
+        Task OpenSessionAsync();
+        Task RefreshAsync();
+        Task<CommandResult> SubmitAsync(GameCommand command);
+        Task FlushAsync();
+        CommandResult BeginOffline(int courseId);
+        CommandResult CompleteOffline(GameCommand command);
+        CommandResult AbandonOffline();
+        void DiscardPending();
     }
 }

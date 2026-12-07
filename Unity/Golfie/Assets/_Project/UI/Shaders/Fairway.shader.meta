@@ -3,7 +3,8 @@ guid: 813326de96aa19b4284b82476c12be2f
 ShaderImporter:
   externalObjects: {}
   defaultTextures: []
-  nonModifiableTextures: []
+  nonModifiableTextures:
+  - _NoiseTex: {fileID: 2800000, guid: 20a82adcfc2c4ebda7c55d17bb178371, type: 3}
   userData: 
   assetBundleName: 
   assetBundleVariant: 

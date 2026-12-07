@@ -1,0 +1,11 @@
+{
+  "files.associations": {
+    "**/Assets/_Project/Cloud/Economy/**/*.rc": "json"
+  },
+  "json.schemas": [
+    {
+      "fileMatch": ["**/Assets/_Project/Cloud/Economy/**/*.rc"],
+      "url": "./Unity/Golfie/Assets/_Project/Cloud/Schemas/economy-resource.schema.json"
+    }
+  ]
+}

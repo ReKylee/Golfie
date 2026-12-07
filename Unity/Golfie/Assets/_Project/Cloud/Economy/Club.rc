@@ -1,0 +1,70 @@
+{
+    "$schema":  "../Schemas/economy-resource.schema.json",
+    "entries":  {
+                    "golfie_club_v1":  {
+                                           "PortalTier":  5,
+                                           "WindFieldTier":  6,
+                                           "GoldTier":  10,
+                                           "Tiers":  [
+                                                         {
+                                                             "CoinsPrice":  0,
+                                                             "LengthMultiplier":  1,
+                                                             "Bounces":  0
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  100,
+                                                             "LengthMultiplier":  1.2,
+                                                             "Bounces":  0
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  138,
+                                                             "LengthMultiplier":  1.4,
+                                                             "Bounces":  0
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  190,
+                                                             "LengthMultiplier":  1.4,
+                                                             "Bounces":  1
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  263,
+                                                             "LengthMultiplier":  1.6,
+                                                             "Bounces":  1
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  363,
+                                                             "LengthMultiplier":  1.6,
+                                                             "Bounces":  1
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  500,
+                                                             "LengthMultiplier":  1.6,
+                                                             "Bounces":  1
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  691,
+                                                             "LengthMultiplier":  1.8,
+                                                             "Bounces":  1
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  953,
+                                                             "LengthMultiplier":  1.8,
+                                                             "Bounces":  2
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  1315,
+                                                             "LengthMultiplier":  1.8,
+                                                             "Bounces":  3
+                                                         },
+                                                         {
+                                                             "CoinsPrice":  1815,
+                                                             "LengthMultiplier":  2,
+                                                             "Bounces":  3
+                                                         }
+                                                     ]
+                                       }
+                },
+    "types":  {
+                  "golfie_club_v1":  "JSON"
+              }
+}

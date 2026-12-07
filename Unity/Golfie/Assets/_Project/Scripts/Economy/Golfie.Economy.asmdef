@@ -1,0 +1,9 @@
+{
+  "name": "Golfie.Economy",
+  "rootNamespace": "Golfie.Economy",
+  "references": [
+    "Golfie.Contracts",
+    "Unity.Addressables",
+    "Unity.ResourceManager"
+  ]
+}

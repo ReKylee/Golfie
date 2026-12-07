@@ -44,6 +44,7 @@ namespace Golfie.UI
         [SerializeField, Required] private Image iris;
         [SerializeField, Required] private TMP_Text playLabel;
         [SerializeField, Required] private DailyRewardPopup dailyRewardPopup;
+        [SerializeField, Required] private CoinRewardEffect coinRewards;
         [Tooltip("Receives the selected course after the shot.")]
         [SerializeField] private UnityEvent<CourseDefinition> levelChosen;
 
@@ -59,6 +60,7 @@ namespace Golfie.UI
         private bool _claimingGift;
         private SyncNotice _sync;
         private bool _refreshMapPending;
+        private int _rewardCoinCount;
 
         internal bool IsReady => isActiveAndEnabled && _iris != null && !_transitioning;
 
@@ -90,6 +92,7 @@ namespace Golfie.UI
             _save.StatusChanged += RefreshSync;
             _save.SessionChanged += RefreshSession;
             _save.ProgressChanged += RefreshProgress;
+            _save.CommandsApplied += OnCommandsApplied;
             _sync.Refresh();
             Show();
         }
@@ -102,6 +105,25 @@ namespace Golfie.UI
             if (_checkGiftOnSync) CheckDailyGift();
         }
 
+        private void OnCommandsApplied(GameCommand[] _, BatchResult batch)
+        {
+            if (batch.Status != CommandStatus.Applied) return;
+            foreach (CommandResult result in batch.Results)
+            {
+                if (result.Status != CommandStatus.Applied || result.CoinsDelta <= 0) continue;
+                _rewardCoinCount = Math.Min(CoinRewardEffect.Capacity,
+                    _rewardCoinCount + Math.Min(result.CoinsDelta, CoinRewardEffect.Capacity));
+            }
+            ShowRewardCoins();
+        }
+
+        private void ShowRewardCoins()
+        {
+            if (_rewardCoinCount == 0 || !IsReady) return;
+            coinRewards.Play(_rewardCoinCount);
+            _rewardCoinCount = 0;
+        }
+
         private void OnDisable()
         {
             if (_save != null)
@@ -109,10 +131,13 @@ namespace Golfie.UI
                 _save.StatusChanged -= RefreshSync;
                 _save.SessionChanged -= RefreshSession;
                 _save.ProgressChanged -= RefreshProgress;
+                _save.CommandsApplied -= OnCommandsApplied;
             }
             StopAllCoroutines();
             _motion.TryCancel();
             _transitioning = false;
+            _rewardCoinCount = 0;
+            if (coinRewards) coinRewards.Clear();
             if (iris)
                 iris.gameObject.SetActive(false);
         }

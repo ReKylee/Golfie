@@ -3,6 +3,7 @@ using System.Collections;
 using Golfie.Contracts;
 using Golfie.Save;
 using Golfie.UI;
+using Golfie.UI.Rewards;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
@@ -109,6 +110,24 @@ namespace Golfie.Economy.Tests
             Assert.That(status.text, Is.EqualTo("You won 180 Coins"));
             Assert.That(win.interactable, Is.False);
             Assert.That(Field<Button>(scorecard, "lose").interactable, Is.False);
+
+            var coins = Field<CoinRewardEffect>(home, "coinRewards");
+            Assert.That(coins.ActiveCount, Is.Zero, "A confirmed win waits for the wallet to return.");
+            long revision = Save.Load(SaveKeys.Revision);
+            Field<Button>(scorecard, "home").onClick.Invoke();
+            deadline = Time.realtimeSinceStartup + 5f;
+            while (!home.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(home.IsReady, Is.True);
+            Assert.That(coins.ActiveCount, Is.EqualTo(CoinRewardEffect.Capacity));
+            Assert.That(coins.CreatedCount, Is.EqualTo(CoinRewardEffect.Capacity));
+            coins.Advance(2f);
+            home.Show();
+            deadline = Time.realtimeSinceStartup + 5f;
+            while (!home.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(home.IsReady, Is.True);
+            Assert.That(coins.ActiveCount, Is.Zero, "Reopening Home must not replay an acknowledged reward.");
+            Assert.That(Save.Load(SaveKeys.Coins), Is.EqualTo(230));
+            Assert.That(Save.Load(SaveKeys.Revision), Is.EqualTo(revision));
         }
     }
 }

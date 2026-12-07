@@ -18,6 +18,7 @@ namespace Golfie.UI
             _transitioning = false;
             RefreshSync();
             ShowPendingGift();
+            ShowRewardCoins();
         }
 
         private IEnumerator Choose(int index)

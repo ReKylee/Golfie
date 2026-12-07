@@ -4549,6 +4549,11 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!224 &753379330 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 451395787732038720, guid: 07fca9f8bd710ea4aa9eefd9b29b7773, type: 3}
+  m_PrefabInstance: {fileID: 765104353}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &765104353
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5780,6 +5785,81 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.InputActionReference
   m_Asset: {fileID: 104878171}
   m_ActionId: dad70c86-b58c-4b17-88ad-f5e53adf419e
+--- !u!1 &1071807183
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1071807186}
+  - component: {fileID: 1071807185}
+  - component: {fileID: 1071807184}
+  m_Layer: 5
+  m_Name: Coin rewards
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1071807184
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1071807183}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b55bfdde0d109624da26e0b12de73e61, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.Rewards.CoinRewardEffect
+  coinPrefab: {fileID: 2324885188419280107, guid: de39383e4534c614f8e9aaa0f2b31eab, type: 3}
+  target: {fileID: 753379330}
+--- !u!223 &1071807185
+Canvas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1071807183}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 2
+  m_Camera: {fileID: 0}
+  m_PlaneDistance: 100
+  m_PixelPerfect: 0
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 1
+  m_OverridePixelPerfect: 0
+  m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
+  m_AdditionalShaderChannelsFlag: 25
+  m_UpdateRectTransformForStandalone: 0
+  m_SortingLayerID: 0
+  m_SortingOrder: 1
+  m_TargetDisplay: 0
+--- !u!224 &1071807186
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1071807183}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1096601924}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1096601919
 GameObject:
   m_ObjectHideFlags: 0
@@ -5830,6 +5910,7 @@ MonoBehaviour:
   iris: {fileID: 28157628}
   playLabel: {fileID: 615036828}
   dailyRewardPopup: {fileID: 242053953}
+  coinRewards: {fileID: 1071807184}
   levelChosen:
     m_PersistentCalls:
       m_Calls:
@@ -5925,6 +6006,7 @@ RectTransform:
   - {fileID: 1530076176}
   - {fileID: 751132076}
   - {fileID: 28157630}
+  - {fileID: 1071807186}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}

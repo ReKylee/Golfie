@@ -150,12 +150,34 @@ namespace Golfie.Economy.Tests
                 int originalId = copy[0].Id;
                 string originalAddress = copy[0].Address;
                 Assert.That(copy.Find(originalId), Is.SameAs(copy[0]));
+                Assert.That(copy.IndexOf(originalId), Is.Zero);
                 using var serialized = new SerializedObject(copy);
                 serialized.FindProperty("entries").MoveArrayElement(0, 1);
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 Assert.That(copy[1].Id, Is.EqualTo(originalId));
                 Assert.That(copy.Find(originalId), Is.SameAs(copy[1]));
                 Assert.That(copy.Find(originalId).Address, Is.EqualTo(originalAddress));
+                Assert.That(copy.IndexOf(originalId), Is.EqualTo(1));
+                Assert.That(copy.IndexOf(-1), Is.EqualTo(-1));
+                Assert.That(copy.Find(-1), Is.Null);
+            }
+            finally { Object.DestroyImmediate(copy); }
+        }
+
+        [Test]
+        public void CourseLookupRejectsAmbiguousIds()
+        {
+            var copy = Object.Instantiate(_courses);
+            try
+            {
+                int duplicateId = copy[0].Id;
+                using var serialized = new SerializedObject(copy);
+                serialized.FindProperty("entries").GetArrayElementAtIndex(1)
+                    .FindPropertyRelative("id").intValue = duplicateId;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+
+                Assert.That(copy.IndexOf(duplicateId), Is.EqualTo(-1));
+                Assert.That(copy.Find(duplicateId), Is.Null);
             }
             finally { Object.DestroyImmediate(copy); }
         }

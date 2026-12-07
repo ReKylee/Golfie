@@ -1,6 +1,6 @@
 #if UNITY_EDITOR || UNITY_INCLUDE_INSTRUMENTATION
-using System;
 using Golfie.Courses;
+using Golfie.Services;
 using Sirenix.OdinInspector;
 using UnityEngine;
 
@@ -16,7 +16,7 @@ namespace Golfie.UI
         {
             _transitioning = true;
             if (!_scorecard) _scorecard = Instantiate(scorecardPrefab, iris.transform);
-            int hole = Array.FindIndex(levels, node => node.Course == course) + 1;
+            int hole = ServiceProvider.Economy.Courses.IndexOf(course.Id) + 1;
             _scorecard.Open(course, hole, ReturnHome);
         }
 

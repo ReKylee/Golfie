@@ -45,8 +45,8 @@ namespace Golfie.UI
             _course = course;
             _closed = closed;
             gameObject.SetActive(true);
-            title.text = $"Hole {hole}";
-            status.text = "Choose a result";
+            title.text = $"Test hole {hole}";
+            status.text = "Choose a simulated result";
             win.interactable = lose.interactable = true;
             wallet.localScale = status.transform.localScale = Vector3.one;
             badge.localRotation = Quaternion.identity;

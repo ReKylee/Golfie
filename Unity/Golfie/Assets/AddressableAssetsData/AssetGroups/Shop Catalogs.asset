@@ -21,8 +21,20 @@ MonoBehaviour:
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
     m_FolderGuid: 
+  - m_GUID: 33e18b1c65686a642b969d5b90cddae7
+    m_Address: shop/previews/coin
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
   - m_GUID: 5072ac7f3f90494abb84715aedb32de6
     m_Address: Assets/_Project/Data/Config/EconomyConfig.asset
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 68caa1185a30a214a96ea55f20e117cd
+    m_Address: shop/previews/ball
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
@@ -35,6 +47,12 @@ MonoBehaviour:
     m_FolderGuid: 
   - m_GUID: 87d7f69f23c841b180de61b130e8ca3b
     m_Address: com.theclub.golfie.coin.bundle.medium
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+    m_FolderGuid: 
+  - m_GUID: 88ea414c02f3a004ca1b085922bb1cf5
+    m_Address: shop/previews/diamond
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0

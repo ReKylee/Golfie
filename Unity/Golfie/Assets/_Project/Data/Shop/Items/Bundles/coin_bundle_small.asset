@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Golfie.Economy::Golfie.Economy.Item
   uSku: com.theclub.golfie.coin.bundle.small
   displayName: Pocket of Coins
-  preview: {fileID: 3286163911610860551, guid: d0fb6c61d9bbb2e4bb7803a479d5fa0d, type: 3}
+  preview: {fileID: 21300000, guid: 33e18b1c65686a642b969d5b90cddae7, type: 3}

@@ -14,4 +14,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Golfie.Economy::Golfie.Economy.Item
   uSku: com.theclub.golfie.starter.pack
   displayName: First Tee Set
-  preview: {fileID: 3286163911610860551, guid: dc8af5413f2ec24489a6a652b5a54c3b, type: 3}
+  preview: {fileID: 21300000, guid: 68caa1185a30a214a96ea55f20e117cd, type: 3}

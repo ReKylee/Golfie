@@ -14,6 +14,7 @@ Golfie is a portrait Android puzzle mini-golf game. The submission calls for six
 | Location | Responsibility |
 | --- | --- |
 | `Unity/Golfie/Assets/_Project/Scripts/Courses`, `Unity/Golfie/Assets/_Project/Scripts/Economy` | Native Unity authoring, content relationships and presentation |
+| `Unity/Golfie/Assets/_Project/Scripts/Gameplay` | Playing a course: shot input and ball physics |
 | `Shared/Contracts` | Engine-free definitions, shared progression rules, Cloud Code request/result types and typed save keys |
 | `Unity/Golfie/Assets/_Project/Scripts/Services` | Unity Authentication, Cloud Save, economy command creation, settings, IAP and Analytics |
 | `Unity/Golfie/Assets/_Project/Scripts/Editor` | Build configuration, structured Remote Config authoring and native deployment |

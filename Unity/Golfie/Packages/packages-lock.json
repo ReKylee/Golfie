@@ -36,14 +36,14 @@
       }
     },
     "com.singularitygroup.hotreload": {
-      "version": "git+https://gitlab.hotreload.net/root/hot-reload-releases.git#1.13.26",
+      "version": "git+https://gitlab.hotreload.net/root/hot-reload-releases.git#1.13.27",
       "depth": 0,
       "source": "git",
       "dependencies": {
         "com.unity.ugui": "1.0.0",
         "com.unity.modules.unitywebrequest": "1.0.0"
       },
-      "hash": "db8488330a97bc1b7c2c93541b832eb877d30f9f"
+      "hash": "250a4db2f1cfd644add109bcd324e00d302b4fbf"
     },
     "com.unity.addressables": {
       "version": "5.0.0",
@@ -113,14 +113,14 @@
       "dependencies": {}
     },
     "com.unity.ide.rider": {
-      "version": "3.1.1",
+      "version": "3.1.2",
       "depth": 0,
       "source": "registry",
       "dependencies": {},
       "url": "https://packages.unity.com"
     },
     "com.unity.ide.visualstudio": {
-      "version": "2.0.29",
+      "version": "2.0.30",
       "depth": 0,
       "source": "registry",
       "dependencies": {},
@@ -347,7 +347,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.services.wire": {
-      "version": "1.6.1",
+      "version": "1.7.1",
       "depth": 1,
       "source": "registry",
       "dependencies": {

@@ -158,12 +158,18 @@ namespace Golfie.Economy.Tests
 
             var assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
             var original = assigned.CourseCatalogs.Single(area => area.Id == ServiceProvider.Economy.Courses.Id);
+            Save.Confirm((SaveKeys.BestStars(original.Courses[0].Id), 1));
+            yield return null;
+            AssertPlayableHoles(home, 2);
             assigned.CourseCatalogs = new[]
             {
                 new CourseCatalogDefinition { Id = original.Id, Courses = original.Courses.Take(1).ToArray() },
                 new CourseCatalogDefinition { Id = "other", Courses = original.Courses.Skip(1).ToArray() }
             };
             Save.Assign(assigned);
+            home.PlayLevel(1);
+            Assert.That(home.IsReady, Is.True, "A click before LateUpdate must not choose a removed course.");
+            yield return null;
             using var serialized = new SerializedObject(home);
             var levels = serialized.FindProperty("levels");
             for (int i = 0; i < levels.arraySize; i++)
@@ -177,11 +183,140 @@ namespace Golfie.Economy.Tests
             assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
             assigned.CourseCatalogs.Single(area => area.Id == ServiceProvider.Economy.Courses.Id).Id = "unavailable";
             Save.Assign(assigned);
+            home.PlayNext();
+            Assert.That(home.IsReady, Is.True, "Play must use the latest available area before LateUpdate.");
+            yield return null;
             Assert.That(ServiceProvider.Economy.Courses.Count, Is.Zero);
             Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("No courses available"));
             for (int i = 0; i < levels.arraySize; i++)
                 Assert.That(((LevelNode)levels.GetArrayElementAtIndex(i).objectReferenceValue).gameObject.activeSelf, Is.False);
             Assert.DoesNotThrow(home.PlayNext);
+        }
+
+        [UnityTest]
+        public IEnumerator AssignmentAndProgressShareOneMapRefreshWhileShowUpdatesItsFocusImmediately()
+        {
+            var courses = Configure(ShippedConfig);
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            var home = Object.FindAnyObjectByType<HomeScreen>();
+            yield return Ready(home);
+            int starReads = 0;
+            Save.ReadObserved = key =>
+            {
+                if (key.StartsWith("course_", System.StringComparison.Ordinal) &&
+                    key.EndsWith("_stars", System.StringComparison.Ordinal)) starReads++;
+            };
+
+            Save.Confirm((SaveKeys.Coins, 1));
+            Assert.That(starReads, Is.Zero);
+            yield return null;
+            int oneRefresh = starReads;
+            Assert.That(oneRefresh, Is.GreaterThan(0));
+
+            starReads = 0;
+            Save.Assign(Golfie.Editor.Economy.EconomyResources.LoadDefinition());
+            Save.Confirm((SaveKeys.Coins, 2));
+            Save.SetOnline(false);
+            Assert.That(starReads, Is.Zero, "Save notifications must not refresh the same map repeatedly in one frame.");
+            yield return null;
+            Assert.That(starReads, Is.EqualTo(oneRefresh));
+            AssertPlayableHoles(home, 1);
+            yield return null;
+            Assert.That(starReads, Is.EqualTo(oneRefresh), "A clean map must not keep scanning its courses.");
+
+            starReads = 0;
+            Save.Confirm((SaveKeys.BestStars(courses[0].Id), 2));
+            Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 1"));
+            home.Show();
+            Assert.That(starReads, Is.GreaterThan(0));
+            Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 2"),
+                "An explicit reveal must choose its focus from the latest progress before the next frame.");
+            int revealReads = starReads;
+            yield return Ready(home);
+            Assert.That(starReads, Is.EqualTo(revealReads));
+        }
+
+        [UnityTest]
+        public IEnumerator UnchangedNodesKeepTheirPulseAndFlagAnimationWhileAdoptingTheLatestCourse()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/LevelNode.prefab");
+            var node = Object.Instantiate(prefab).GetComponent<LevelNode>();
+            try
+            {
+                node.BindSlot(0, () => { });
+                var course = new CourseDefinition { Id = "first" };
+                var plate = Field<RectTransform>(node, "plate");
+                var flag = Field<RectTransform>(node, "flag");
+                float lowered = flag.sizeDelta.y;
+                using var serialized = new SerializedObject(node);
+                float raised = serialized.FindProperty("raisedHeight").floatValue;
+                node.Show(course, 0, true, true, 0f);
+                yield return new WaitForSeconds(0.2f);
+                Vector3 pulsing = plate.localScale;
+                Assert.That(pulsing.x, Is.GreaterThan(1f));
+
+                var replacement = new CourseDefinition { Id = course.Id, MoveLimit = 10 };
+                node.Show(replacement, 0, true, true, 0f);
+                Assert.That(node.Course, Is.SameAs(replacement));
+                Assert.That(plate.localScale, Is.EqualTo(pulsing), "An unchanged next hole must keep its running pulse.");
+
+                node.Show(replacement, 1, true, false, 0f);
+                Assert.That(plate.localScale, Is.EqualTo(Vector3.one));
+                yield return new WaitForSeconds(0.15f);
+                float rising = flag.sizeDelta.y;
+                Assert.That(rising, Is.GreaterThan(lowered));
+                Assert.That(rising, Is.Not.EqualTo(raised).Within(0.01f));
+                node.Show(replacement, 3, true, false, 0f);
+                Assert.That(flag.sizeDelta.y, Is.EqualTo(rising), "More stars must not interrupt the same flag raise.");
+                yield return new WaitForSeconds(0.9f);
+                Assert.That(flag.sizeDelta.y, Is.EqualTo(raised).Within(0.01f));
+
+                node.Show(new CourseDefinition { Id = "another" }, 0, false, false, 0f);
+                Assert.That(node.CanPlay, Is.False);
+                Assert.That(flag.sizeDelta.y, Is.EqualTo(lowered));
+                Assert.That(plate.localScale, Is.EqualTo(Vector3.one));
+            }
+            finally { Object.Destroy(node.gameObject); }
+        }
+
+        [UnityTest]
+        public IEnumerator ReenabledNodesRestoreTheirPulseAndCompletedFlag()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/LevelNode.prefab");
+            var node = Object.Instantiate(prefab).GetComponent<LevelNode>();
+            try
+            {
+                node.BindSlot(0, () => { });
+                var course = new CourseDefinition { Id = "first" };
+                var plate = Field<RectTransform>(node, "plate");
+                var flag = Field<RectTransform>(node, "flag");
+                using var serialized = new SerializedObject(node);
+                float raised = serialized.FindProperty("raisedHeight").floatValue;
+                node.Show(course, 0, true, true, 0f);
+                yield return new WaitForSeconds(0.2f);
+
+                node.gameObject.SetActive(false);
+                node.gameObject.SetActive(true);
+                Assert.That(plate.localScale, Is.EqualTo(Vector3.one));
+                yield return new WaitForSeconds(0.2f);
+                Assert.That(plate.localScale.x, Is.GreaterThan(1f), "Re-enabling must restart the cancelled pulse.");
+
+                node.Show(course, 1, true, false, 0f);
+                yield return new WaitForSeconds(0.15f);
+                node.enabled = false;
+                node.enabled = true;
+                Assert.That(flag.sizeDelta.y, Is.EqualTo(raised).Within(0.01f));
+                Assert.That(node.CanPlay, Is.True);
+                Assert.That(plate.localScale, Is.EqualTo(Vector3.one));
+            }
+            finally { Object.Destroy(node.gameObject); }
+        }
+
+        private static IEnumerator Ready(HomeScreen home)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!home.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(home.IsReady, Is.True);
         }
 
         private static void AssertPlayableHoles(HomeScreen home, int unlocked)

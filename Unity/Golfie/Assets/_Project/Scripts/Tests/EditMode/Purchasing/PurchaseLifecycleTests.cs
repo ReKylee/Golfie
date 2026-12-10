@@ -21,6 +21,7 @@ namespace Golfie.Economy.Tests
         private const string EarlierProfile = "eb557ea384f94213a7f4bc07581616fb";
         private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
         private UnitySaveService _save;
+        private EconomyConfig _config;
         private UnityIapService _iap;
 
         [SetUp]
@@ -28,7 +29,8 @@ namespace Golfie.Economy.Tests
         {
             _save = await UnitySaveService.CreateAsync(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")),
                 "development", "offline", _ => Task.FromResult("unused"));
-            _iap = new UnityIapService(_save, new PlayIntegrity(1234));
+            _config = UnityEngine.ScriptableObject.CreateInstance<EconomyConfig>();
+            _iap = new UnityIapService(_save, _config, new PlayIntegrity(1234));
             Set("_purchaseProfile", CurrentProfile);
         }
 
@@ -36,6 +38,7 @@ namespace Golfie.Economy.Tests
         public void TearDown()
         {
             _iap.Dispose();
+            UnityEngine.Object.DestroyImmediate(_config);
             _save.Dispose();
         }
 

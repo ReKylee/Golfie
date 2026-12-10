@@ -33,13 +33,24 @@ namespace Golfie.UI
 
 		private float _loweredHeight;
 		private bool _raised;
+		private bool _next;
+		private bool _shown;
 
 		public RectTransform Hole => hole;
 		public CourseDefinition Course { get; private set; }
 		internal string Label => number.text;
 		internal bool CanPlay => button.IsInteractable();
 
-		private void OnDisable() => _motions.Cancel();
+		private void OnEnable()
+		{
+			if (Course != null) Show(Course, _raised ? 1 : 0, button.interactable, _next, 0f);
+		}
+
+		private void OnDisable()
+		{
+			_motions.Cancel();
+			_shown = false;
+		}
 
 		internal void BindSlot(int index, UnityAction select)
 		{
@@ -51,9 +62,14 @@ namespace Golfie.UI
 		internal void Show(CourseDefinition course, int bestStars, bool unlocked, bool next, float revealDuration)
 		{
 			bool completed = bestStars > 0;
-			bool justWon = completed && !_raised && Course?.Id == course.Id;
+			bool sameCourse = Course?.Id == course?.Id;
+			bool unchanged = _shown && sameCourse && _raised == completed && button.interactable == unlocked && _next == next;
+			bool justWon = completed && !_raised && sameCourse;
 			Course = course;
+			if (unchanged) return;
 			_raised = completed;
+			_next = next;
+			_shown = true;
 			button.interactable = unlocked;
 
 			_motions.Cancel();

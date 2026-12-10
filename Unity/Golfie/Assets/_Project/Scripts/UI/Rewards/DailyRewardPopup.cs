@@ -29,7 +29,7 @@ namespace Golfie.UI.Rewards
 
 		public void Initialize(RewardDefinition[] gifts)
 		{
-			if (gifts == null || gifts.Length == 0) return;
+			if (gifts == null || gifts.Length == 0 || ReferenceEquals(_gifts, gifts)) return;
 			_gifts = gifts;
 			if (_tiles != null && _tiles.Length == gifts.Length)
 			{

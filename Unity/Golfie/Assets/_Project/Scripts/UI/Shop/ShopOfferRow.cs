@@ -49,7 +49,8 @@ namespace Golfie.UI
 			bool quoted = !string.IsNullOrWhiteSpace(QuotedPrice);
 			string label = owned ? "Owned" : quoted ? QuotedPrice : storeState;
 			if (price.text != label) price.text = label;
-			buy.interactable = eligible && quoted;
+			bool interactable = eligible && quoted;
+			if (buy.interactable != interactable) buy.interactable = interactable;
 		}
 
 		private static string Describe(ItemDefinition item)

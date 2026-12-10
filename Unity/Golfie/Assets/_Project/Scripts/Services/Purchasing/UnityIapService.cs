@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Golfie.Cloud.Client;
 using Golfie.Contracts;
+using Golfie.Economy;
 using Golfie.Save;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
@@ -15,6 +16,7 @@ namespace Golfie.Purchasing
     {
         private const double MaxPriceAgeSeconds = 5 * 60;
         private readonly ISaveService _save;
+        private readonly EconomyConfig _config;
         private readonly PlayIntegrity _integrity;
         private IAuthenticationService _auth;
         private PlayerEconomyClient _cloud;
@@ -28,9 +30,10 @@ namespace Golfie.Purchasing
         private double _expiresAt;
         private int _generation;
 
-        public UnityIapService(ISaveService save, PlayIntegrity integrity)
+        public UnityIapService(ISaveService save, EconomyConfig config, PlayIntegrity integrity)
         {
             _save = save ?? throw new ArgumentNullException(nameof(save));
+            _config = config ?? throw new ArgumentNullException(nameof(config));
             _integrity = integrity ?? throw new ArgumentNullException(nameof(integrity));
         }
 
@@ -111,23 +114,26 @@ namespace Golfie.Purchasing
             int generation = _generation;
             _audience = new CatalogAudience(_auth.PlayerId, _auth.Targeting.ReleaseId, _auth.Targeting.VariantTags);
             RequireCurrentPlayer();
+            var assigned = _config.CurrentIndex;
+            if (assigned == null || !ReferenceEquals(assigned.Definition, _definition))
+                throw new InvalidOperationException("The IAP catalog changed. Reload the shop.");
             var remote = new RemoteCatalogProvider();
             var result = await remote.FetchRemoteCatalog();
             if (!result.Success)
                 throw new InvalidOperationException("Could not load the Unity IAP Remote Catalog.", result.Exception);
-            RequireCurrentRefresh(generation);
+            RequireCurrentRefresh(generation, assigned);
 
             // Include retired definitions so the native store can recover pending paid orders.
             var definitions = GooglePlayCatalog.FilterDefinitions(remote.GetProducts(GooglePlay.Name));
             await ConnectAsync();
-            RequireCurrentRefresh(generation);
+            RequireCurrentRefresh(generation, assigned);
 
             var products = definitions.Count == 0 ? new List<Product>() : await FetchAsync(definitions);
-            RequireCurrentRefresh(generation);
-            _nativeIds = GooglePlayCatalog.FetchedIds(_definition, definitions, products);
+            RequireCurrentRefresh(generation, assigned);
+            _nativeIds = GooglePlayCatalog.FetchedIds(assigned, definitions, products);
             _expiresAt = UnityEngine.Time.realtimeSinceStartupAsDouble + MaxPriceAgeSeconds;
             if (restore) await RestoreAsync();
-            RequireCurrentRefresh(generation);
+            RequireCurrentRefresh(generation, assigned);
             return _nativeIds.Count;
         }
 
@@ -140,10 +146,10 @@ namespace Golfie.Purchasing
             if (!IsCurrentPlayer()) throw new InvalidOperationException("The authenticated player changed.");
         }
 
-        private void RequireCurrentRefresh(int generation)
+        private void RequireCurrentRefresh(int generation, EconomyIndex assigned)
         {
             RequireCurrentPlayer();
-            if (generation != _generation || _definition != _save.Session?.Definition ||
+            if (generation != _generation || _definition != assigned.Definition || _definition != _save.Session?.Definition ||
                 !_audience.Matches(_auth.PlayerId, _auth.Targeting.ReleaseId, _auth.Targeting.VariantTags))
                 throw new InvalidOperationException("The IAP catalog changed. Reload the shop.");
         }

@@ -145,7 +145,7 @@ namespace Golfie.Services
             _save = next;
             ServiceProvider.Save = next;
             ServiceProvider.Economy = economy;
-            _iap = new UnityIapService(next, _integrity);
+            _iap = new UnityIapService(next, _config, _integrity);
             ServiceProvider.Iap = _iap;
             try { _iap.Initialize(); }
             catch (Exception error) { Debug.LogWarning($"Store initialization unavailable ({error.GetType().Name})."); }

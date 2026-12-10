@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Golfie.Contracts;
@@ -81,7 +82,7 @@ namespace Golfie.Economy.Tests
             var save = new CapturingSave(new SessionInfo { Definition = definition }, null);
             using var economy = Create(save);
 
-            Assert.That(economy.IsOfferOpen(earlier), Is.False);
+            Assert.That(economy.GetOfferAvailability(earlier), Is.EqualTo(OfferAvailability.Closed));
             Assert.That((await economy.BuyAsync(earlier)).Status, Is.EqualTo(CommandStatus.Rejected));
             Assert.That(save.Submitted, Is.Null);
             Assert.That((await economy.BuyAsync(current)).Status, Is.EqualTo(CommandStatus.Applied));
@@ -89,6 +90,72 @@ namespace Golfie.Economy.Tests
             Assert.That(save.Submitted.RulesVersion, Is.EqualTo(definition.Version));
             Assert.That(save.Submitted.AttemptId, Is.Null);
             Assert.That(save.Submitted.CourseId, Is.Null);
+        }
+
+        [Test]
+        public void RepeatedSessionNotificationsReuseIndexesAndReplacementSnapshotsRebuildThem()
+        {
+            var session = new SessionInfo { Definition = EconomyConfigTests.LoadDefinition() };
+            var save = new CapturingSave(session, null);
+            using var economy = Create(save);
+            var index = economy.Config.CurrentIndex;
+            var course = economy.Courses[0];
+
+            save.Assign(session);
+
+            Assert.That(economy.Config.CurrentIndex, Is.SameAs(index));
+            Assert.That(economy.Courses[0], Is.SameAs(course));
+            var replacement = new SessionInfo { Definition = EconomyConfigTests.LoadDefinition() };
+            replacement.Definition.CourseCatalogs[0].Courses[0].MoveLimit++;
+            save.Assign(replacement);
+
+            Assert.That(economy.Config.CurrentIndex, Is.Not.SameAs(index));
+            Assert.That(economy.Config.CurrentIndex.Definition, Is.SameAs(replacement.Definition));
+            Assert.That(economy.Courses[0], Is.Not.SameAs(course));
+            Assert.That(economy.Courses[0].MoveLimit, Is.EqualTo(course.MoveLimit + 1));
+        }
+
+        [TestCase(false, 0, false, false)]
+        [TestCase(true, 1, false, false)]
+        [TestCase(true, 0, true, false)]
+        [TestCase(true, 0, false, true)]
+        public void OpenOffersRemainBrowseableWhenSpendingIsUnavailable(
+            bool online, int pending, bool activeRound, bool fullInventory)
+        {
+            var definition = EconomyConfigTests.LoadDefinition();
+            var catalog = definition.Catalogs.First(value => value.Offers.Any(offer => offer.Kind == PurchaseKind.Wallet));
+            var offer = catalog.Offers.First(value => value.Kind == PurchaseKind.Wallet);
+            catalog.Window = new SaleDefinition();
+            offer.Window = new SaleDefinition();
+            var save = new CapturingSave(new SessionInfo { Definition = definition }, activeRound ? new AttemptData() : null)
+            {
+                IsOnline = online, PendingCount = pending
+            };
+            using var economy = Create(save);
+            if (fullInventory)
+                foreach (var grant in economy.Config.FindItemDefinition(offer.USku).Grants)
+                    save.Values[grant.Key] = grant.Limit;
+
+            Assert.That(economy.GetOfferAvailability(offer), Is.EqualTo(OfferAvailability.BrowseOnly));
+        }
+
+        [Test]
+        public void OfferAvailabilityHonorsCatalogAndOfferWindowBoundaries()
+        {
+            var definition = EconomyConfigTests.LoadDefinition();
+            var catalog = definition.Catalogs.First(value => value.Offers.Any(offer => offer.Kind == PurchaseKind.Wallet));
+            var offer = catalog.Offers.First(value => value.Kind == PurchaseKind.Wallet);
+            const long opens = 2_000_000_000;
+            catalog.Window = new SaleDefinition { Kind = SaleKind.Scheduled, StartsAt = opens, DurationSeconds = 100 };
+            offer.Window = new SaleDefinition { Kind = SaleKind.Scheduled, StartsAt = opens + 10, DurationSeconds = 200 };
+            var save = new CapturingSave(new SessionInfo { Definition = definition }, null) { UnixTime = opens + 9 };
+            using var economy = Create(save);
+
+            Assert.That(economy.GetOfferAvailability(offer), Is.EqualTo(OfferAvailability.Closed));
+            save.UnixTime = opens + 10;
+            Assert.That(economy.GetOfferAvailability(offer), Is.EqualTo(OfferAvailability.Purchasable));
+            save.UnixTime = opens + 100;
+            Assert.That(economy.GetOfferAvailability(offer), Is.EqualTo(OfferAvailability.Closed));
         }
 
         [Test]
@@ -247,8 +314,9 @@ namespace Golfie.Economy.Tests
             public GameCommand Submitted { get; private set; }
             public int AttemptReads { get; private set; }
             public string PlayerId => "command-test";
-            public SessionInfo Session { get; }
-            public long EstimatedServerUnixTime => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            public SessionInfo Session { get; private set; }
+            public long UnixTime { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            public long EstimatedServerUnixTime => UnixTime;
             public AttemptData ActiveAttempt { get { AttemptReads++; return _attempt; } }
             public bool IsOnline { get; set; } = true;
             public OfflinePermit Permit { get; set; }
@@ -258,16 +326,24 @@ namespace Golfie.Economy.Tests
             public bool HasOfflineAttempt => AbandonResult != null;
             public int PendingCount { get; set; }
             public string SyncMessage => string.Empty;
+            public Dictionary<string, int> Values { get; } = new(StringComparer.Ordinal);
             public T Load<T>(SaveKey<T> key)
             {
                 if (key.Name == SaveKeys.Offline.Name) return (T)(object)Permit;
+                if (Values.TryGetValue(key.Name, out int value)) return (T)(object)value;
                 return key.Name == SaveKeys.Coins.Name || key.Name == SaveKeys.Diamonds.Name
                     ? (T)(object)100000 : key.DefaultValue;
             }
             public event Action ProgressChanged { add { } remove { } }
             public event Action StatusChanged { add { } remove { } }
-            public event Action SessionChanged { add { } remove { } }
+            public event Action SessionChanged;
             public event Action<GameCommand[], BatchResult> CommandsApplied { add { } remove { } }
+
+            public void Assign(SessionInfo session)
+            {
+                Session = session;
+                SessionChanged?.Invoke();
+            }
 
             public Task<CommandResult> SubmitAsync(GameCommand command)
             {

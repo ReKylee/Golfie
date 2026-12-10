@@ -48,18 +48,11 @@ namespace Golfie.Purchasing
         private static bool IsUnique(Dictionary<string, int> counts, string id) =>
             id != null && counts.TryGetValue(id, out int count) && count == 1;
 
-        // Both indexes exist only for this fetch. The resulting map is discarded when the
-        // assigned definition, native products, player, or price lifetime changes.
-        internal static Dictionary<OfferDefinition, string> FetchedIds(EconomyDefinition assigned,
+        // Product positions belong to this fetch; assigned offers reuse the shared index.
+        // The mapping expires with its assignment, native products, player, or price lifetime.
+        internal static Dictionary<OfferDefinition, string> FetchedIds(EconomyIndex assigned,
             List<ProductDefinition> definitions, List<Product> products)
         {
-            var offers = new Dictionary<string, OfferDefinition>(definitions.Count, StringComparer.Ordinal);
-            foreach (var catalog in assigned.Catalogs)
-                foreach (var offer in catalog.Offers)
-                {
-                    if (offer?.Kind != PurchaseKind.Iap || string.IsNullOrEmpty(offer.CatalogListingId)) continue;
-                    if (!offers.TryAdd(offer.CatalogListingId, offer)) offers[offer.CatalogListingId] = null;
-                }
             var positions = new Dictionary<string, int>(products.Count, StringComparer.Ordinal);
             for (int i = 0; i < products.Count; i++)
             {
@@ -73,7 +66,7 @@ namespace Golfie.Purchasing
                 var nativeId = definition.catalogListingId;
                 var listingId = CatalogListingId(nativeId);
                 if (listingId != null && positions.TryGetValue(definition.id, out int index) && index >= 0 &&
-                    offers.TryGetValue(listingId, out var offer) && offer != null &&
+                    assigned.Offers.TryGetValue(listingId, out var offer) &&
                     CurrentListing(offer, nativeId, products[index])?.definition.type == definition.type)
                     ids.Add(offer, nativeId);
             }

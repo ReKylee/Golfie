@@ -3,6 +3,7 @@
   "rootNamespace": "Golfie.Purchasing",
   "references": [
     "Golfie.Contracts",
+    "Golfie.Economy",
     "Golfie.Cloud.Client",
     "Golfie.Save",
     "Unity.Purchasing",

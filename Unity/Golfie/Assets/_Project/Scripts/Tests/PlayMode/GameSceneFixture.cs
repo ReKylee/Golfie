@@ -92,6 +92,7 @@ namespace Golfie.Economy.Tests
             public string SyncMessage { get; private set; } = string.Empty;
             public GameCommand LastCommand { get; private set; }
             internal CommandStatus SubmitStatus { get; set; } = CommandStatus.Rejected;
+            internal Action<string> ReadObserved { get; set; }
             public event Action ProgressChanged;
             public event Action SessionChanged;
             public event Action StatusChanged;
@@ -140,8 +141,11 @@ namespace Golfie.Economy.Tests
                     Status = CommandStatus.Applied, Results = new[] { result }
                 });
 
-            public T Load<T>(SaveKey<T> key) =>
-                _values.TryGetValue(key.Name, out var value) ? (T)value : key.DefaultValue;
+            public T Load<T>(SaveKey<T> key)
+            {
+                ReadObserved?.Invoke(key.Name);
+                return _values.TryGetValue(key.Name, out var value) ? (T)value : key.DefaultValue;
+            }
 
             public Task<CommandResult> SubmitAsync(GameCommand command)
             {

@@ -71,11 +71,14 @@ namespace Golfie.Economy.Tests
 
             var requoted = shop.GetComponentsInChildren<ShopOfferRow>()
                 .Single(row => Field<TMP_Text>(row, "price").text == iap.Price);
+            iap.PriceReads = 0;
             iap.InvalidateOnPriceRead = true;
             iap.ReportStatus("The native price expired");
             yield return null;
             Assert.That(!requoted || !requoted.isActiveAndEnabled, Is.True,
                 "A synchronous store-status callback during price lookup must safely retire the quote.");
+            Assert.That(iap.PriceReads, Is.EqualTo(1),
+                "Replacing a quote must use the same native price read that invalidated the previous card.");
             iap.Price = "1,99 €";
             iap.ReportStatus(null);
             yield return null;
@@ -92,6 +95,10 @@ namespace Golfie.Economy.Tests
             coinPack.Grants[coinGrant].Amount = 9999;
             Save.Assign(assigned);
             Save.Confirm((SaveKeys.Coins, 731));
+            deadline = Time.realtimeSinceStartup + 10f;
+            while (Time.realtimeSinceStartup < deadline && !shop.GetComponentsInChildren<ShopOfferRow>()
+                       .Any(row => Field<TMP_Text>(row, "price").text == "731 Coins"))
+                yield return null;
             var walletRow = shop.GetComponentsInChildren<ShopOfferRow>().Single(row =>
                 Field<TMP_Text>(row, "price").text == "731 Coins");
             Assert.That(Field<TMP_Text>(walletRow, "price").text, Is.EqualTo("731 Coins"));
@@ -113,9 +120,42 @@ namespace Golfie.Economy.Tests
                 catalog.Offers.Any(offer => offer.CatalogListingId == "coin_bundle_small"));
             cashCatalog.Window.Kind = SaleKind.Closed;
             Save.Assign(assigned);
+            yield return null;
             Assert.That(shop.GetComponentsInChildren<ShopOfferRow>().Any(row =>
                 Field<TMP_Text>(row, "price").text == iap.Price), Is.False,
                 "Closing the assigned catalog must hide its native-price offers.");
+        }
+
+        [UnityTest]
+        public IEnumerator ProgressAndStatusNotificationsRefreshAnOfferOnceAndKeepItsCard()
+        {
+            Configure(AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Data/Config/EconomyConfig.asset"));
+            var starter = Save.Session.Definition.Catalogs.SelectMany(catalog => catalog.Offers)
+                .Single(offer => offer.CatalogListingId == "starter_pack");
+            var firstWin = SaveKeys.FirstWinTime(starter.Window.FirstWinCourseId);
+            Save.Confirm((firstWin, checked((int)(Save.EstimatedServerUnixTime - SaveKeys.FirstWinEpoch.ToUnixTimeSeconds()))));
+            ServiceProvider.Iap = new QuotedStore();
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            var shop = Object.FindAnyObjectByType<ShopPopup>(FindObjectsInactive.Include);
+            shop.Open();
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (Time.realtimeSinceStartup < deadline && !shop.GetComponentsInChildren<ShopOfferRow>()
+                       .Any(row => row.Offer.CatalogListingId == starter.CatalogListingId))
+                yield return null;
+            var row = shop.GetComponentsInChildren<ShopOfferRow>()
+                .Single(value => value.Offer.CatalogListingId == starter.CatalogListingId);
+            yield return null;
+            int reads = 0;
+            Save.ReadObserved = key => { if (key == firstWin.Name) reads++; };
+
+            Save.Confirm((SaveKeys.Coins, 50));
+            Save.SetPending(0);
+            Assert.That(reads, Is.Zero, "Save notifications should share the next UI refresh.");
+            yield return null;
+
+            Assert.That(reads, Is.EqualTo(1), "Visibility and eligibility should share one sale-window evaluation.");
+            Assert.That(shop.GetComponentsInChildren<ShopOfferRow>()
+                .Single(value => value.Offer.CatalogListingId == starter.CatalogListingId), Is.SameAs(row));
         }
 
         [UnityTest]
@@ -124,10 +164,10 @@ namespace Golfie.Economy.Tests
             Configure(AssetDatabase.LoadAssetAtPath<EconomyConfig>("Assets/_Project/Data/Config/EconomyConfig.asset"));
             var starter = Save.Session.Definition.Catalogs.SelectMany(catalog => catalog.Offers)
                 .Single(offer => offer.CatalogListingId == "starter_pack");
-            Assert.That(ServiceProvider.Economy.IsOfferOpen(starter), Is.False);
+            Assert.That(ServiceProvider.Economy.GetOfferAvailability(starter), Is.EqualTo(OfferAvailability.Closed));
             int firstWinTime = checked((int)(Save.EstimatedServerUnixTime - SaveKeys.FirstWinEpoch.ToUnixTimeSeconds()));
             Save.Confirm((SaveKeys.FirstWinTime(starter.Window.FirstWinCourseId), firstWinTime));
-            Assert.That(ServiceProvider.Economy.IsOfferOpen(starter), Is.True);
+            Assert.That(ServiceProvider.Economy.GetOfferAvailability(starter), Is.EqualTo(OfferAvailability.Purchasable));
             var loading = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
             var iap = new QuotedStore { Price = null, Loading = loading.Task };
             ServiceProvider.Iap = iap;
@@ -158,6 +198,7 @@ namespace Golfie.Economy.Tests
             Assert.That(packs.All(row => Field<TMP_Text>(row, "price").text == "Unavailable"), Is.True);
             var originalCard = unavailable.GetEntityId();
             Save.SetOnline(false);
+            yield return null;
             Assert.That(packs.All(row => Field<TMP_Text>(row, "price").text == "Offline"), Is.True);
             Assert.That(unavailable.GetEntityId(), Is.EqualTo(originalCard));
             Assert.That(packs.All(row => !Field<Button>(row, "buy").IsInteractable()), Is.True);
@@ -239,6 +280,7 @@ namespace Golfie.Economy.Tests
             public string Price = "1,49 €";
             public Task<int> Loading;
             public bool InvalidateOnPriceRead;
+            public int PriceReads;
             public (string, string, string) Submitted;
             public event System.Action PurchaseDelivered { add { } remove { } }
             public void Dispose() { }
@@ -252,6 +294,7 @@ namespace Golfie.Economy.Tests
             public string LocalizedPrice(OfferDefinition offer)
             {
                 if (offer.CatalogListingId != "coin_bundle_small") return null;
+                PriceReads++;
                 if (InvalidateOnPriceRead)
                 {
                     InvalidateOnPriceRead = false;

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Golfie.Contracts;
 using Golfie.Economy;
 using Golfie.Purchasing;
@@ -26,15 +25,14 @@ namespace Golfie.UI
 
 		private readonly Dictionary<string, Item> _presentations = new(StringComparer.Ordinal);
 		private readonly Dictionary<string, ShopOfferRow> _rows = new(StringComparer.Ordinal);
-		private readonly List<string> _retired = new();
 		private AsyncOperationHandle<IList<Item>> _itemLoad;
-		private EconomyDefinition _definition;
+		private EconomyIndex _index;
 		private ISaveService _save;
 		private IEconomyService _economy;
 		private IIapService _iap;
 		private int _loadGeneration, _category;
 		private float _nextWindowCheck;
-		private bool _buying, _loadingPrices, _wasOnline, _refreshPricesRequested;
+		private bool _buying, _loadingPrices, _wasOnline, _refreshRequested, _refreshPricesRequested, _refreshing;
 		private string _message;
 
 		public void Open()
@@ -52,19 +50,18 @@ namespace Golfie.UI
 			_iap = ServiceProvider.Iap;
 			_wasOnline = _save.IsOnline;
 			_message = null;
-			_save.ProgressChanged += RefreshState;
-			_save.SessionChanged += AssignmentChanged;
+			_save.ProgressChanged += RequestRefresh;
+			_save.SessionChanged += RequestRefresh;
 			_save.StatusChanged += SaveStatusChanged;
 			_iap.PurchaseDelivered += Delivered;
 			_iap.StatusChanged += StoreStatusChanged;
 			RefreshOffers(true);
-			LoadPrices();
 		}
 
 		private void OnDisable()
 		{
-			_save.ProgressChanged -= RefreshState;
-			_save.SessionChanged -= AssignmentChanged;
+			_save.ProgressChanged -= RequestRefresh;
+			_save.SessionChanged -= RequestRefresh;
 			_save.StatusChanged -= SaveStatusChanged;
 			_iap.PurchaseDelivered -= Delivered;
 			_iap.StatusChanged -= StoreStatusChanged;
@@ -73,12 +70,9 @@ namespace Golfie.UI
 
 		private void Update()
 		{
-			if (!_refreshPricesRequested && Time.unscaledTime < _nextWindowCheck) return;
-			bool checkPrices = _refreshPricesRequested;
-			_refreshPricesRequested = false;
-			_nextWindowCheck = Time.unscaledTime + 1f;
+			if (!_refreshRequested && !_refreshPricesRequested && Time.unscaledTime < _nextWindowCheck) return;
 			// Timed catalogs can open or close while the player is browsing.
-			RefreshOffers(checkPrices);
+			RefreshOffers(_refreshPricesRequested);
 		}
 
 		private void OnApplicationPause(bool paused)
@@ -97,27 +91,25 @@ namespace Golfie.UI
 
 		private bool InCategory(bool skin) => _category == 0 || (_category == 1) == skin;
 
-		private void AssignmentChanged()
-		{
-			ClearRows();
-			RefreshOffers(true);
-			LoadPrices();
-		}
+		private void RequestRefresh() => _refreshRequested = true;
 
 		private void SaveStatusChanged()
 		{
 			bool reconnected = _save.IsOnline && !_wasOnline;
 			_wasOnline = _save.IsOnline;
-			RefreshState();
+			RequestRefresh();
+			RefreshLabels();
 			if (reconnected) LoadPrices();
 		}
 
 		private async void LoadPrices()
 		{
-			if (!_save.IsOnline) return;
+			if (!_save.IsOnline || _loadingPrices) return;
 			int generation = _loadGeneration;
 			_loadingPrices = true;
-			RefreshState();
+			RefreshOffers(false);
+			// Refreshing a changed assignment starts its own price load with the new generation.
+			if (!this || !isActiveAndEnabled || generation != _loadGeneration) return;
 			try { await _iap.LoadAsync(); }
 			catch (Exception error) { Debug.LogWarning($"Store prices unavailable: {error.GetBaseException().Message}"); }
 			if (!this || !isActiveAndEnabled || generation != _loadGeneration) return;
@@ -125,18 +117,17 @@ namespace Golfie.UI
 			RefreshOffers(true);
 		}
 
-		private void LoadItems(EconomyDefinition definition)
+		private void LoadItems(EconomyIndex index)
 		{
 			ReleaseItems();
-			_definition = definition;
-			var keys = definition?.Catalogs.SelectMany(catalog => catalog.Items).Select(item => item.USku).ToArray();
-			if (keys == null || keys.Length == 0) return;
+			_index = index;
+			if (index == null || index.Items.Count == 0) return;
 			int generation = _loadGeneration;
-			_itemLoad = Addressables.LoadAssetsAsync<Item>(keys, null, Addressables.MergeMode.Union, false);
+			_itemLoad = Addressables.LoadAssetsAsync<Item>(index.Items.Keys, null, Addressables.MergeMode.Union, false);
 			_itemLoad.Completed += operation =>
 			{
 				if (!this || !isActiveAndEnabled || generation != _loadGeneration ||
-					!ReferenceEquals(definition, _economy.Config.Definition)) return;
+					!ReferenceEquals(index, _economy.Config.CurrentIndex)) return;
 				if (operation.Result != null)
 					foreach (var item in operation.Result)
 					{
@@ -160,7 +151,7 @@ namespace Golfie.UI
 			++_loadGeneration;
 			ClearRows();
 			_presentations.Clear();
-			_definition = null;
+			_index = null;
 			_loadingPrices = false;
 			if (_itemLoad.IsValid()) Addressables.Release(_itemLoad);
 			_itemLoad = default;
@@ -170,13 +161,14 @@ namespace Golfie.UI
 		{
 			// Reading an expired native price can synchronously invalidate the store's status.
 			_refreshPricesRequested = true;
-			RefreshState();
+			RefreshLabels();
 		}
 
 		private void Delivered()
 		{
 			_message = "Purchase delivered";
-			RefreshState();
+			RequestRefresh();
+			RefreshLabels();
 		}
 
 		private static string WalletPrice(OfferDefinition offer)
@@ -197,7 +189,6 @@ namespace Golfie.UI
 		{
 			foreach (var row in _rows.Values) Retire(row);
 			_rows.Clear();
-			_retired.Clear();
 		}
 
 		private static void Retire(ShopOfferRow row)
@@ -210,32 +201,55 @@ namespace Golfie.UI
 		private void RefreshOffers(bool checkPrices)
 		{
 			if (!isActiveAndEnabled) return;
-			if (!ReferenceEquals(_definition, _economy.Config.Definition)) LoadItems(_economy.Config.Definition);
-			foreach (var pair in _rows)
+			if (_refreshing)
 			{
-				var row = pair.Value;
-				var assigned = _economy.Config.FindOffer(pair.Key);
-				if (assigned == null || !InCategory(row.IsSkin) || !_economy.IsOfferOpen(assigned) ||
-					checkPrices && !row.Matches(assigned, Price(assigned))) _retired.Add(pair.Key);
+				_refreshRequested = true;
+				_refreshPricesRequested |= checkPrices;
+				return;
 			}
-			foreach (string listing in _retired)
+			checkPrices |= _refreshPricesRequested;
+			_refreshRequested = _refreshPricesRequested = false;
+			_nextWindowCheck = Time.unscaledTime + 1f;
+			_refreshing = true;
+			try
 			{
-				Retire(_rows[listing]);
-				_rows.Remove(listing);
-			}
-			_retired.Clear();
-			if (_definition != null && _presentations.Count > 0)
-			{
+				if (!ReferenceEquals(_index, _economy.Config.CurrentIndex))
+				{
+					LoadItems(_economy.Config.CurrentIndex);
+					LoadPrices();
+				}
+				string storeState = !_save.IsOnline ? "Offline" :
+					_save.NeedsReview ? "Sync required" :
+					_save.IsSyncing || _save.PendingCount > 0 ? "Syncing" :
+					_loadingPrices ? "Connecting" : "Unavailable";
+				bool canBuy = !_buying && !_iap.IsBusy;
 				int position = 0;
-				foreach (var catalog in _definition.Catalogs)
+				if (_index != null && _presentations.Count > 0)
+				foreach (var catalog in _index.Definition.Catalogs)
 					foreach (var offer in catalog.Offers)
 					{
-						if (!_economy.IsOfferOpen(offer) || !_presentations.TryGetValue(offer.USku, out var item) ||
-							!item || !InCategory(item is Skin)) continue;
-						if (!_rows.TryGetValue(offer.CatalogListingId, out var row))
+						bool visible = _presentations.TryGetValue(offer.USku, out var item) && item && InCategory(item is Skin);
+						var availability = visible ? _economy.GetOfferAvailability(offer) : OfferAvailability.Closed;
+						_rows.TryGetValue(offer.CatalogListingId, out var row);
+						if (availability == OfferAvailability.Closed)
 						{
-							string quote = Price(offer);
-							int version = _definition.Version;
+							if (row)
+							{
+								Retire(row);
+								_rows.Remove(offer.CatalogListingId);
+							}
+							continue;
+						}
+						string quote = !row || checkPrices ? Price(offer) : row.QuotedPrice;
+						if (row && !row.Matches(offer, quote))
+						{
+							Retire(row);
+							_rows.Remove(offer.CatalogListingId);
+							row = null;
+						}
+						if (!row)
+						{
+							int version = _index.Definition.Version;
 							string listing = offer.CatalogListingId, sku = offer.USku;
 							row = Instantiate(template, offers.content);
 							var buttonRow = row;
@@ -245,28 +259,26 @@ namespace Golfie.UI
 							});
 							_rows.Add(listing, row);
 						}
+						row.ShowEligibility(canBuy && (!_loadingPrices || offer.Kind != PurchaseKind.Iap) &&
+							availability == OfferAvailability.Purchasable,
+							row.IsSkin && _save.Load(row.OwnershipKey) > 0, storeState);
 						if (row.transform.GetSiblingIndex() != position) row.transform.SetSiblingIndex(position);
 						position++;
 					}
+				RefreshLabels();
 			}
-			RefreshState();
+			finally { _refreshing = false; }
 		}
 
-		private void RefreshState()
+		private void RefreshLabels()
 		{
 			if (!isActiveAndEnabled) return;
-			string storeState = !_save.IsOnline ? "Offline" :
-				_save.NeedsReview ? "Sync required" :
-				_save.IsSyncing || _save.PendingCount > 0 ? "Syncing" :
-				_loadingPrices ? "Connecting" : "Unavailable";
-			foreach (var row in _rows.Values)
-				row.ShowEligibility(!_buying && !_iap.IsBusy &&
-					(!_loadingPrices || row.Offer.Kind != PurchaseKind.Iap) && _economy.CanPurchase(row.Offer),
-					row.IsSkin && _save.Load(row.OwnershipKey) > 0, storeState);
-			empty.gameObject.SetActive(_rows.Count == 0);
-			empty.text = _itemLoad.IsValid() && !_itemLoad.IsDone ? "Opening the collection…" :
+			bool noOffers = _rows.Count == 0;
+			if (empty.gameObject.activeSelf != noOffers) empty.gameObject.SetActive(noOffers);
+			string emptyMessage = _itemLoad.IsValid() && !_itemLoad.IsDone ? "Opening the collection…" :
 				_category == 2 ? "No packs are available in this collection." :
 				"No offers are available in this collection.";
+			if (empty.text != emptyMessage) empty.text = emptyMessage;
 			string message = !_save.IsOnline ? "Offline · Browse your collection. Reconnect to shop." :
 				_save.NeedsReview || _save.IsSyncing || _save.PendingCount > 0 ? _save.SyncMessage :
 				_buying ? "Checking offer…" : !string.IsNullOrWhiteSpace(_iap.StatusMessage) ? _iap.StatusMessage :
@@ -277,18 +289,19 @@ namespace Golfie.UI
 		private async void Buy(OfferDefinition offer, string listing, string sku, string price, int version)
 		{
 			if (_buying || !isActiveAndEnabled || string.IsNullOrWhiteSpace(price)) return;
-			if (!_economy.CanSpend) { RefreshState(); return; }
+			if (!_economy.CanSpend) { RefreshOffers(false); return; }
 			_buying = true;
 			int generation = _loadGeneration;
 			var economy = _economy;
 			var iap = _iap;
-			RefreshState();
+			RefreshOffers(false);
 			string result = "Offer changed or unavailable";
 			try
 			{
 				var assigned = economy.Config.FindOffer(listing);
 				if (version != economy.Config.Definition?.Version || !ReferenceEquals(assigned, offer) ||
-					offer.CatalogListingId != listing || offer.USku != sku || !economy.CanPurchase(offer)) return;
+					offer.CatalogListingId != listing || offer.USku != sku ||
+					economy.GetOfferAvailability(offer) != OfferAvailability.Purchasable) return;
 				if (offer.Kind == PurchaseKind.Iap)
 				{
 					if (await iap.StartPurchaseAsync(offer, price, version)) result = "Checkout opened";

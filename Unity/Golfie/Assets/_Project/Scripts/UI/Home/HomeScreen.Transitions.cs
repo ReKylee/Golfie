@@ -16,6 +16,7 @@ namespace Golfie.UI
             yield return Play(SlideBars(true, 0.6f).Join(_iris.Animate(hole, RevealDuration)).Run());
             iris.gameObject.SetActive(false);
             _transitioning = false;
+            if (_refreshMapPending) RefreshMap();
             RefreshSync();
             ShowPendingGift();
             ShowRewardCoins();

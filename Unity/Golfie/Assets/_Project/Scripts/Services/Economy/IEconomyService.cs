@@ -11,8 +11,7 @@ namespace Golfie.Economy
         CourseCatalog Courses { get; }
         bool CanSpend { get; }
         bool IsCourseUnlocked(string courseId, int version = 0);
-        bool IsOfferOpen(OfferDefinition offer);
-        bool CanPurchase(OfferDefinition offer);
+        OfferAvailability GetOfferAvailability(OfferDefinition offer);
         Task<CommandResult> BeginAsync(string courseId);
         Task<CommandResult> CompleteAsync(int remainingMoves, int coinPickups, int stickerBits);
         Task<CommandResult> AbandonAsync();

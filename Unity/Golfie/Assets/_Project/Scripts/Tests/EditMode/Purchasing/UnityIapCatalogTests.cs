@@ -44,10 +44,13 @@ namespace Golfie.Economy.Tests
         private const string USku = "com.theclub.golfie.coin.bundle.small";
         private static OfferDefinition Offer(string listing = "coin_bundle_small", string sku = USku) =>
             new() { CatalogListingId = listing, USku = sku, Kind = PurchaseKind.Iap };
-        private static EconomyDefinition Assigned(params OfferDefinition[] offers) => new()
+        private static EconomyIndex Assigned(params OfferDefinition[] offers)
         {
-            Catalogs = new[] { new CatalogDefinition { Id = "test", Offers = offers } }
-        };
+            var definition = EconomyConfigTests.LoadDefinition();
+            foreach (var catalog in definition.Catalogs) catalog.Offers = Array.Empty<OfferDefinition>();
+            definition.Catalogs[0].Offers = offers;
+            return new EconomyIndex(definition);
+        }
 
         // Unity constructs these products internally. Reproduce a second fetch without a store connection.
         private static StoreProduct Fetched(string listing, decimal price) =>
@@ -99,9 +102,9 @@ namespace Golfie.Economy.Tests
         [Test]
         public void UnityIapListingsMatchCanonicalOffersAndGrantOwnership()
         {
-            var assigned = EconomyConfigTests.LoadDefinition();
-            var items = new EconomyIndex(assigned).Items;
-            var expected = assigned.Catalogs.SelectMany(catalog => catalog.Offers).Where(offer => offer.Kind == PurchaseKind.Iap)
+            var assigned = new EconomyIndex(EconomyConfigTests.LoadDefinition());
+            var items = assigned.Items;
+            var expected = assigned.Offers.Values.Where(offer => offer.Kind == PurchaseKind.Iap)
                 .ToDictionary(offer => offer.CatalogListingId, StringComparer.Ordinal);
             var definitions = new List<ProductDefinition>();
             foreach (string path in Directory.EnumerateFiles("Assets/_Project/Data/Shop/Listings", "*.ucat", SearchOption.AllDirectories))
@@ -171,15 +174,26 @@ namespace Golfie.Economy.Tests
         [Test]
         public void DuplicateListingAcrossAssignedCatalogsCannotOpenCheckout()
         {
-            var assigned = Assigned(Offer());
-            assigned.Catalogs = new[]
+            var assigned = Assigned(Offer()).Definition;
+            assigned.Catalogs = assigned.Catalogs.Concat(new[]
             {
-                assigned.Catalogs[0],
                 new CatalogDefinition { Id = "another_catalog", Offers = new[] { Offer() } }
-            };
+            }).ToArray();
+            Assert.That(() => new EconomyIndex(assigned),
+                Throws.ArgumentException.With.Message.EqualTo("Invalid shop offer or duplicate listing ID."));
+        }
+
+        [Test]
+        public void NewAssignmentMapsItsOwnOfferReferences()
+        {
+            var previous = Assigned(Offer());
+            var current = Assigned(Offer());
             var product = Fetched("catalog/coin_bundle_small", 3);
             var remote = GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { product.definition });
-            Assert.That(GooglePlayCatalog.FetchedIds(assigned, remote, new List<StoreProduct> { product }), Is.Empty);
+            var ids = GooglePlayCatalog.FetchedIds(current, remote, new List<StoreProduct> { product });
+
+            Assert.That(ids.Keys.Single(), Is.SameAs(current.Offers["coin_bundle_small"]));
+            Assert.That(ids.ContainsKey(previous.Offers["coin_bundle_small"]), Is.False);
         }
 
         [Test]
@@ -187,6 +201,7 @@ namespace Golfie.Economy.Tests
         {
             var offer = Offer();
             offer.Kind = PurchaseKind.Wallet;
+            offer.CoinsPrice = 1;
             var product = Fetched("catalog/coin_bundle_small", 3);
             var remote = GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { product.definition });
             Assert.That(GooglePlayCatalog.FetchedIds(Assigned(offer), remote, new List<StoreProduct> { product }), Is.Empty);

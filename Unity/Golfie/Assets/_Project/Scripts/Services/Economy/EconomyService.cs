@@ -14,6 +14,7 @@ namespace Golfie.Economy
     public sealed class EconomyService : IEconomyService
     {
         private readonly ISaveService _save;
+        private SessionInfo _session;
         public EconomyConfig Config { get; }
         public CourseCatalog Courses { get; }
         public bool CanSpend => _save.Session != null && _save.IsOnline && !_save.IsSyncing &&
@@ -29,14 +30,17 @@ namespace Golfie.Economy
             Courses = Object.Instantiate(courses);
             Courses.hideFlags = HideFlags.DontSave;
             _save.SessionChanged += ApplySession;
-            ApplySession();
+            if (_save.Session == null) Courses.SetDefinition(Config.FindCourseCatalog(Courses.Id));
+            else ApplySession();
         }
 
         private void ApplySession()
         {
             var session = _save.Session;
+            if (ReferenceEquals(session, _session)) return;
             if (session != null) Config.SetDefinitions(session.Definition, session.RetainedDefinitions);
             Courses.SetDefinition(Config.FindCourseCatalog(Courses.Id));
+            _session = session;
         }
 
         public bool IsCourseUnlocked(string courseId, int version = 0) =>
@@ -46,33 +50,30 @@ namespace Golfie.Economy
             course != null && (_save.Load(SaveKeys.BestStars(course.Id)) > 0 ||
                 string.IsNullOrEmpty(course.PreviousId) || _save.Load(SaveKeys.BestStars(course.PreviousId)) > 0);
 
-        public bool IsOfferOpen(OfferDefinition offer)
+        public OfferAvailability GetOfferAvailability(OfferDefinition offer)
         {
             var catalog = Config.CatalogFor(offer);
-            return catalog != null && IsOpen(catalog.Window) && IsOpen(offer.Window);
-        }
-
-        public bool CanPurchase(OfferDefinition offer)
-        {
-            if (!CanSpend || _save.ActiveAttempt != null || !IsOfferOpen(offer)) return false;
+            if (catalog == null) return OfferAvailability.Closed;
+            long now = _save.EstimatedServerUnixTime;
+            if (!IsOpen(catalog.Window, now) || !IsOpen(offer.Window, now)) return OfferAvailability.Closed;
+            if (!CanSpend || _save.ActiveAttempt != null) return OfferAvailability.BrowseOnly;
             if (offer.Kind == PurchaseKind.Wallet &&
                 (_save.Load(SaveKeys.Coins) < offer.CoinsPrice ||
-                 _save.Load(SaveKeys.Diamonds) < offer.DiamondsPrice)) return false;
+                 _save.Load(SaveKeys.Diamonds) < offer.DiamondsPrice)) return OfferAvailability.BrowseOnly;
             var item = Config.FindItemDefinition(offer.USku);
-            if (item == null) return false;
+            if (item == null) return OfferAvailability.Closed;
             foreach (var grant in item.Grants)
                 if (grant.Limit > 0 &&
                     (long)_save.Load(new SaveKey<int>(grant.Key)) + grant.Amount > grant.Limit)
-                    return false;
-            return true;
+                    return OfferAvailability.BrowseOnly;
+            return OfferAvailability.Purchasable;
         }
 
-        private bool IsOpen(SaleDefinition window)
+        private bool IsOpen(SaleDefinition window, long now)
         {
             if (window == null) return true;
             int cleared = window.Kind == SaleKind.FirstWin ? _save.Load(SaveKeys.FirstWinTime(window.FirstWinCourseId)) : 0;
             long firstWin = cleared > 0 ? SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + cleared : 0;
-            long now = _save.EstimatedServerUnixTime;
             return window.ExpiresAt(now, firstWin) > now;
         }
 
@@ -119,7 +120,7 @@ namespace Golfie.Economy
 
         public Task<CommandResult> BuyAsync(OfferDefinition offer)
         {
-            if (!CanPurchase(offer) || offer.Kind != PurchaseKind.Wallet)
+            if (GetOfferAvailability(offer) != OfferAvailability.Purchasable || offer.Kind != PurchaseKind.Wallet)
                 return Rejected("Refresh the shop before purchasing.");
             var request = CurrentCommand(CommandKind.Buy);
             request.CatalogListingId = offer.CatalogListingId;

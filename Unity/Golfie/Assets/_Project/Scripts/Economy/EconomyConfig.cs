@@ -15,7 +15,7 @@ namespace Golfie.Economy
 
         public EconomyDefinition Definition => definition;
         public ProgressionRules Progression => CurrentIndex?.Progression;
-        private EconomyIndex CurrentIndex => definition != null &&
+        public EconomyIndex CurrentIndex => definition != null &&
             _versions.TryGetValue(definition.Version, out var index) ? index : null;
 
         // References the save's detached definitions; only the indexes are owned here.

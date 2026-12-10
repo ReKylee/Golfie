@@ -101,8 +101,12 @@ namespace Golfie.UI
         {
             _sync.Refresh();
             if (!IsReady) return;
-            if (_refreshMapPending) RefreshMap();
             if (_checkGiftOnSync) CheckDailyGift();
+        }
+
+        private void LateUpdate()
+        {
+            if (_refreshMapPending && IsReady) RefreshMap();
         }
 
         private void OnCommandsApplied(GameCommand[] _, BatchResult batch)
@@ -182,7 +186,7 @@ namespace Golfie.UI
             {
                 LevelNode node = levels[i];
                 bool available = i < count;
-                node.gameObject.SetActive(available);
+                if (node.gameObject.activeSelf != available) node.gameObject.SetActive(available);
                 if (!available)
                 {
                     node.Show(null, 0, false, false, RevealDuration);
@@ -194,7 +198,8 @@ namespace Golfie.UI
                 if (unlocked && bestStars <= 0 && i < _next) _next = i;
                 node.Show(course, bestStars, unlocked, unlocked && i == _next, RevealDuration);
             }
-            playLabel.text = _next >= 0 ? levels[_next].Label : "No courses available";
+            string label = _next >= 0 ? levels[_next].Label : "No courses available";
+            if (playLabel.text != label) playLabel.text = label;
         }
 
         private void RefreshSession()
@@ -203,11 +208,7 @@ namespace Golfie.UI
             RefreshProgress();
         }
 
-        private void RefreshProgress()
-        {
-            _refreshMapPending = true;
-            if (IsReady) RefreshMap();
-        }
+        private void RefreshProgress() => _refreshMapPending = true;
 
         private void RefreshGiftDefinitions()
         {
@@ -254,6 +255,8 @@ namespace Golfie.UI
 
         public void PlayNext()
         {
+            if (!IsReady) return;
+            if (_refreshMapPending) RefreshMap();
             if (_next >= 0) PlayLevel(_next);
         }
 
@@ -261,6 +264,7 @@ namespace Golfie.UI
         {
             if (!IsReady)
                 return;
+            if (_refreshMapPending) RefreshMap();
             if ((uint)index >= (uint)levels.Length)
             {
                 Debug.LogError($"No level {index} on the map.", this);

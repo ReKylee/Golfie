@@ -165,13 +165,10 @@ namespace Golfie.Save
             await CommitAsync(next =>
             {
                 next.Session = session ?? next.Session;
-                next.Values = values;
                 next.Revision = revision;
-                next.Attempt = attempt;
-                next.Offline = offline;
                 batches = new Dictionary<string, ProcessedBatch>(history.Length, StringComparer.Ordinal);
                 foreach (var batch in history) batches.Add(batch.Id, batch);
-            }, sessionKeys);
+            }, sessionKeys, values, attempt, offline);
             CheckIdentity();
             _batches = batches;
             _online = true;
@@ -262,7 +259,8 @@ namespace Golfie.Save
             }
         }
 
-        private async Task CommitAsync(Action<PlayerSave> update, HashSet<string> sessionKeys = null)
+        private async Task CommitAsync(Action<PlayerSave> update, HashSet<string> sessionKeys = null,
+            Dictionary<string, int> snapshotValues = null, AttemptData snapshotAttempt = null, OfflinePermit snapshotOffline = null)
         {
             CheckActive();
             var current = _data;
@@ -271,7 +269,7 @@ namespace Golfie.Save
             // The gate owns the canonical snapshot. Workers only mutate its detached candidate.
             var saved = await Task.Run(() =>
             {
-                var next = current.Clone();
+                var next = snapshotValues == null ? current.Clone() : current.Clone(snapshotValues, snapshotAttempt, snapshotOffline);
                 update(next);
                 bool sessionChanged = !ReferenceEquals(next.Session, current.Session);
                 if (sessionChanged) PlayerSave.ValidateDefinitions(next.Session);

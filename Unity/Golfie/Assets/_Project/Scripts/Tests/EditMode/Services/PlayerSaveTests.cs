@@ -49,6 +49,153 @@ namespace Golfie.Save.Tests
             Assert.That(restored.Session.Definition.Catalogs[0].Items[0].Grants, Is.EqualTo(saved.Session.Definition.Catalogs[0].Items[0].Grants));
         }
 
+        [Test]
+        public void NewCommandAndExactBatchSurviveOneDurableWriteBeforeSending()
+        {
+            var saved = State();
+            var command = saved.Pending[0];
+            saved.Pending.Clear();
+            saved.InFlight = null;
+            saved.Write(_path);
+            var candidate = saved.Clone();
+            candidate.Pending.Add(PlayerSave.Copy(command));
+            Assert.That(candidate.PrepareBatch(), Is.True);
+            string fingerprint = RequestFingerprint.Batch(candidate.Session.ProfileKey, candidate.InFlight);
+
+            candidate.Write(_path);
+
+            var restored = PlayerSave.Read(_path, saved.Environment, saved.PlayerId);
+            var backup = PlayerSave.Read(_path + ".bak", saved.Environment, saved.PlayerId);
+            Assert.That(backup.Pending, Is.Empty, "There must be no intermediate queue-only write.");
+            Assert.That(backup.InFlight, Is.Null);
+            Assert.That(restored.Pending[0].Id, Is.EqualTo(command.Id));
+            Assert.That(restored.InFlight.Commands[0].Id, Is.EqualTo(command.Id));
+            Assert.That(restored.InFlight.ExpectedRevision, Is.EqualTo(saved.Revision));
+            Assert.That(restored.InFlight.Commands[0], Is.Not.SameAs(restored.Pending[0]));
+            string batchId = restored.InFlight.BatchId;
+            Assert.That(restored.PrepareBatch(), Is.False, "A restarted batch remains uncertain and must keep its original ID.");
+            Assert.That(restored.InFlight.BatchId, Is.EqualTo(batchId));
+            Assert.That(RequestFingerprint.Batch(restored.Session.ProfileKey, restored.InFlight), Is.EqualTo(fingerprint));
+            Assert.That(saved.Pending, Is.Empty);
+            Assert.That(saved.InFlight, Is.Null);
+        }
+
+        [Test]
+        public void FailedCombinedWriteCannotPublishEitherTheCommandOrItsBatch()
+        {
+            var saved = State();
+            var command = saved.Pending[0];
+            saved.Pending.Clear();
+            saved.InFlight = null;
+            saved.Write(_path);
+            string durable = File.ReadAllText(_path);
+            var candidate = saved.Clone();
+            candidate.Pending.Add(PlayerSave.Copy(command));
+            candidate.PrepareBatch();
+            Directory.CreateDirectory(_path + ".tmp");
+
+            var error = Assert.Catch<Exception>(() => candidate.Write(_path));
+
+            Assert.That(error, Is.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
+            Assert.That(saved.Pending, Is.Empty);
+            Assert.That(saved.InFlight, Is.Null);
+            Assert.That(File.ReadAllText(_path), Is.EqualTo(durable));
+            var restored = PlayerSave.Read(_path, saved.Environment, saved.PlayerId);
+            Assert.That(restored.Pending, Is.Empty);
+            Assert.That(restored.InFlight, Is.Null);
+        }
+
+        [TestCase(CommandKind.Win, false, false)]
+        [TestCase(CommandKind.OfflineWin, true, false)]
+        [TestCase(CommandKind.OfflineWin, false, true)]
+        public void OfflineBatchStopsAtAnotherCommandKindPermitOrRulesVersion(CommandKind kind, bool anotherPermit, bool anotherVersion)
+        {
+            var saved = State();
+            saved.InFlight = null;
+            saved.Pending[0].Kind = CommandKind.OfflineWin;
+            var next = PlayerSave.Copy(saved.Pending[0]);
+            next.Id = Guid.NewGuid().ToString("N");
+            next.Kind = kind;
+            if (anotherPermit) next.AttemptId = Guid.NewGuid().ToString("N");
+            if (anotherVersion) next.RulesVersion++;
+            saved.Pending.Add(next);
+
+            saved.PrepareBatch();
+
+            Assert.That(saved.InFlight.Commands, Has.Length.EqualTo(1));
+            Assert.That(saved.InFlight.Commands[0].Id, Is.EqualTo(saved.Pending[0].Id));
+            Assert.That(saved.Pending, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void OfflineBatchKeepsTheRemainingClaimsQueuedBeyondTheBatchLimit()
+        {
+            var saved = State();
+            saved.InFlight = null;
+            saved.Pending[0].Kind = CommandKind.OfflineWin;
+            for (int slot = 1; slot <= EconomyLimits.BatchCommands; slot++)
+            {
+                var command = PlayerSave.Copy(saved.Pending[0]);
+                command.Id = Guid.NewGuid().ToString("N");
+                command.OfflineSlot = slot;
+                saved.Pending.Add(command);
+            }
+
+            saved.PrepareBatch();
+            saved.Validate();
+
+            Assert.That(saved.InFlight.Commands, Has.Length.EqualTo(EconomyLimits.BatchCommands));
+            Assert.That(saved.Pending, Has.Count.EqualTo(EconomyLimits.BatchCommands + 1));
+            Assert.That(saved.InFlight.Commands[EconomyLimits.BatchCommands - 1].OfflineSlot,
+                Is.EqualTo(EconomyLimits.BatchCommands - 1));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RefreshedCandidateOwnsItsServerSnapshotAndKeepsLocalUncertainWork(bool cleared)
+        {
+            var saved = State();
+            saved.Offline = new OfflinePermit { Id = Guid.NewGuid().ToString("N"), RulesVersion = 1, Capacity = 6 };
+            saved.LocalAttempt = PlayerSave.Copy(saved.Attempt);
+            saved.LocalPermitId = saved.Offline.Id;
+            saved.LocalSlot = 2;
+            var values = new Dictionary<string, int> { [SaveKeys.Coins.Name] = 25 };
+            var attempt = cleared ? null : PlayerSave.Copy(saved.Attempt);
+            var offline = cleared ? null : new OfflinePermit
+            {
+                Id = Guid.NewGuid().ToString("N"), RulesVersion = 1, Capacity = 6
+            };
+            var candidate = saved.Clone(values, attempt, offline);
+            candidate.Revision++;
+
+            candidate.Write(_path);
+
+            var restored = PlayerSave.Read(_path, saved.Environment, saved.PlayerId);
+            Assert.That(restored.Values[SaveKeys.Coins.Name], Is.EqualTo(25));
+            Assert.That(restored.Attempt?.Id, Is.EqualTo(attempt?.Id));
+            Assert.That(restored.Offline?.Id, Is.EqualTo(offline?.Id));
+            Assert.That(restored.LocalPermitId, Is.EqualTo(saved.LocalPermitId));
+            Assert.That(restored.LocalSlot, Is.EqualTo(2));
+            Assert.That(restored.LocalAttempt.Id, Is.EqualTo(saved.LocalAttempt.Id));
+            Assert.That(restored.InFlight.BatchId, Is.EqualTo(saved.InFlight.BatchId));
+            Assert.That(restored.Pending[0].Id, Is.EqualTo(saved.Pending[0].Id));
+            candidate.Values[SaveKeys.Coins.Name] = 5;
+            candidate.Pending[0].CoinPickups = 8;
+            candidate.InFlight.Commands[0].CoinPickups = 8;
+            candidate.LocalAttempt.AbilityUses["undo"] = 1;
+            if (!cleared)
+            {
+                candidate.Attempt.Continues++;
+                candidate.Offline.NextSlot++;
+            }
+            Assert.That(saved.Values[SaveKeys.Coins.Name], Is.EqualTo(100));
+            Assert.That(saved.Pending[0].CoinPickups, Is.EqualTo(1));
+            Assert.That(saved.InFlight.Commands[0].CoinPickups, Is.EqualTo(1));
+            Assert.That(saved.LocalAttempt.AbilityUses, Is.Empty);
+            Assert.That(saved.Attempt.Continues, Is.Zero);
+            Assert.That(saved.Offline.NextSlot, Is.Zero);
+        }
+
         [TestCase("development", "other-player")]
         [TestCase("production", "player-a")]
         public void AFileCannotMoveProgressIntoAnotherPlayerOrEnvironment(string environment, string playerId)

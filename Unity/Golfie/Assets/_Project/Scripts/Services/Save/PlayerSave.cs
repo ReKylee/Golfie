@@ -27,16 +27,41 @@ namespace Golfie.Save
         public ExecuteBatchRequest InFlight { get; set; }
         public string Conflict { get; set; }
 
-        internal PlayerSave Clone() => new()
+        internal PlayerSave Clone() =>
+            Clone(new Dictionary<string, int>(Values, StringComparer.Ordinal), Copy(Attempt), Copy(Offline));
+
+        // A refresh transfers its detached server snapshot; local and uncertain work still need their own copies.
+        internal PlayerSave Clone(Dictionary<string, int> values, AttemptData attempt, OfflinePermit offline) => new()
         {
             PlayerId = PlayerId, Environment = Environment,
             // Canonical definitions are immutable by ownership. Expose Copy(Session), never this reference.
             Session = Session, Revision = Revision,
-            Values = new Dictionary<string, int>(Values, StringComparer.Ordinal),
-            Attempt = Copy(Attempt), Offline = Copy(Offline), LocalAttempt = Copy(LocalAttempt),
+            Values = values ?? throw new ArgumentNullException(nameof(values)),
+            Attempt = attempt, Offline = offline, LocalAttempt = Copy(LocalAttempt),
             LocalPermitId = LocalPermitId, LocalSlot = LocalSlot,
             Pending = Pending.Select(Copy).ToList(), InFlight = Copy(InFlight), Conflict = Conflict
         };
+
+        internal bool PrepareBatch()
+        {
+            if (InFlight != null) return false;
+            if (Pending.Count == 0) throw new InvalidOperationException("A batch requires pending commands.");
+            // A retained online round and an offline permit can use different rules versions.
+            var first = Pending[0];
+            int count = 1;
+            if (first.Kind == CommandKind.OfflineWin)
+                while (count < Pending.Count && count < EconomyLimits.BatchCommands &&
+                    Pending[count].Kind == CommandKind.OfflineWin &&
+                    Pending[count].AttemptId == first.AttemptId &&
+                    Pending[count].RulesVersion == first.RulesVersion) count++;
+            var commands = new GameCommand[count];
+            for (int i = 0; i < count; i++) commands[i] = Copy(Pending[i]);
+            InFlight = new ExecuteBatchRequest
+            {
+                BatchId = Guid.NewGuid().ToString("N"), ExpectedRevision = Revision, Commands = commands
+            };
+            return true;
+        }
 
         internal void Validate()
         {

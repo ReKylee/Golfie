@@ -20,14 +20,20 @@ namespace Golfie.Save
                 if (_suspended) return Result(command.Id, CommandStatus.Rejected, "An account switch is in progress.");
                 if (NeedsReview) return Result(command.Id, CommandStatus.Conflict, _data.Conflict);
                 if (PendingCount > 0) return Result(command.Id, CommandStatus.Pending, "Sync pending results first.");
-                if (!IsOnline && command.Kind != CommandKind.Win)
+                bool online = IsOnline;
+                if (!online && command.Kind != CommandKind.Win)
                     return Result(command.Id, CommandStatus.Rejected, "This action requires a connection.");
                 if (command.Kind == CommandKind.Win && _data.Attempt?.Id != command.AttemptId)
                     return Result(command.Id, CommandStatus.Rejected, "This round is not active.");
 
-                await CommitAsync(next => next.Pending.Add(command));
+                bool createdHere = false;
+                await CommitAsync(next =>
+                {
+                    next.Pending.Add(command);
+                    if (online) createdHere = next.PrepareBatch();
+                });
                 if (!IsOnline) return Result(command.Id, CommandStatus.Pending);
-                var batch = await FlushCoreAsync();
+                var batch = await FlushCoreAsync(createdHere);
                 // Submit starts with an empty queue, so its response contains only this command.
                 return batch?.Results is { Length: 1 } results && results[0].Id == command.Id
                     ? results[0]
@@ -55,7 +61,7 @@ namespace Golfie.Save
             finally { ReleaseGate(); }
         }
 
-        private async Task<BatchResult> FlushCoreAsync()
+        private async Task<BatchResult> FlushCoreAsync(bool batchCreatedHere = false)
         {
             if (NeedsReview || PendingCount == 0) return null;
             CheckIdentity();
@@ -64,29 +70,10 @@ namespace Golfie.Save
             int rebases = 0;
             while (PendingCount > 0 && !NeedsReview)
             {
-                bool createdHere = _data.InFlight == null;
-                if (createdHere)
-                {
-                    await CommitAsync(next =>
-                    {
-                        // A retained online round and an offline permit can use different rules versions.
-                        var first = next.Pending[0];
-                        int count = 1;
-                        if (first.Kind == CommandKind.OfflineWin)
-                            while (count < next.Pending.Count && count < EconomyLimits.BatchCommands &&
-                                next.Pending[count].Kind == CommandKind.OfflineWin &&
-                                next.Pending[count].AttemptId == first.AttemptId &&
-                                next.Pending[count].RulesVersion == first.RulesVersion) count++;
-                        var commands = new GameCommand[count];
-                        for (int i = 0; i < count; i++) commands[i] = PlayerSave.Copy(next.Pending[i]);
-                        next.InFlight = new ExecuteBatchRequest
-                        {
-                            BatchId = Guid.NewGuid().ToString("N"),
-                            ExpectedRevision = next.Revision,
-                            Commands = commands
-                        };
-                    });
-                }
+                bool createdHere = batchCreatedHere;
+                batchCreatedHere = false;
+                if (_data.InFlight == null)
+                    await CommitAsync(next => createdHere = next.PrepareBatch());
                 var pending = _data.InFlight;
                 string fingerprint = RequestFingerprint.Batch(_data.Session.ProfileKey, pending);
                 var previous = FindBatch(pending.BatchId, fingerprint);

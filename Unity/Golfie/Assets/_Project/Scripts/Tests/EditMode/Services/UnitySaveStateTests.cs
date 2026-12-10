@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -102,11 +103,8 @@ namespace Golfie.Save.Tests
             candidate.Values[SaveKeys.Coins.Name] = 999;
 
             // Exercise the real durable-before-publish boundary without a network or a substitute service.
-            var error = await FailureAsync<InvalidDataException>(CommitAsync(next =>
-            {
-                next.Session = candidate.Session;
-                next.Values[SaveKeys.Coins.Name] = 999;
-            }));
+            var error = await FailureAsync<InvalidDataException>(CommitAsync(next => next.Session = candidate.Session,
+                candidate.Values, candidate.Attempt, candidate.Offline));
 
             if (!incomplete) Assert.That(error.InnerException, Is.InstanceOf<ArgumentException>());
             Assert.That(_save.Session, Is.SameAs(previousSession));
@@ -150,11 +148,8 @@ namespace Golfie.Save.Tests
                 Id = Guid.NewGuid().ToString("N"), RulesVersion = originalVersion + 1, Capacity = 6,
                 ExpiresAt = data.Offline.ExpiresAt
             };
-            await CommitAsync(next =>
-            {
-                next.Session = candidate.Session;
-                next.Offline = candidate.Offline;
-            });
+            await CommitAsync(next => next.Session = candidate.Session,
+                candidate.Values, candidate.Attempt, candidate.Offline);
 
             var config = UnityEngine.ScriptableObject.CreateInstance<Golfie.Economy.EconomyConfig>();
             try
@@ -290,9 +285,11 @@ namespace Golfie.Save.Tests
             Assert.That(_save.Load(SaveKeys.Coins), Is.EqualTo(25));
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task LifecycleChangePreservesCompletedWriteWithoutPublishingEvents(bool dispose)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public async Task LifecycleChangePreservesCompletedWriteWithoutPublishingEvents(bool dispose, bool prepareBatch)
         {
             var data = Data();
             data.Write(_path);
@@ -307,7 +304,11 @@ namespace Golfie.Save.Tests
                 CourseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id,
                 RulesVersion = data.Session.Definition.Version, AttemptId = Guid.NewGuid().ToString("N")
             };
-            var paused = await PauseBeforeAdoptionAsync(next => next.Pending.Add(PlayerSave.Copy(command)));
+            var paused = await PauseBeforeAdoptionAsync(next =>
+            {
+                next.Pending.Add(PlayerSave.Copy(command));
+                if (prepareBatch) next.PrepareBatch();
+            });
             if (dispose) _save.Dispose();
             else _save.SetSuspended(true);
             paused.Context.Run();
@@ -317,6 +318,9 @@ namespace Golfie.Save.Tests
             var durable = PlayerSave.Read(_path, Environment, Player);
             Assert.That(durable.Pending.Count, Is.EqualTo(1));
             Assert.That(durable.Pending[0].Id, Is.EqualTo(command.Id));
+            Assert.That(durable.InFlight != null, Is.EqualTo(prepareBatch));
+            if (prepareBatch)
+                Assert.That(durable.InFlight.Commands[0].Id, Is.EqualTo(command.Id));
             Assert.That(_save.PendingCount, Is.EqualTo(dispose ? 0 : 1));
             Assert.That(progress + sessions, Is.Zero);
             Assert.That(status, Is.EqualTo(dispose ? 0 : 1),
@@ -501,9 +505,10 @@ namespace Golfie.Save.Tests
         private Task<UnitySaveService> CreateSaveAsync() => UnitySaveService.CreateAsync(_directory, Environment, Player,
             _ => Task.FromException<string>(new InvalidOperationException("This local test does not request integrity.")));
 
-        private Task CommitAsync(Action<PlayerSave> update) =>
+        private Task CommitAsync(Action<PlayerSave> update, Dictionary<string, int> snapshotValues = null,
+            AttemptData snapshotAttempt = null, OfflinePermit snapshotOffline = null) =>
             (Task)typeof(UnitySaveService).GetMethod("CommitAsync", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(_save, new object[] { update, null });
+                .Invoke(_save, new object[] { update, null, snapshotValues, snapshotAttempt, snapshotOffline });
 
         private static async Task<T> FailureAsync<T>(Task operation) where T : Exception
         {

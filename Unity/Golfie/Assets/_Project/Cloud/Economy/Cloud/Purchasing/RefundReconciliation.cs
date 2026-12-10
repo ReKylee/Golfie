@@ -120,7 +120,7 @@ namespace Golfie.Cloud
                             throw new InvalidDataException("The purchase account index has an invalid binding.");
                         var bucket = SaveKeys.PurchaseBucket(report.TokenHash);
                         var state = await PlayerData.ReadAsync(_api, context, player, new[] { bucket.Name });
-                        bool fulfilled = state.Orders(bucket).TryGetValue(report.TokenHash, out var receipt);
+                        bool fulfilled = state.LoadMap(bucket).TryGetValue(report.TokenHash, out var receipt);
                         if (fulfilled && receipt.ProfileId != report.ProfileId)
                             throw new InvalidDataException("The granted purchase belongs to another store flow.");
                         report = report with

@@ -15,6 +15,94 @@ namespace Golfie.Cloud.Tests
         private const long Now = 1_800_000_000;
         private const string Sku = "com.theclub.golfie.skin.green";
 
+        [TestCase(SaleKind.Always, long.MaxValue)]
+        [TestCase(SaleKind.Closed, 0L)]
+        public void AlwaysAndClosedSalesIgnoreStartAndDuration(SaleKind kind, long expected)
+        {
+            var window = new SaleDefinition { Kind = kind };
+
+            Assert.That(window.ExpiresAt(Now), Is.EqualTo(expected));
+        }
+
+        [TestCase(SaleKind.Scheduled, -1, 0L)]
+        [TestCase(SaleKind.Scheduled, 0, Now + 60)]
+        [TestCase(SaleKind.Scheduled, 59, Now + 60)]
+        [TestCase(SaleKind.Scheduled, 60, 0L)]
+        [TestCase(SaleKind.FirstWin, -1, 0L)]
+        [TestCase(SaleKind.FirstWin, 0, Now + 60)]
+        [TestCase(SaleKind.FirstWin, 59, Now + 60)]
+        [TestCase(SaleKind.FirstWin, 60, 0L)]
+        public void TimedSalesIncludeTheirStartAndExcludeTheirExpiry(SaleKind kind, int elapsed, long expected)
+        {
+            var window = new SaleDefinition
+            {
+                Kind = kind, StartsAt = kind == SaleKind.Scheduled ? Now : Now - 100, DurationSeconds = 60
+            };
+
+            Assert.That(window.ExpiresAt(Now + elapsed, kind == SaleKind.FirstWin ? Now : Now - 100), Is.EqualTo(expected));
+        }
+
+        [TestCase(SaleKind.Scheduled)]
+        [TestCase(SaleKind.FirstWin)]
+        public void UnstartedSalesRemainClosed(SaleKind kind)
+        {
+            var window = new SaleDefinition
+            {
+                Kind = kind, StartsAt = kind == SaleKind.Scheduled ? 0 : Now, DurationSeconds = long.MaxValue
+            };
+
+            Assert.That(window.ExpiresAt(Now), Is.Zero);
+        }
+
+        [Test]
+        public void SaleExpiryCannotOverflow()
+        {
+            var window = new SaleDefinition { Kind = SaleKind.Scheduled, StartsAt = long.MaxValue - 5, DurationSeconds = 10 };
+
+            Assert.Throws<OverflowException>(() => window.ExpiresAt(window.StartsAt));
+        }
+
+        [TestCase(SaleKind.Scheduled, false)]
+        [TestCase(SaleKind.Scheduled, true)]
+        [TestCase(SaleKind.FirstWin, false)]
+        [TestCase(SaleKind.FirstWin, true)]
+        public void PublishedSaleWindowsAcceptTheLastRepresentableExpiryAndRejectTheNextSecond(
+            SaleKind kind, bool catalogWindow)
+        {
+            var definition = Definition();
+            long latestStart = kind == SaleKind.Scheduled ? Now : SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + int.MaxValue;
+            var window = new SaleDefinition
+            {
+                Kind = kind, StartsAt = kind == SaleKind.Scheduled ? latestStart : 0,
+                FirstWinCourseId = "1", DurationSeconds = long.MaxValue - latestStart
+            };
+            if (catalogWindow) definition.Catalogs[0].Window = window;
+            else definition.Catalogs[0].Offers[0].Window = window;
+
+            Assert.DoesNotThrow(() => new EconomyIndex(definition));
+            Assert.That(window.ExpiresAt(latestStart, latestStart), Is.EqualTo(long.MaxValue));
+
+            window.DurationSeconds++;
+
+            Assert.Throws<ArgumentException>(() => new EconomyIndex(definition),
+                "Published tuning must reject an expiry beyond the timestamp range.");
+        }
+
+        [TestCase(SaleKind.Always, false)]
+        [TestCase(SaleKind.Always, true)]
+        [TestCase(SaleKind.Closed, false)]
+        [TestCase(SaleKind.Closed, true)]
+        public void UntimedSaleWindowsDoNotValidateUnusedExpiryFields(SaleKind kind, bool catalogWindow)
+        {
+            var definition = Definition();
+            var window = new SaleDefinition { Kind = kind, StartsAt = long.MaxValue, DurationSeconds = long.MaxValue };
+            if (catalogWindow) definition.Catalogs[0].Window = window;
+            else definition.Catalogs[0].Offers[0].Window = window;
+
+            Assert.DoesNotThrow(() => new EconomyIndex(definition));
+            Assert.That(window.ExpiresAt(Now), Is.EqualTo(kind == SaleKind.Always ? long.MaxValue : 0));
+        }
+
         [Test]
         public void DuplicateBatchReplaysReceiptAfterOtherRevisions()
         {

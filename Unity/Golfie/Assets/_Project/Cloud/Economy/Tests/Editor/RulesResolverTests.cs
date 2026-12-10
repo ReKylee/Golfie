@@ -93,7 +93,7 @@ namespace Golfie.Cloud.Tests
             lobbyApi: null!, matchmakerTicketsApi: null!, playerAuthApi: null!, playerNamesApi: null!,
             remoteConfigSettingsApi: settings, secretClient: null!));
 
-        private sealed class SettingsApi : IRemoteConfigSettingsApi
+        internal sealed class SettingsApi : IRemoteConfigSettingsApi
         {
             public IApiConfiguration Configuration => throw new NotSupportedException();
             public string GetBasePath() => throw new NotSupportedException();

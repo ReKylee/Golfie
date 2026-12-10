@@ -69,17 +69,11 @@ namespace Golfie.Economy
 
         private bool IsOpen(SaleDefinition window)
         {
-            if (window == null || window.Kind == SaleKind.Always) return true;
-            if (window.Kind == SaleKind.Closed) return false;
-            long start = window.StartsAt;
-            if (window.Kind == SaleKind.FirstWin)
-            {
-                int cleared = _save.Load(SaveKeys.FirstWinTime(window.FirstWinCourseId));
-                if (cleared <= 0) return false;
-                start = SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + cleared;
-            }
+            if (window == null) return true;
+            int cleared = window.Kind == SaleKind.FirstWin ? _save.Load(SaveKeys.FirstWinTime(window.FirstWinCourseId)) : 0;
+            long firstWin = cleared > 0 ? SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + cleared : 0;
             long now = _save.EstimatedServerUnixTime;
-            return now >= start && window.DurationSeconds > 0 && now - start < window.DurationSeconds;
+            return window.ExpiresAt(now, firstWin) > now;
         }
 
         public Task<CommandResult> BeginAsync(string courseId)

@@ -64,18 +64,18 @@ namespace Golfie.Cloud
         {
             string player = Player(context);
             if (!EconomyRules.Valid(request)) return Failure("request_invalid");
-            var header = await PlayerData.ReadAsync(_api, context, player,
+            var data = await PlayerData.ReadAsync(_api, context, player,
                 new[] { SaveKeys.Attempt.Name, SaveKeys.Offline.Name, SaveKeys.Batches.Name });
-            if (header.RevisionLock == null) return Failure("open_session_required");
+            if (data.RevisionLock == null) return Failure("open_session_required");
             string hash = RequestFingerprint.Batch(Profile(context), request);
-            var recorded = header.FindBatch(request.BatchId);
+            var recorded = data.FindBatch(request.BatchId);
             if (recorded != null) return recorded.Hash == hash ? recorded.Result : Failure("request_id_reused");
-            if (request.ExpectedRevision != header.Load(SaveKeys.Revision))
+            if (request.ExpectedRevision != data.Load(SaveKeys.Revision))
                 return new BatchResult { BatchId = request.BatchId, Status = CommandStatus.Conflict,
-                    Reason = "revision_changed", Revision = header.Load(SaveKeys.Revision) };
+                    Reason = "revision_changed", Revision = data.Load(SaveKeys.Revision) };
 
-            var attempt = header.Load(SaveKeys.Attempt);
-            var offline = header.Load(SaveKeys.Offline);
+            var attempt = data.Load(SaveKeys.Attempt);
+            var offline = data.Load(SaveKeys.Offline);
             EconomyRules rules;
             string assignment, assignmentHash;
             bool requiresIntegrity;
@@ -104,7 +104,7 @@ namespace Golfie.Cloud
                 assignmentHash = active.Assignment.ConfigAssignmentHash;
                 requiresIntegrity = active.RequiresIntegrity;
             }
-            var data = await PlayerData.ReadAsync(_api, context, player, rules.Keys(request.Commands));
+            await data.ReadMissingAsync(_api, context, player, rules.Keys(request.Commands));
             var result = rules.Evaluate(data, request, hash, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), assignment, assignmentHash);
             if (result.Status != CommandStatus.Applied || data.Changes.Count == 0) return result;
             if (!await VerifyRequestAsync(requiresIntegrity, request.IntegrityToken,

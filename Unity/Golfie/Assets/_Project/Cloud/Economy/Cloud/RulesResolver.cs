@@ -29,13 +29,10 @@ namespace Golfie.Cloud
             var response = await ReadAsync(context,
                 new[] { SaveKeys.ConfigKey, SaveKeys.IntegrityConfigKey }, SettingType.Int, SettingType.Bool);
             int version = ReadVersion(Required(response, SaveKeys.ConfigKey));
-            var rules = await ResolveAsync(context, version);
+            var rules = await VersionAsync(context, version);
             return (rules, response.Metadata, RequiresIntegrity(context.EnvironmentName,
                 ReadIntegrity(response.Configs.Settings.GetValueOrDefault(SaveKeys.IntegrityConfigKey))));
         }
-
-        internal Task<EconomyRules> VersionAsync(IExecutionContext context, int version) =>
-            ResolveAsync(context, version);
 
         internal async Task<bool> RequiresIntegrityAsync(IExecutionContext context)
         {
@@ -48,7 +45,7 @@ namespace Golfie.Cloud
         internal static bool RequiresIntegrity(string environmentName, bool? configured) =>
             environmentName != "development" || configured != false;
 
-        private async Task<EconomyRules> ResolveAsync(IExecutionContext context, int version)
+        internal async Task<EconomyRules> VersionAsync(IExecutionContext context, int version)
         {
             if (version <= 0) throw new InvalidDataException("The active economy version is invalid.");
             string id = context.ProjectId + "/" + context.EnvironmentId + "/" + version;

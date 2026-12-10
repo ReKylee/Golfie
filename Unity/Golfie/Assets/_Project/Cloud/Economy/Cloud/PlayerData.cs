@@ -19,6 +19,7 @@ namespace Golfie.Cloud
     {
         private readonly Dictionary<string, object> _values = new(StringComparer.Ordinal);
         private readonly Dictionary<string, object> _changes = new(StringComparer.Ordinal);
+        private readonly HashSet<string> _readKeys = new(StringComparer.Ordinal);
         private Dictionary<string, ProcessedBatch> _batchesById;
         internal IReadOnlyDictionary<string, object> Changes => _changes;
         internal string RevisionLock { get; private set; }
@@ -43,13 +44,7 @@ namespace Golfie.Cloud
             return _batchesById.GetValueOrDefault(id);
         }
 
-        internal Dictionary<string, PurchaseAuthorization> Authorizations(
-            SaveKey<Dictionary<string, PurchaseAuthorization>> key) => Map(key);
-
-        internal Dictionary<string, PurchaseReceipt> Orders(
-            SaveKey<Dictionary<string, PurchaseReceipt>> key) => Map(key);
-
-        private Dictionary<string, T> Map<T>(SaveKey<Dictionary<string, T>> key)
+        internal Dictionary<string, T> LoadMap<T>(SaveKey<Dictionary<string, T>> key)
         {
             var values = Load(key);
             if (values != null) return values;
@@ -76,8 +71,16 @@ namespace Golfie.Cloud
             string playerId, IEnumerable<string> keys)
         {
             var data = new PlayerData();
-            // Capture the CAS lock before later pages; an intervening admin write must reject this batch.
-            var requested = keys.Prepend(SaveKeys.Revision.Name).Distinct(StringComparer.Ordinal).ToList();
+            await data.ReadMissingAsync(api, context, playerId, keys);
+            return data;
+        }
+
+        internal async Task ReadMissingAsync(IGameApiClient api, IExecutionContext context,
+            string playerId, IEnumerable<string> keys)
+        {
+            // Keep the first revision lock across every read, including keys that were absent.
+            var requested = keys.Prepend(SaveKeys.Revision.Name).Where(key => !_readKeys.Contains(key))
+                .Distinct(StringComparer.Ordinal).ToList();
             for (int offset = 0; offset < requested.Count; offset += EconomyLimits.AtomicKeys)
             {
                 var chunk = requested.GetRange(offset, Math.Min(EconomyLimits.AtomicKeys, requested.Count - offset));
@@ -86,13 +89,13 @@ namespace Golfie.Cloud
                     context.ProjectId, playerId, chunk);
                 foreach (var item in response.Data.Results)
                 {
-                    if (!allowed.Contains(item.Key) || !data._values.TryAdd(item.Key, item.Value))
+                    if (!allowed.Contains(item.Key) || !_values.TryAdd(item.Key, item.Value))
                         throw new InvalidDataException("Cloud Save returned unexpected protected data.");
                     if (item.Key == SaveKeys.Revision.Name)
-                        data.RevisionLock = item.WriteLock;
+                        RevisionLock = item.WriteLock;
                 }
+                _readKeys.UnionWith(chunk);
             }
-            return data;
         }
 
         internal async Task<bool> CommitAsync(IGameApiClient api, IExecutionContext context, string playerId)

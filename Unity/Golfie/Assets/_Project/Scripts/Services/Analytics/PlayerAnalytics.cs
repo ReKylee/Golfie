@@ -92,7 +92,6 @@ namespace Golfie.Services
             SetConsent(enabled ? ConsentStatus.Granted : ConsentStatus.Denied);
             if (_playerId == null) return;
             _settings.SetAnalyticsConsent(_playerId, enabled);
-            _settings.Flush();
             if (enabled) RecordAssignment(_session);
         }
 

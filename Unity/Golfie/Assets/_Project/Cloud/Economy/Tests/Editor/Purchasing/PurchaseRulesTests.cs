@@ -21,7 +21,7 @@ namespace Golfie.Cloud.Tests.Purchasing
         {
             var data = new PlayerData(new Dictionary<string, object> { [SaveKeys.Revision.Name] = 7L });
             var checkout = PurchaseRules.Prepare(data, Rules(), Request(), Now, "account");
-            var authorization = data.Authorizations(SaveKeys.PurchaseAuthorizations(Flow))[Flow];
+            var authorization = data.LoadMap(SaveKeys.PurchaseAuthorizations(Flow))[Flow];
             Assert.That(checkout.Id, Is.EqualTo(Flow));
             Assert.That(checkout.AccountId, Is.EqualTo("account"));
             Assert.That(checkout.ExpiresAt, Is.EqualTo(Now + EconomyLimits.PurchaseWindowSeconds));
@@ -36,7 +36,7 @@ namespace Golfie.Cloud.Tests.Purchasing
         {
             var rules = Rules();
             var data = Authorized(rules);
-            long expiry = data.Authorizations(SaveKeys.PurchaseAuthorizations(Flow))[Flow].ExpiresAt;
+            long expiry = data.LoadMap(SaveKeys.PurchaseAuthorizations(Flow))[Flow].ExpiresAt;
             var retry = PurchaseRules.Prepare(data, rules, Request(), Now + 100, "account");
             Assert.That(retry.ExpiresAt, Is.EqualTo(expiry));
             Assert.That(data.Changes, Is.Empty);
@@ -87,7 +87,7 @@ namespace Golfie.Cloud.Tests.Purchasing
                 request.RequestId = "11" + number.ToString("x30");
                 PurchaseRules.Prepare(data, rules, request, Now, "account");
             }
-            Assert.That(data.Authorizations(SaveKeys.PurchaseAuthorizations(Flow)), Has.Count.EqualTo(40));
+            Assert.That(data.LoadMap(SaveKeys.PurchaseAuthorizations(Flow)), Has.Count.EqualTo(40));
         }
 
         [Test]
@@ -141,7 +141,7 @@ namespace Golfie.Cloud.Tests.Purchasing
             var result = PurchaseRules.Complete(data, rules, Flow, TokenHash, DateTimeOffset.FromUnixTimeSeconds(Now + offset));
             Assert.That(result.Reason, Is.EqualTo("order_outside_authorized_window"));
             Assert.That(data.Changes, Is.Empty);
-            Assert.That(data.Authorizations(SaveKeys.PurchaseAuthorizations(Flow)).ContainsKey(Flow), Is.True);
+            Assert.That(data.LoadMap(SaveKeys.PurchaseAuthorizations(Flow)).ContainsKey(Flow), Is.True);
         }
 
         [Test]
@@ -152,8 +152,8 @@ namespace Golfie.Cloud.Tests.Purchasing
             var result = PurchaseRules.Complete(data, rules, Flow, TokenHash, DateTimeOffset.FromUnixTimeSeconds(Now + 1));
             Assert.That(result.Status, Is.EqualTo(PurchaseStatus.Granted));
             Assert.That(data.Load(SaveKeys.Coins), Is.EqualTo(100));
-            Assert.That(data.Authorizations(SaveKeys.PurchaseAuthorizations(Flow)), Is.Empty);
-            var receipt = data.Orders(SaveKeys.PurchaseBucket(TokenHash))[TokenHash];
+            Assert.That(data.LoadMap(SaveKeys.PurchaseAuthorizations(Flow)), Is.Empty);
+            var receipt = data.LoadMap(SaveKeys.PurchaseBucket(TokenHash))[TokenHash];
             Assert.That(receipt.ProfileId, Is.EqualTo(Flow));
             Assert.That(receipt.CatalogListingId, Is.EqualTo("coins"));
             Assert.That(receipt.RulesVersion, Is.EqualTo(1));
@@ -277,7 +277,7 @@ namespace Golfie.Cloud.Tests.Purchasing
                 DateTimeOffset.FromUnixTimeSeconds(Now + 1)).Reason, Is.EqualTo("grant_capacity"));
             Assert.That(data.Changes, Is.Empty);
             Assert.That(data.Load(SaveKeys.Diamonds), Is.Zero);
-            Assert.That(data.Authorizations(SaveKeys.PurchaseAuthorizations(Flow)).ContainsKey(Flow), Is.True);
+            Assert.That(data.LoadMap(SaveKeys.PurchaseAuthorizations(Flow)).ContainsKey(Flow), Is.True);
         }
 
         [Test]

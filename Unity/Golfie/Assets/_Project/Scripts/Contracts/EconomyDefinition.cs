@@ -147,6 +147,18 @@ namespace Golfie.Contracts
         public long StartsAt;
         public long DurationSeconds;
         public string FirstWinCourseId = string.Empty;
+
+        /// <summary>
+        /// Returns the active window's expiry, or zero before it opens or after it closes.
+        /// </summary>
+        public long ExpiresAt(long now, long firstWinUnixTime = 0)
+        {
+            if (Kind == SaleKind.Always) return long.MaxValue;
+            if (Kind == SaleKind.Closed) return 0;
+            long from = Kind == SaleKind.Scheduled ? StartsAt : firstWinUnixTime;
+            if (from <= 0 || now < from || now - from >= DurationSeconds) return 0;
+            return checked(from + DurationSeconds);
+        }
     }
 
     [Serializable]

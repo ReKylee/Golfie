@@ -16,6 +16,8 @@ using Unity.Services.CloudCode.Apis;
 using Unity.Services.CloudCode.Core;
 using Unity.Services.CloudCode.Shared;
 using Unity.Services.CloudSave.Api;
+using Unity.Services.RemoteConfig.Api;
+using SettingType = Unity.Services.RemoteConfig.Model.SettingsDeliveryRequest.TypeEnum;
 
 namespace Golfie.Cloud.Tests
 {
@@ -123,14 +125,172 @@ namespace Golfie.Cloud.Tests
             var confirmed = await PlayerData.ReadAsync(api, context, context.PlayerId, keys);
             Assert.That(confirmed.Load(SaveKeys.Revision), Is.EqualTo(5));
             Assert.That(confirmed.Amount(ownedItem), Is.EqualTo(1));
-            Assert.That(confirmed.Authorizations(authorizationKey), Is.Empty,
+            Assert.That(confirmed.LoadMap(authorizationKey), Is.Empty,
                 "A failed atomic write must not leave a purchase authorization behind.");
             Assert.That(() => PurchaseRules.Prepare(confirmed, rules, request, now, "account"),
                 Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("The purchase is not currently available."));
             Assert.That(confirmed.Changes, Is.Empty);
         }
 
-        private static IGameApiClient CreateApi(HttpClient http)
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task BatchReadsEachKeyOnceAndRejectsAnInterveningAdministrativeWrite(bool adminWrite)
+        {
+            using var handler = new CloudSaveHandler(new Dictionary<string, object>
+            {
+                [SaveKeys.Revision.Name] = 4L, [SaveKeys.Coins.Name] = 50
+            });
+            if (adminWrite) handler.AfterFirstRead = state => state.ApplyAdminChange(SaveKeys.Coins.Name, 75);
+            using var http = new HttpClient(handler);
+            var api = CreateApi(http, new RulesResolverTests.SettingsApi());
+            var context = new Context();
+            var economy = new PlayerEconomy(api, new RulesResolver(api), null!);
+            var request = new ExecuteBatchRequest
+            {
+                BatchId = Guid.NewGuid().ToString("N"), ExpectedRevision = 4,
+                Commands = new[] { new GameCommand
+                {
+                    Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.Begin, RulesVersion = 1, CourseId = "1"
+                } }
+            };
+
+            var result = await economy.ExecuteBatch(context, request);
+
+            Assert.That(result.Status, Is.EqualTo(adminWrite ? CommandStatus.Conflict : CommandStatus.Applied));
+            Assert.That(handler.Reads, Has.Count.EqualTo(2));
+            var requested = handler.Reads.SelectMany(keys => keys).ToArray();
+            Assert.That(requested.Distinct(StringComparer.Ordinal).Count(), Is.EqualTo(requested.Length),
+                "Absent attempt, offline and receipt keys must not be requested again with the remaining data.");
+            Assert.That(handler.Writes, Has.Count.EqualTo(1));
+            var confirmed = await PlayerData.ReadAsync(api, context, context.PlayerId, CloudSaveHandler.ReadKeys);
+            Assert.That(confirmed.Load(SaveKeys.Revision), Is.EqualTo(5));
+            Assert.That(confirmed.Load(SaveKeys.Coins), Is.EqualTo(adminWrite ? 75 : 50));
+            Assert.That(confirmed.Load(SaveKeys.Attempt) != null, Is.EqualTo(!adminWrite));
+            Assert.That(confirmed.FindBatch(request.BatchId) != null, Is.EqualTo(!adminWrite),
+                "A rejected batch must leave neither progress nor a replay receipt behind.");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task CheckoutReadsEligibilityWithItsAuthorizationAndPreservesAdministrativeChanges(bool adminWrite)
+        {
+            var settings = PurchaseSettings(out var offer);
+            var request = new PreparePurchaseRequest
+            {
+                RequestId = Guid.NewGuid().ToString("N"), ExpectedRulesVersion = 1,
+                CatalogListingId = offer.CatalogListingId, USku = offer.USku
+            };
+            var authorizationKey = SaveKeys.PurchaseAuthorizations(request.RequestId);
+            string ownedKey = SaveKeys.ItemCount(offer.USku).Name;
+            using var handler = new CloudSaveHandler(new Dictionary<string, object> { [SaveKeys.Revision.Name] = 4L });
+            if (adminWrite) handler.AfterFirstRead = state => state.ApplyAdminChange(ownedKey, 1);
+            using var http = new HttpClient(handler);
+            var api = CreateApi(http, settings);
+            var context = new Context();
+            var economy = new PlayerEconomy(api, new RulesResolver(api), null!);
+
+            if (adminWrite)
+                Assert.That(async () => await economy.PreparePurchase(context, request),
+                    Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(
+                        "The account changed; retry the same purchase request."));
+            else
+                Assert.That((await economy.PreparePurchase(context, request)).Id, Is.EqualTo(request.RequestId));
+
+            Assert.That(handler.Reads, Has.Count.EqualTo(1), "A new checkout should not fetch its authorization twice.");
+            Assert.That(handler.Reads.Single(), Is.EquivalentTo(new[]
+                { SaveKeys.Revision.Name, authorizationKey.Name, ownedKey, SaveKeys.Attempt.Name }));
+            Assert.That(handler.Writes, Has.Count.EqualTo(1));
+            var confirmed = await PlayerData.ReadAsync(api, context, context.PlayerId,
+                new[] { authorizationKey.Name, ownedKey });
+            Assert.That(confirmed.LoadMap(authorizationKey).ContainsKey(request.RequestId), Is.EqualTo(!adminWrite));
+            Assert.That(confirmed.Amount(ownedKey), Is.EqualTo(adminWrite ? 1 : 0));
+            Assert.That(confirmed.Load(SaveKeys.Revision), Is.EqualTo(adminWrite ? 5 : 4));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task CheckoutRetryUsesItsOriginalTermsAndCannotRenewItsExpiry(bool expired)
+        {
+            var settings = PurchaseSettings(out var offer);
+            var original = (EconomyManifest)settings.Values[SaveKeys.ConfigVersion(1)].Value;
+            var next = JObject.FromObject(original).ToObject<EconomyManifest>()!;
+            next.Version = 2;
+            next.Catalogs = new[] { "golfie_catalog_core_v2" };
+            settings.Values[SaveKeys.ConfigKey] = (SettingType.Int, next.Version);
+            settings.Values[SaveKeys.ConfigVersion(next.Version)] = (SettingType.Json, next);
+            settings.Values[next.Catalogs[0]] = (SettingType.Json, new CatalogDefinition { Id = "core" });
+            var request = new PreparePurchaseRequest
+            {
+                RequestId = Guid.NewGuid().ToString("N"), ExpectedRulesVersion = 1,
+                CatalogListingId = offer.CatalogListingId, USku = offer.USku
+            };
+            var key = SaveKeys.PurchaseAuthorizations(request.RequestId);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var authorization = new PurchaseAuthorization
+            {
+                CatalogListingId = offer.CatalogListingId, RulesVersion = 1,
+                IssuedAt = now - 120, ExpiresAt = now + (expired ? -60 : 60)
+            };
+            using var handler = new CloudSaveHandler(new Dictionary<string, object>
+            {
+                [SaveKeys.Revision.Name] = 4L,
+                [key.Name] = new Dictionary<string, PurchaseAuthorization> { [request.RequestId] = authorization }
+            });
+            using var http = new HttpClient(handler);
+            var api = CreateApi(http, settings);
+            var economy = new PlayerEconomy(api, new RulesResolver(api), null!);
+
+            if (expired)
+                Assert.That(async () => await economy.PreparePurchase(new Context(), request),
+                    Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo(
+                        "This purchase authorization expired. Start a new purchase flow."));
+            else
+            {
+                var checkout = await economy.PreparePurchase(new Context(), request);
+                Assert.That(checkout.Id, Is.EqualTo(request.RequestId));
+                Assert.That(checkout.USku, Is.EqualTo(offer.USku));
+                Assert.That(checkout.ExpiresAt, Is.EqualTo(authorization.ExpiresAt));
+            }
+            Assert.That(handler.Reads.Single(), Is.EquivalentTo(new[] { SaveKeys.Revision.Name, key.Name }));
+            Assert.That(handler.Writes, Is.Empty, "Retrying old terms must never create or extend an authorization.");
+        }
+
+        [Test]
+        public async Task PurchaseRedeliveryReturnsItsDurableReceiptBeforeCallingExternalServices()
+        {
+            var request = new RedeemPurchaseRequest
+            {
+                ProfileId = Guid.NewGuid().ToString("N"), PurchaseToken = "completed-google-payment"
+            };
+            string hash = RequestFingerprint.PurchaseToken(request.PurchaseToken);
+            using var handler = new CloudSaveHandler(new Dictionary<string, object>
+            {
+                [SaveKeys.Revision.Name] = 4L,
+                [SaveKeys.PurchaseBucket(hash).Name] = new Dictionary<string, PurchaseReceipt>
+                    { [hash] = new PurchaseReceipt { ProfileId = request.ProfileId } }
+            });
+            using var http = new HttpClient(handler);
+            var economy = new PlayerEconomy(CreateApi(http), null!, null!);
+
+            var result = await economy.RedeemPurchase(new Context(), request);
+
+            Assert.That(result.Status, Is.EqualTo(PurchaseStatus.AlreadyGranted));
+            Assert.That(result.Revision, Is.EqualTo(4));
+            Assert.That(handler.Reads, Has.Count.EqualTo(1));
+            Assert.That(handler.Writes, Is.Empty);
+        }
+
+        private static RulesResolverTests.SettingsApi PurchaseSettings(out OfferDefinition offer)
+        {
+            var settings = new RulesResolverTests.SettingsApi();
+            var catalog = settings.Values.Values.Select(value => value.Value).OfType<CatalogDefinition>().Single();
+            offer = catalog.Offers.Single();
+            offer.Kind = PurchaseKind.Iap;
+            offer.CoinsPrice = offer.DiamondsPrice = 0;
+            return settings;
+        }
+
+        private static IGameApiClient CreateApi(HttpClient http, IRemoteConfigSettingsApi? settings = null)
         {
             var transport = new HttpApiClient();
             // The official transport has no public HttpClient injection. Replace only this fixture's
@@ -147,7 +307,7 @@ namespace Golfie.Cloud.Tests
                 economyPurchasesApi: null!, friendsMessagingApi: null!, friendsNotificationsApi: null!,
                 friendsPresenceApi: null!, friendsRelationshipsApi: null!, leaderboardsApi: null!,
                 lobbyApi: null!, matchmakerTicketsApi: null!, playerAuthApi: null!, playerNamesApi: null!,
-                remoteConfigSettingsApi: null!, secretClient: null!);
+                remoteConfigSettingsApi: settings!, secretClient: null!);
         }
 
         private sealed class CloudSaveHandler : HttpMessageHandler

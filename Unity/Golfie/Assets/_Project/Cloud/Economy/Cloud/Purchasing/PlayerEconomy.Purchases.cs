@@ -28,23 +28,17 @@ namespace Golfie.Cloud
                 throw new UnauthorizedAccessException("Google Play integrity verification failed.");
 
             var authorizationKey = SaveKeys.PurchaseAuthorizations(request.RequestId);
-            var data = await PlayerData.ReadAsync(_api, context, player, new[] { authorizationKey.Name });
+            var rules = active.Rules;
+            var offer = rules.Offer(request.CatalogListingId, request.USku, PurchaseKind.Iap);
+            IEnumerable<string> keys = new[] { authorizationKey.Name };
+            if (rules.Definition.Version == request.ExpectedRulesVersion && offer != null)
+                keys = keys.Concat(rules.PurchaseKeys(offer)).Append(SaveKeys.Attempt.Name);
+            var data = await PlayerData.ReadAsync(_api, context, player, keys);
             if (data.RevisionLock == null) throw new InvalidOperationException("Open a session before purchasing.");
-            EconomyRules rules;
-            if (data.Authorizations(authorizationKey).TryGetValue(request.RequestId, out var previous))
+            if (data.LoadMap(authorizationKey).TryGetValue(request.RequestId, out var previous))
             {
                 // An exact retry keeps its original window; it cannot renew an expired authorization.
                 rules = await _rules.VersionAsync(context, previous.RulesVersion);
-            }
-            else
-            {
-                rules = active.Rules;
-                if (rules.Definition.Version != request.ExpectedRulesVersion)
-                    throw new InvalidOperationException("The displayed purchase terms changed; refresh before purchasing.");
-                var offer = rules.Offer(request.CatalogListingId, request.USku, PurchaseKind.Iap)
-                    ?? throw new InvalidOperationException("The purchase listing is unavailable.");
-                data = await PlayerData.ReadAsync(_api, context, player,
-                    rules.PurchaseKeys(offer).Append(authorizationKey.Name).Append(SaveKeys.Attempt.Name));
             }
             var checkout = PurchaseRules.Prepare(data, rules, request,
                 DateTimeOffset.UtcNow.ToUnixTimeSeconds(), RequestFingerprint.AccountId(profile));
@@ -77,7 +71,7 @@ namespace Golfie.Cloud
             var verification = await _google.GetAsync(context);
 
             string accountId = RequestFingerprint.AccountId(profile);
-            var authorization = data.Authorizations(authorizationKey).GetValueOrDefault(request.ProfileId);
+            var authorization = data.LoadMap(authorizationKey).GetValueOrDefault(request.ProfileId);
             if (authorization == null) return await ReviewUnknown("authorization_missing");
             EconomyRules rules;
             try { rules = await _rules.VersionAsync(context, authorization.RulesVersion); }
@@ -85,15 +79,8 @@ namespace Golfie.Cloud
             var offer = rules.Offer(authorization.CatalogListingId, PurchaseKind.Iap);
             if (offer == null) return await ReviewUnknown("authorized_listing_missing");
 
-            data = await PlayerData.ReadAsync(_api, context, player,
-                rules.Item(offer.USku).Grants.Select(grant => grant.Key).Append(receiptKey.Name).Append(authorizationKey.Name));
-            replay = PurchaseRules.Replay(data, request.ProfileId, hash);
-            if (replay != null) return replay;
-            var current = data.Authorizations(authorizationKey).GetValueOrDefault(request.ProfileId);
-            if (current == null) return await ReviewUnknown("authorization_missing");
-            if (current.RulesVersion != authorization.RulesVersion || current.CatalogListingId != authorization.CatalogListingId)
-                return new PurchaseResult { Status = PurchaseStatus.Retry, Reason = "authorization_changed" };
-            authorization = current;
+            await data.ReadMissingAsync(_api, context, player,
+                rules.Item(offer.USku).Grants.Select(grant => grant.Key));
 
             var purchase = await verification.VerifyPurchaseAsync(accountId, request.ProfileId,
                 offer.USku, request.PurchaseToken, includePending: true);

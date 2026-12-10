@@ -20,24 +20,18 @@ namespace Golfie.Cloud
         internal ItemDefinition Item(string sku) => _index.Items[sku];
 
         internal bool SaleOpen(OfferDefinition offer, PlayerData data, long now) =>
-            WindowOpen(offer.Window, data, now) && WindowOpen(_index.CatalogFor[offer.CatalogListingId].Window, data, now);
+            WindowExpiresAt(offer.Window, data, now) > now &&
+            WindowExpiresAt(_index.CatalogFor[offer.CatalogListingId].Window, data, now) > now;
 
         internal long PurchaseExpiresAt(OfferDefinition offer, PlayerData data, long now) =>
             Math.Min(checked(now + EconomyLimits.PurchaseWindowSeconds),
                 Math.Min(WindowExpiresAt(offer.Window, data, now), WindowExpiresAt(_index.CatalogFor[offer.CatalogListingId].Window, data, now)));
 
-        private static bool WindowOpen(SaleDefinition window, PlayerData data, long now) =>
-            WindowExpiresAt(window, data, now) > now;
-
         private static long WindowExpiresAt(SaleDefinition window, PlayerData data, long now)
         {
-            if (window.Kind == SaleKind.Always) return long.MaxValue;
-            if (window.Kind == SaleKind.Closed) return 0;
-            long from = window.Kind == SaleKind.Scheduled ? window.StartsAt :
-                data.Load(SaveKeys.FirstWinTime(window.FirstWinCourseId)) is var seconds && seconds > 0
-                    ? SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + seconds : 0;
-            if (from <= 0 || now < from || now - from >= window.DurationSeconds) return 0;
-            return checked(from + window.DurationSeconds);
+            int cleared = window.Kind == SaleKind.FirstWin ? data.Load(SaveKeys.FirstWinTime(window.FirstWinCourseId)) : 0;
+            long firstWin = cleared > 0 ? SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + cleared : 0;
+            return window.ExpiresAt(now, firstWin);
         }
 
         internal IEnumerable<string> Keys(IEnumerable<GameCommand> commands)

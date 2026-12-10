@@ -15,7 +15,7 @@ namespace Golfie.Cloud
             var offer = rules.Offer(request.CatalogListingId, request.USku, PurchaseKind.Iap)
                 ?? throw new InvalidOperationException("The purchase listing is unavailable.");
             var key = SaveKeys.PurchaseAuthorizations(request.RequestId);
-            var authorizations = data.Authorizations(key);
+            var authorizations = data.LoadMap(key);
             if (authorizations.TryGetValue(request.RequestId, out var previous))
             {
                 if (previous.CatalogListingId != request.CatalogListingId ||
@@ -55,7 +55,7 @@ namespace Golfie.Cloud
 
         internal static PurchaseResult Replay(PlayerData data, string profileId, string tokenHash)
         {
-            if (!data.Orders(SaveKeys.PurchaseBucket(tokenHash)).TryGetValue(tokenHash, out var receipt)) return null;
+            if (!data.LoadMap(SaveKeys.PurchaseBucket(tokenHash)).TryGetValue(tokenHash, out var receipt)) return null;
             return receipt.ProfileId == profileId
                 ? new PurchaseResult { Status = PurchaseStatus.AlreadyGranted, Revision = data.Load(SaveKeys.Revision) }
                 : Reject("purchase_profile_mismatch");
@@ -64,7 +64,7 @@ namespace Golfie.Cloud
         internal static PurchaseResult BindPending(PlayerData data, string profileId, string tokenHash, long now)
         {
             var key = SaveKeys.PurchaseAuthorizations(profileId);
-            var authorizations = data.Authorizations(key);
+            var authorizations = data.LoadMap(key);
             if (!authorizations.TryGetValue(profileId, out var authorization)) return Reject("authorization_missing");
             if (authorization.PendingTokenHash != null && authorization.PendingTokenHash != tokenHash)
                 return Reject("authorization_bound_to_other_payment");
@@ -87,7 +87,7 @@ namespace Golfie.Cloud
             var replay = Replay(data, profileId, tokenHash);
             if (replay != null) return replay;
             var authorizationKey = SaveKeys.PurchaseAuthorizations(profileId);
-            var authorizations = data.Authorizations(authorizationKey);
+            var authorizations = data.LoadMap(authorizationKey);
             if (!authorizations.TryGetValue(profileId, out var authorization)) return Reject("authorization_missing");
             if (authorization.PendingTokenHash != null && authorization.PendingTokenHash != tokenHash)
                 return Reject("authorization_bound_to_other_payment");
@@ -99,7 +99,7 @@ namespace Golfie.Cloud
                 return Reject("authorized_terms_missing");
 
             var receiptKey = SaveKeys.PurchaseBucket(tokenHash);
-            var receipts = data.Orders(receiptKey);
+            var receipts = data.LoadMap(receiptKey);
             if (receipts.Count >= EconomyLimits.PurchaseReceiptsPerBucket)
                 return Reject("order_archive_capacity_support_required");
             long revision = checked(data.Load(SaveKeys.Revision) + 1);

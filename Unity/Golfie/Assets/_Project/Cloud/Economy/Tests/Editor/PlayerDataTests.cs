@@ -18,14 +18,14 @@ namespace GolfieEconomy.Tests
             var authorizations = SaveKeys.PurchaseAuthorizations(Guid.NewGuid().ToString("N"));
             var first = new PlayerData();
             var second = new PlayerData();
-            first.Orders(orders).Add("order", new PurchaseReceipt { ProfileId = "first" });
-            first.Authorizations(authorizations).Add("flow", new PurchaseAuthorization { RulesVersion = 1 });
-            Assert.That(second.Orders(orders), Is.Empty);
-            Assert.That(second.Authorizations(authorizations), Is.Empty);
+            first.LoadMap(orders).Add("order", new PurchaseReceipt { ProfileId = "first" });
+            first.LoadMap(authorizations).Add("flow", new PurchaseAuthorization { RulesVersion = 1 });
+            Assert.That(second.LoadMap(orders), Is.Empty);
+            Assert.That(second.LoadMap(authorizations), Is.Empty);
             Assert.That(orders.DefaultValue, Is.Null);
             Assert.That(authorizations.DefaultValue, Is.Null);
-            Assert.That(first.Orders(orders), Is.SameAs(first.Load(orders)));
-            Assert.That(first.Authorizations(authorizations), Is.SameAs(first.Load(authorizations)));
+            Assert.That(first.LoadMap(orders), Is.SameAs(first.Load(orders)));
+            Assert.That(first.LoadMap(authorizations), Is.SameAs(first.Load(authorizations)));
         }
 
         [Test]
@@ -51,11 +51,11 @@ namespace GolfieEconomy.Tests
                 ["flow"] = new PurchaseAuthorization { RulesVersion = 3 }
             };
             var data = new PlayerData(new Dictionary<string, object> { [key.Name] = JObject.FromObject(stored) });
-            var decoded = data.Authorizations(key);
+            var decoded = data.LoadMap(key);
             Assert.That(decoded["flow"].RulesVersion, Is.EqualTo(3));
-            Assert.That(data.Authorizations(key), Is.SameAs(decoded));
+            Assert.That(data.LoadMap(key), Is.SameAs(decoded));
             data.Set(key, new Dictionary<string, PurchaseAuthorization>());
-            Assert.That(data.Authorizations(key), Is.Empty);
+            Assert.That(data.LoadMap(key), Is.Empty);
         }
 
         [Test]

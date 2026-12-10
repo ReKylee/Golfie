@@ -73,9 +73,11 @@ namespace Golfie.Save.Tests
             Assert.That(PlayerSave.Read(_path, Environment, Player).LocalAttempt, Is.Null);
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task InvalidSessionAdoptionCannotReplaceLiveOrDurableUncertainState(bool retained)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public async Task InvalidSessionAdoptionCannotReplaceLiveOrDurableUncertainState(bool retained, bool incomplete)
         {
             var data = PlayerSaveTests.State();
             data.PlayerId = Player;
@@ -95,7 +97,8 @@ namespace Golfie.Save.Tests
                 invalid.Version = invalid.Manifest.Version = 2;
                 candidate.Session.RetainedDefinitions = new[] { invalid };
             }
-            invalid.Progression.InitialRequirement = 0;
+            if (incomplete) invalid.Progression.Ranks = null;
+            else invalid.Progression.InitialRequirement = 0;
             candidate.Values[SaveKeys.Coins.Name] = 999;
 
             // Exercise the real durable-before-publish boundary without a network or a substitute service.
@@ -105,7 +108,7 @@ namespace Golfie.Save.Tests
                 next.Values[SaveKeys.Coins.Name] = 999;
             }));
 
-            Assert.That(error.InnerException, Is.InstanceOf<ArgumentException>());
+            if (!incomplete) Assert.That(error.InnerException, Is.InstanceOf<ArgumentException>());
             Assert.That(_save.Session, Is.SameAs(previousSession));
             Assert.That(_save.Load(SaveKeys.Coins), Is.EqualTo(100));
             Assert.That(_save.PendingCount, Is.EqualTo(1));

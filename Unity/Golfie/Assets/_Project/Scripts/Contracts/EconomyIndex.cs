@@ -125,10 +125,13 @@ namespace Golfie.Contracts
         public static bool ValidSku(string value) => value != null && value.Length <= 128 &&
             Regex.IsMatch(value, @"\Acom\.theclub\.golfie\.[a-z0-9]+(?:\.[a-z0-9]+)*\z");
 
+        // First-win timestamps store int seconds after FirstWinEpoch.
         private static bool ValidWindow(SaleDefinition window, Dictionary<string, CourseDefinition> courses) =>
             window != null && Enum.IsDefined(typeof(SaleKind), window.Kind) &&
             (window.Kind == SaleKind.Always || window.Kind == SaleKind.Closed ||
              window.DurationSeconds > 0 && window.StartsAt >= 0 &&
+             window.DurationSeconds <= long.MaxValue - (window.Kind == SaleKind.Scheduled
+                 ? window.StartsAt : SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + int.MaxValue) &&
              (window.Kind != SaleKind.FirstWin || window.FirstWinCourseId != null && courses.ContainsKey(window.FirstWinCourseId)));
 
         private static void ValidateClub(ClubDefinition club)

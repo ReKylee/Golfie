@@ -1,0 +1,32 @@
+{
+  "name": "GolfieEconomy",
+  "rootNamespace": "",
+  "references": [
+    "GUID:7284d1e8423490b46bbb7a1cc15a31c4",
+    "GUID:3203a5bd0983b634e962989e5e53678e",
+    "GUID:dcea414711a1d417c899526c51c49ae6",
+    "GUID:fe23b281bc6d10c4babb79806471ce1f"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Newtonsoft.Json.dll",
+    "Google.Apis.AndroidPublisher.v3.dll",
+    "Google.Apis.PlayIntegrity.v1.dll",
+    "Google.Apis.Auth.dll",
+    "Google.Apis.dll",
+    "Google.Apis.Core.dll",
+    "System.Management.dll",
+    "System.CodeDom.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_6000_7_OR_NEWER"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

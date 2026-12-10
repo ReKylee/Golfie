@@ -1,10 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Golfie.Contracts;
-using Unity.Services.CloudCode;
 
 namespace Golfie.Save
 {
@@ -120,8 +118,7 @@ namespace Golfie.Save
                     BatchId = pending.BatchId, ExpectedRevision = pending.ExpectedRevision,
                     Commands = pending.Commands, IntegrityToken = token
                 };
-                var response = await CloudCodeService.Instance.CallModuleEndpointAsync<BatchResult>(
-                    EconomyLimits.ModuleName, "ExecuteBatch", new Dictionary<string, object> { ["request"] = request });
+                var response = await Cloud.ExecuteBatch(request);
                 CheckIdentity();
                 if (response == null || response.BatchId != pending.BatchId || response.Results == null)
                     throw new InvalidDataException("Cloud Code returned an unrelated batch.");

@@ -1,0 +1,34 @@
+{
+    "name": "GolfieEconomy.Tests",
+    "rootNamespace": "Golfie.Cloud.Tests",
+    "references": [
+        "GolfieEconomy",
+        "Golfie.Contracts",
+        "Unity.Services.CloudCode.Core",
+        "Unity.Services.CloudCode.Apis",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll",
+        "Newtonsoft.Json.dll",
+        "Google.Apis.AndroidPublisher.v3.dll",
+        "Google.Apis.PlayIntegrity.v1.dll",
+        "Google.Apis.Auth.dll",
+        "Google.Apis.dll",
+        "Google.Apis.Core.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS",
+        "UNITY_6000_7_OR_NEWER"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

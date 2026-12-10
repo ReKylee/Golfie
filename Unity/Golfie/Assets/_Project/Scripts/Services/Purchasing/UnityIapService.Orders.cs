@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Golfie.Contracts;
 using Golfie.Save;
-using Unity.Services.CloudCode;
 using UnityEngine;
 using UnityEngine.Purchasing;
 
@@ -86,8 +85,7 @@ namespace Golfie.Purchasing
                 if (_save.Session.RequiresIntegrity)
                     request.IntegrityToken = await _integrity.RequestAsync(RequestFingerprint.Checkout(_profileKey, request));
                 RequireCurrentPlayer();
-                var checkout = await CloudCodeService.Instance.CallModuleEndpointAsync<PurchaseCheckout>(
-                    EconomyLimits.ModuleName, "PreparePurchase", new Dictionary<string, object> { ["request"] = request });
+                var checkout = await _cloud.PreparePurchase(request);
                 RequireCurrentPlayer();
                 if (!ValidCheckout(checkout, request, _save.Session.AccountId, _save.EstimatedServerUnixTime) || !CanStartPurchase(displayedRulesVersion) ||
                     !_ordersLoaded || SelectedListing(offer) != listing || Quote(listing) != quote ||
@@ -184,8 +182,7 @@ namespace Golfie.Purchasing
                 if (_save.Session.RequiresIntegrity)
                     request.IntegrityToken = await _integrity.RequestAsync(RequestFingerprint.Redeem(_profileKey, request));
                 RequireCurrentPlayer();
-                var result = await CloudCodeService.Instance.CallModuleEndpointAsync<PurchaseResult>(
-                    EconomyLimits.ModuleName, "RedeemPurchase", new Dictionary<string, object> { ["request"] = request });
+                var result = await _cloud.RedeemPurchase(request);
                 RequireCurrentPlayer();
                 if (result?.Status == PurchaseStatus.PendingPayment)
                 {

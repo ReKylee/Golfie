@@ -8,9 +8,9 @@ Golfie is a portrait mini-golf puzzle game for Android. The map, shop, account r
 
 ## Run the project
 
-Open `Unity/Golfie` in Unity **6000.6.8f1** and start the Bootstrap scene. Unity imports `Unity/Shared/Contracts` as the local `com.theclub.golfie.contracts` package. Cloud Code requires the .NET 10 SDK.
+Open `Unity/Golfie` in **Unity 6.7 LTS (6000.7.0f1)** and start the Bootstrap scene. Cloud Code 3.1.1 compiles the native module and generates its client bindings in the Editor. Shared definitions are in `Assets/_Project/Scripts/Contracts`.
 
-With Android Build Support installed, select **Android Development** for an Instrumented APK or **Android Production** for a Release AAB. Script debugging is disabled. Production excludes the Editor assembly and manual result tools. For release packaging, choose **Clean Build** from the Build button's menu; see [Unity's clean-build workflow](https://docs.unity.com/en-us/engine/6000.6/manual/building-and-publishing/build-clean-build).
+With Android Build Support installed, select **Android Development** for an Instrumented APK or **Android Production** for a Release AAB. Script debugging is disabled. Production excludes the Editor assembly and manual result tools. For release packaging, choose **Clean Build** from the Build button's menu; see [Unity's clean-build workflow](https://docs.unity.com/en-us/engine/6000.7/manual/building-and-publishing/build-clean-build).
 
 Set these public environment values before starting Unity:
 
@@ -20,7 +20,7 @@ Set these public environment values before starting Unity:
 | `GOLFIE_PLAY_PROJECT_NUMBER` | Google Cloud project number linked to Play Integrity |
 | `GOLFIE_PRIVACY_EMAIL` | Optional public privacy contact |
 
-The Editor uses the values on Bootstrap. Both environments run the same Cloud Code module. Server credentials belong in UGS Secrets. See [Cloud Code setup](Unity/Cloud/README.md).
+The Editor uses the values on Bootstrap. Both environments run the same Cloud Code module. Server credentials belong in UGS Secrets. See [Cloud Code setup](Unity/Golfie/Assets/_Project/Cloud/README.md).
 
 Authentication starts anonymously. Link a Unity Player Account in Settings to recover progress after reinstalling or on another device. Unsynchronized offline commands remain on their original device.
 
@@ -82,9 +82,9 @@ See Unity's [CCD configuration](https://docs.unity3d.com/Packages/com.unity.addr
 
 ## Assemblies
 
-| Assembly or project | Responsibility |
+| Assembly | Responsibility |
 | --- | --- |
-| `Golfie.Contracts` | Engine-free definitions, shared rules, messages and save keys in `Unity/Shared/Contracts` |
+| `Golfie.Contracts` | Engine-free definitions, shared rules, messages and save keys in `Assets/_Project/Scripts/Contracts` |
 | `Golfie.Courses` | Assigned course area view and position lookup |
 | `Golfie.Economy` | ScriptableObject cache and native item assets |
 | `Golfie.Save` | Cloud Save reads, durable commands and reconciliation |
@@ -92,9 +92,11 @@ See Unity's [CCD configuration](https://docs.unity3d.com/Packages/com.unity.addr
 | `Golfie.Services` | Authentication, settings, economy actions, Analytics and startup |
 | `Golfie.UI` | Presentation through service interfaces |
 | `Golfie.Editor` | Authoring, deployment, build checks and service testing |
-| `GolfieEconomy` | Trusted Cloud Code module in `Unity/Cloud/Economy` |
+| `Golfie.Cloud.Client` | Generated, typed calls to the authenticated player scope |
+| `GolfieEconomy` | Editor-only Cloud Code source in `Assets/_Project/Cloud/Economy/Cloud` |
+| `GolfieEconomy.Tests` | Server rules, replay, concurrency and provider verification in Unity Edit Mode |
 
-The client depends on shared contracts, never the Cloud Code implementation. Native Unity assets are excluded from the server.
+Both module assemblies reference `Golfie.Contracts`. Unity generates the runtime client from the Editor-only server assembly; server code and Google verification libraries are excluded from player builds. [Deploy the native module](Unity/Golfie/Assets/_Project/Cloud/README.md#build-tests-and-deployment) through Unity's Deployment window.
 
 ## Purchasing and Analytics
 
@@ -102,7 +104,7 @@ Unity IAP initializes when the authenticated player is bound. After save synchro
 
 Cloud Code binds checkout to the account, listing, flow ID and rules version. Authorization lasts at most 15 minutes and ends when the sale closes. The server verifies provider evidence and durably records the grant before the client confirms the order. Receipts prevent duplicate delivery. Paid rejections remain unconfirmed and expose a support reference.
 
-Analytics starts with consent denied. Settings supports opt-in, withdrawal and a data-deletion request. Confirmed economy events include the rules version and assignment identifiers; Unity IAP records its confirmed transaction events. See the [event schemas](Unity/Cloud/README.md#analytics-and-experiment-attribution).
+Analytics starts with consent denied. Settings supports opt-in, withdrawal and a data-deletion request. Confirmed economy events include the rules version and assignment identifiers; Unity IAP records its confirmed transaction events. See the [event schemas](Unity/Golfie/Assets/_Project/Cloud/README.md#analytics-and-experiment-attribution).
 
 ## Testing
 
@@ -110,9 +112,7 @@ Analytics starts with consent denied. Settings supports opt-in, withdrawal and a
 
 Run affected Edit Mode and Play Mode suites in Unity Test Runner. `UnitySaveProofTests` is an explicit integration fixture for an empty scene without Bootstrap; it requires development and restores the prior profile after using a disposable account.
 
-```sh
-dotnet test Unity/Cloud/Economy.Tests/GolfieEconomy.Tests.csproj -c Release
-```
+Server tests are in the `GolfieEconomy.Tests` Edit Mode assembly. They exercise the same server source that the native module deploys. Keep API Compatibility Level at **.NET Standard 2.1**; the native module uses Unity's C# 9 compiler.
 
 | Evidence | Scope |
 | --- | --- |
@@ -125,6 +125,6 @@ dotnet test Unity/Cloud/Economy.Tests/GolfieEconomy.Tests.csproj -c Release
 
 Production requires Play Integrity. Development permits Unity-authenticated service tests through its trusted environment policy. A client setting cannot relax production checks.
 
-Release signing, Play-distributed integrity verification and real Google Play purchases still require provider setup. The current Android certificate is a debug certificate. CCD hosting is deferred. Course bounds and app integrity do not prove gameplay completion; trusted completion verification remains release work. See [live release verification](Unity/Cloud/README.md#live-release-verification).
+Release signing, Play-distributed integrity verification and real Google Play purchases still require provider setup. The current Android certificate is a debug certificate. CCD hosting is deferred. Course bounds and app integrity do not prove gameplay completion; trusted completion verification remains release work. See [live release verification](Unity/Golfie/Assets/_Project/Cloud/README.md#live-release-verification).
 
 [Art credits](CREDITS.md) | [Team decisions](DECISIONS.md) | [Native source and tests](Unity/Golfie/Assets/_Project/Scripts)

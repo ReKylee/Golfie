@@ -1,0 +1,66 @@
+#nullable enable
+using System;
+using NUnit.Framework;
+using Unity.Services.CloudCode.Core;
+
+namespace Golfie.Cloud.Tests
+{
+    [TestFixture, Category("Unit")]
+    public sealed class PlayerAuthorizationTests
+    {
+        [Test]
+        public void TheAuthenticatedPlayerCanUseItsOwnScope()
+        {
+            var context = new Context("player", "player", "player-token");
+
+            Assert.That(PlayerEconomy.Player(context), Is.EqualTo("player"));
+        }
+
+        [TestCase("caller", "other-player", "player-token")]
+        [TestCase("caller", null, "player-token")]
+        [TestCase(null, "player", "service-token")]
+        [TestCase("", "", "service-token")]
+        [TestCase("player", "player", null)]
+        [TestCase("player", "player", " ")]
+        public void EveryPlayerEndpointRejectsAnUnownedScopeBeforeReadingOrWriting(
+            string? playerId, string? scopeId, string? accessToken)
+        {
+            var context = new Context(playerId, scopeId, accessToken);
+            var economy = new PlayerEconomy(null!, null!, null!);
+
+            Assert.That(async () => await economy.OpenSession(context),
+                Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.OpenSession));
+            Assert.That(async () => await economy.ExecuteBatch(context, null!),
+                Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.ExecuteBatch));
+            Assert.That(async () => await economy.PreparePurchase(context, null!),
+                Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.PreparePurchase));
+            Assert.That(async () => await economy.RedeemPurchase(context, null!),
+                Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.RedeemPurchase));
+        }
+
+        private sealed class Context : IExecutionContext
+        {
+            internal Context(string? playerId, string? scopeId, string? accessToken)
+            {
+                PlayerId = playerId!;
+                ScopeId = scopeId!;
+                AccessToken = accessToken!;
+            }
+
+            public string ProjectId => "project";
+            public string PlayerId { get; }
+            public string EnvironmentId => "environment";
+            public string EnvironmentName => "development";
+            public string AccessToken { get; }
+            public string ServiceToken => "service-token";
+            public string ScopeId { get; }
+            public string UserId => "";
+            public string Issuer => "";
+            public string AnalyticsUserId => "";
+            public string UnityInstallationId => "";
+            public string CorrelationId => "";
+            public int CallDepth => 1;
+            public ISession Session => null!;
+        }
+    }
+}

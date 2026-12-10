@@ -12,46 +12,6 @@
       "Version": "1.0.0"
     },
     {
-      "Sid": "DenyPlayerOpenSessionScoped",
-      "Action": [
-        "*"
-      ],
-      "Effect": "Deny",
-      "Principal": "Player",
-      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/OpenSessionScoped",
-      "Version": "1.0.0"
-    },
-    {
-      "Sid": "DenyPlayerExecuteBatchScoped",
-      "Action": [
-        "*"
-      ],
-      "Effect": "Deny",
-      "Principal": "Player",
-      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/ExecuteBatchScoped",
-      "Version": "1.0.0"
-    },
-    {
-      "Sid": "DenyPlayerPreparePurchaseScoped",
-      "Action": [
-        "*"
-      ],
-      "Effect": "Deny",
-      "Principal": "Player",
-      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/PreparePurchaseScoped",
-      "Version": "1.0.0"
-    },
-    {
-      "Sid": "DenyPlayerRedeemPurchaseScoped",
-      "Action": [
-        "*"
-      ],
-      "Effect": "Deny",
-      "Principal": "Player",
-      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/RedeemPurchaseScoped",
-      "Version": "1.0.0"
-    },
-    {
       "Sid": "DenyPlayerReconcileGooglePurchases",
       "Action": [
         "*"
@@ -73,7 +33,9 @@
     },
     {
       "Sid": "DenyPlayerReadGooglePurchaseReviews",
-      "Action": ["*"],
+      "Action": [
+        "*"
+      ],
       "Effect": "Deny",
       "Principal": "Player",
       "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/ReadGooglePurchaseReviews",

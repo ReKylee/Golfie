@@ -5,6 +5,7 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Golfie.Cloud.Client;
 using Golfie.Contracts;
 using Unity.Services.Authentication;
 using Unity.Services.CloudCode;
@@ -27,6 +28,7 @@ namespace Golfie.Save
         private readonly string _path;
         private readonly Func<string, Task<string>> _integrity;
         private readonly SemaphoreSlim _gate = new(1, 1);
+        private PlayerEconomyClient _cloud;
         private PlayerSave _data;
         private SessionInfo _sessionView;
         private bool _online, _disposed, _suspended, _changedWhileSuspended;
@@ -41,6 +43,7 @@ namespace Golfie.Save
             : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
         public string PlayerId => _data.PlayerId;
+        private PlayerEconomyClient Cloud => _cloud ??= new PlayerEconomyClient(PlayerId);
         public SessionInfo Session => _sessionView;
         public AttemptData ActiveAttempt => PlayerSave.Copy(_data.LocalAttempt ?? (HasPendingWin ? null : _data.Attempt));
         public bool IsOnline => !_disposed && !_suspended && _online && Authorized;
@@ -97,8 +100,7 @@ namespace Golfie.Save
             try
             {
                 CheckIdentity();
-                var session = await CloudCodeService.Instance.CallModuleEndpointAsync<SessionInfo>(
-                    EconomyLimits.ModuleName, "OpenSession");
+                var session = await Cloud.OpenSession();
                 CheckIdentity();
                 if (session?.Definition == null || session.Definition.Version < 1 || session.ServerUnixTime <= 0 ||
                     string.IsNullOrEmpty(session.ProfileKey) ||

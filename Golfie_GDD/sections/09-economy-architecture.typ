@@ -124,7 +124,7 @@ Each area resource owns an ordered course catalog. The native CourseCatalog refe
 ]
 
 #strip(coral, "Deployment definition", [
-  `EconomyDefinition` in Unity/Shared/Contracts is the single model. EconomyConfig ships a bundled snapshot and takes the player's latest assigned cache. Catalogs define each item once by uSKU.
+  The `Golfie.Contracts` assembly under `Assets/_Project/Scripts/Contracts` supplies `EconomyDefinition`. EconomyConfig ships a bundled snapshot and takes the player's latest assigned cache. Catalogs define each item once by uSKU.
 ])
 #strip(mint, "Version selection", [
   Remote Config stores immutable `golfie_economy_vN` manifests that pin domain resources. The integer `golfie_economy` selects the version. A/B tests change this pointer. Retain each manifest and its referenced resources while authorized work remains unresolved.
@@ -163,23 +163,23 @@ A new batch carries an ID, expected account revision and up to four commands. It
 #pagebreak()
 == Connections to Unity Gaming Services <deployment>
 
-The Unity project uses a C\# module reference (`.ccmr`) linked to `Unity/Cloud/Economy`. Pure contracts compile in both runtimes. Native assets stay in Unity. `*.Serialization.cs` files contain the required local-cache and SDK value conversions.
+`GolfieEconomy.ccmu` under `Assets/_Project/Cloud/Economy` defines the native module. Unity 6.7 builds its cloud assembly and generates `PlayerEconomyClient` in the client assembly. `Golfie.Contracts` supplies shared types; native assets stay in Unity. `*.Serialization.cs` handles local-cache and SDK value conversions.
 
 #diagram(477)[
   #at(0, 0, tag("On the player's device", blue))
   #for (x, title, note) in (
     (0, "UnityAccount", [Unity Authentication owns sign-in and account linking. Credentials stay with the provider.]),
     (165, "IEconomyService", [Defines gameplay actions and eligibility. EconomyConfig supplies assigned rule lookups.]),
-    (330, "UnitySaveService", [Calls Cloud Code with durable batches and reads Cloud Save directly.]),
+    (330, "UnitySaveService", [Calls generated PlayerEconomyClient with durable batches; reads Cloud Save directly.]),
   ) {
     card(x, 18, 156, 95, blue, "Client service", title, note)
   }
   #down(408, 113, 40, c: lilac)
   #at(0, 129, tag("On Unity Cloud Code", lilac))
-  #card(0, 153, 486, 67, lilac, "Authenticated entry", "EconomyEndpoints",
-    [The stable client SDK calls a stateless endpoint. The official server SDK adds the authenticated player scope and calls its service-only function.])
+  #card(0, 153, 486, 67, lilac, "Authenticated player scope", "PlayerEconomy",
+    [The generated client calls Access.Player functions. Cloud Code checks scope ownership; each entry also requires matching player identity.])
   #down(243, 220, 19, c: lilac)
-  #pill(0, 239, 486, 32, lilac, "PlayerEconomy: ordered execution for this account")
+  #pill(0, 239, 486, 32, lilac, "Owner calls run in order within this player's scope")
   #for (x, c, label, name, note, provider, detail) in (
     (0, blue, "Rules", "RulesResolver", [Resolve the trusted version and validate its definition.], "Remote Config", [Select active rules; retain versions for attempts, permits and unresolved purchases.]),
     (165, gold, "Verification", "Google Play APIs", [Check app integrity and store purchase evidence.], "Google Play", [Validate request binding, application policy, payment and account association.]),
@@ -196,7 +196,7 @@ The Unity project uses a C\# module reference (`.ccmr`) linked to `Unity/Cloud/E
   Both environments use the same code. The trusted development context may disable integrity for service tests; production always requires it. Production builds exclude Editor code and manual result tools. Cloud credentials remain in UGS Secrets.
 ])
 
-The stateless entry is required by the current client SDK's lack of scope parameters. It is also separate from the player scope so it never awaits a call into the same scope.
+Scheduled reconciliation and operator review use `Access.Service` functions. Player tokens cannot invoke those administrative operations.
 #nav(4)
 
 #pagebreak()
@@ -235,5 +235,5 @@ Offline rewards and paid orders have separate proofs and retry records. A local 
   Course bounds and Play Integrity cannot establish that a ball reached the hole. Course approval is configurable; playable courses and trusted completion evidence remain release work. Manual scorecards are excluded from production builds.
 ])
 
-Rewarded ad verification and a refund clawback policy remain separate release work. See `Unity/Cloud/README.md` for environment setup and live-service verification.
+Rewarded ad verification and a refund clawback policy remain separate release work. See #link("../Unity/Golfie/Assets/_Project/Cloud/README.md")[Cloud Code setup] for environment setup and live-service verification.
 #nav(5)

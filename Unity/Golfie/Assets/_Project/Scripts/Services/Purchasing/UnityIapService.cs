@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Golfie.Cloud.Client;
 using Golfie.Contracts;
 using Golfie.Save;
 using Unity.Services.Authentication;
@@ -16,6 +17,7 @@ namespace Golfie.Purchasing
         private readonly ISaveService _save;
         private readonly PlayIntegrity _integrity;
         private IAuthenticationService _auth;
+        private PlayerEconomyClient _cloud;
         private PurchasingController _controller;
         private EconomyDefinition _definition;
         private CatalogAudience _audience;
@@ -42,6 +44,7 @@ namespace Golfie.Purchasing
                 return;
             var controller = new PurchasingController(GooglePlay.Name);
             _auth = AuthenticationService.Instance;
+            _cloud = new PlayerEconomyClient(_save.PlayerId);
             _controller = controller;
             _auth.SignedOut += Invalidate;
             _auth.Expired += Invalidate;

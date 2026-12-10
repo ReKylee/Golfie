@@ -1,0 +1,134 @@
+{
+    "targetFramework": "netstandard2.0",
+    "packages": [
+        {
+            "id": "Google.Apis.AndroidPublisher.v3",
+            "version": "1.78.0.4338",
+            "framework": "netstandard2.0",
+            "source": "https://api.nuget.org/v3-flatcontainer/google.apis.androidpublisher.v3/1.78.0.4338/google.apis.androidpublisher.v3.1.78.0.4338.nupkg",
+            "nupkgSha512": "OyyW3IL5eGT2mzvStAdMmz2ZTZJr+8yPXZrA6N9H/qKAqAbsEenxD/+AY5k92xKksZWRauNckPje0JXHlJLTKA==",
+            "dllSha256": "7cadc361365886d8ffbb5709208cd30c57db92245ae47c78ae6d521501c4513a",
+            "license": "Apache-2.0",
+            "repository": {
+                "type": "git",
+                "url": "https://github.com/google/google-api-dotnet-client",
+                "commit": "d558fe62af9f7f0b95f5562bc3d05aa4ca73a70a"
+            },
+            "licenseFiles": [
+                "Licenses/Google.LICENSE.txt"
+            ]
+        },
+        {
+            "id": "Google.Apis.PlayIntegrity.v1",
+            "version": "1.78.0.4270",
+            "framework": "netstandard2.0",
+            "source": "https://api.nuget.org/v3-flatcontainer/google.apis.playintegrity.v1/1.78.0.4270/google.apis.playintegrity.v1.1.78.0.4270.nupkg",
+            "nupkgSha512": "N5p4wmc+9MU6QAfcmI1mSVZb+Awp90c8o6BslnzpSpcIHLebCkYY6Msdg3SWvnaB8TiVM/JaZTInuWa+D0nv9w==",
+            "dllSha256": "1f3f40b7f0892641d068f024c150ae3f4bd963ecebe05536edd82405c3b16318",
+            "license": "Apache-2.0",
+            "repository": {
+                "type": "git",
+                "url": "https://github.com/google/google-api-dotnet-client",
+                "commit": "281ce55d85cbd8330f8c57843258412a9f2365b0"
+            },
+            "licenseFiles": [
+                "Licenses/Google.LICENSE.txt"
+            ]
+        },
+        {
+            "id": "Google.Apis.Auth",
+            "version": "1.79.0",
+            "framework": "netstandard2.0",
+            "source": "https://api.nuget.org/v3-flatcontainer/google.apis.auth/1.79.0/google.apis.auth.1.79.0.nupkg",
+            "nupkgSha512": "vZSQgbAcJpCit0JQAeNGt/O+JMgYF5ZKSkQG6/Di0WozNYiZJadt3Y3QyAobbmHor/y4EtjiPq1DynPBOLprNg==",
+            "dllSha256": "53c6cd497b0b5dcf77683ec4cd9b6e123111db5c4c2727b25c24d8814b4674fe",
+            "license": "Apache-2.0",
+            "repository": {
+                "type": "git",
+                "url": "https://github.com/googleapis/google-api-dotnet-client",
+                "commit": "bd83c50e3c8ad0cbd3fd737b047b9ab6a83ad714"
+            },
+            "licenseFiles": [
+                "Licenses/Google.LICENSE.txt"
+            ]
+        },
+        {
+            "id": "Google.Apis",
+            "version": "1.79.0",
+            "framework": "netstandard2.0",
+            "source": "https://api.nuget.org/v3-flatcontainer/google.apis/1.79.0/google.apis.1.79.0.nupkg",
+            "nupkgSha512": "4fu2aUc42UKiGz2RE6nzpetAIso0lOFoFabdIPH0GtIIL6Xae2uAc7L5J8IX9zs7FlyyMQ4AZcOTXQNVkLorUw==",
+            "dllSha256": "d9519f2103736315a779322a48d7f1bf8ea5061a1e45b9270ef65cafd8bba341",
+            "license": "Apache-2.0",
+            "repository": {
+                "type": "git",
+                "url": "https://github.com/googleapis/google-api-dotnet-client",
+                "commit": "bd83c50e3c8ad0cbd3fd737b047b9ab6a83ad714"
+            },
+            "licenseFiles": [
+                "Licenses/Google.LICENSE.txt"
+            ]
+        },
+        {
+            "id": "Google.Apis.Core",
+            "version": "1.79.0",
+            "framework": "netstandard2.0",
+            "source": "https://api.nuget.org/v3-flatcontainer/google.apis.core/1.79.0/google.apis.core.1.79.0.nupkg",
+            "nupkgSha512": "kdLjN7UElZBapWhtCjHIzv+FjA9V00/jo9U9HapKlX6hNR44TN6I0RNVDKj86JY17KE8nJW9sAUkxMCtALaegA==",
+            "dllSha256": "5df358f09a0baeae8244609a02cffc729d19c471729289eb43b00ba54b6f18db",
+            "license": "Apache-2.0",
+            "repository": {
+                "type": "git",
+                "url": "https://github.com/googleapis/google-api-dotnet-client",
+                "commit": "bd83c50e3c8ad0cbd3fd737b047b9ab6a83ad714"
+            },
+            "licenseFiles": [
+                "Licenses/Google.LICENSE.txt"
+            ]
+        },
+        {
+            "id": "System.Management",
+            "version": "7.0.2",
+            "framework": "netstandard2.0",
+            "source": "https://api.nuget.org/v3-flatcontainer/system.management/7.0.2/system.management.7.0.2.nupkg",
+            "nupkgSha512": "ngDAAw1/oYWPwCEdRyYbY4f9lIHvlnSyGMwhcEj5TB+xu+I+cuJygPzRhStYR6DC81EVeSC7xvckUroM0y/Rjg==",
+            "dllSha256": "8aa089ff7e97485230b88b5977345d888e9d0bc9c4ae5e73e69794c9c4b399b9",
+            "license": "MIT",
+            "repository": {
+                "type": "git",
+                "url": "https://github.com/dotnet/runtime",
+                "commit": "5b20af47d99620150c53eaf5db8636fdf730b126"
+            },
+            "licenseFiles": [
+                "Licenses/Microsoft.LICENSE.txt",
+                "Licenses/Microsoft.THIRD-PARTY-NOTICES.txt"
+            ]
+        },
+        {
+            "id": "System.CodeDom",
+            "version": "7.0.0",
+            "framework": "netstandard2.0",
+            "source": "https://api.nuget.org/v3-flatcontainer/system.codedom/7.0.0/system.codedom.7.0.0.nupkg",
+            "nupkgSha512": "6z197OKwmBfQ42BviiwODpSg/JKPGK5d19XHaGBvAf51ydcNBHyPRPCt6QoTPHfAD5vObLiPCZAqnVA6ssvMww==",
+            "dllSha256": "d4e393a4f7247cc58bf32f6aff60ac124755f42d70e6dc186ed88b1183d16018",
+            "license": "MIT",
+            "repository": {
+                "type": "git",
+                "url": "https://github.com/dotnet/runtime",
+                "commit": "d099f075e45d2aa6007a22b71b45a08758559f80"
+            },
+            "licenseFiles": [
+                "Licenses/Microsoft.LICENSE.txt",
+                "Licenses/Microsoft.THIRD-PARTY-NOTICES.txt"
+            ]
+        }
+    ],
+    "sharedDependencies": {
+        "Newtonsoft.Json": {
+            "providedBy": "com.unity.nuget.newtonsoft-json@3.2.2",
+            "version": "13.0.2",
+            "assemblyVersion": "13.0.0.0",
+            "googleMinimumNuGetVersion": "13.0.4"
+        }
+    }
+}

@@ -3,11 +3,11 @@
   "rootNamespace": "Golfie.Purchasing",
   "references": [
     "Golfie.Contracts",
+    "Golfie.Cloud.Client",
     "Golfie.Save",
     "Unity.Purchasing",
     "Unity.Services.Core",
     "Unity.Services.Authentication",
-    "Unity.Services.CloudCode",
     "Google.Play.Integrity",
     "Google.Play.Common"
   ]

@@ -74,19 +74,24 @@ namespace Golfie.Cloud
             if (_index.CatalogFor[offer.CatalogListingId].Window.Kind == SaleKind.FirstWin) yield return SaveKeys.FirstWinTime(_index.CatalogFor[offer.CatalogListingId].Window.FirstWinCourseId).Name;
         }
 
-        internal static bool Valid(ExecuteBatchRequest request) =>
-            request != null && Guid.TryParseExact(request.BatchId, "N", out _) && request.ExpectedRevision >= 0 &&
-            request.Commands is { Length: > 0 and <= EconomyLimits.BatchCommands } &&
-            request.Commands.All(command => command != null && Guid.TryParseExact(command.Id, "N", out _) &&
-                Enum.IsDefined(typeof(CommandKind), command.Kind) && command.RulesVersion > 0 &&
-                (command.Kind is CommandKind.Begin or CommandKind.Win or CommandKind.OfflineWin or
-                    CommandKind.Abandon or CommandKind.Continue or CommandKind.UseAbility
-                    ? EconomyIndex.ValidId(command.CourseId) : command.CourseId == null) &&
-                (command.AttemptId == null || command.AttemptId.Length <= 32) &&
-                (command.CatalogListingId == null || command.CatalogListingId.Length <= 128) &&
-                (command.USku == null || command.USku.Length <= 128) &&
-                (command.Kind != CommandKind.UseAbility || EconomyIndex.ValidId(command.AbilityId))) &&
-            request.Commands.Select(command => command.Id).Distinct(StringComparer.Ordinal).Count() == request.Commands.Length;
+        internal static bool Valid(ExecuteBatchRequest request)
+        {
+            if (request == null || !Guid.TryParseExact(request.BatchId, "N", out _) || request.ExpectedRevision < 0 ||
+                request.Commands is not { Length: > 0 and <= EconomyLimits.BatchCommands }) return false;
+            var ids = new HashSet<string>(request.Commands.Length, StringComparer.Ordinal);
+            foreach (var command in request.Commands)
+            {
+                if (command == null || !Guid.TryParseExact(command.Id, "N", out _) || !ids.Add(command.Id) ||
+                    !Enum.IsDefined(typeof(CommandKind), command.Kind) || command.RulesVersion <= 0 ||
+                    (command.Kind is CommandKind.Begin or CommandKind.Win or CommandKind.OfflineWin or
+                        CommandKind.Abandon or CommandKind.Continue or CommandKind.UseAbility
+                        ? !EconomyIndex.ValidId(command.CourseId) : command.CourseId != null) ||
+                    command.AttemptId is { Length: > 32 } || command.CatalogListingId is { Length: > 128 } ||
+                    command.USku is { Length: > 128 } ||
+                    command.Kind == CommandKind.UseAbility && !EconomyIndex.ValidId(command.AbilityId)) return false;
+            }
+            return true;
+        }
 
         internal BatchResult Evaluate(PlayerData data, ExecuteBatchRequest request, string hash, long now, string assignmentId = null, string assignmentHash = null)
         {

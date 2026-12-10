@@ -33,6 +33,7 @@ namespace Golfie.Cloud
         public T Load<T>(SaveKey<T> key)
         {
             if (!_values.TryGetValue(key.Name, out var value)) return key.DefaultValue;
+            if (value is T cached) return cached;
             T decoded = Decode<T>(value);
             _values[key.Name] = decoded;
             return decoded;
@@ -53,7 +54,14 @@ namespace Golfie.Cloud
             return values;
         }
 
-        internal int Amount(string key) => _values.TryGetValue(key, out var value) ? Decode<int>(value) : 0;
+        internal int Amount(string key)
+        {
+            if (!_values.TryGetValue(key, out var value)) return 0;
+            if (value is int cached) return cached;
+            int amount = Decode<int>(value);
+            _values[key] = amount;
+            return amount;
+        }
 
         internal void Set<T>(SaveKey<T> key, T value) => Set(key.Name, value);
 

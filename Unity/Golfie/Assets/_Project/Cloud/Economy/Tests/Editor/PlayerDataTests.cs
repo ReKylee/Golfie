@@ -59,6 +59,28 @@ namespace GolfieEconomy.Tests
         }
 
         [Test]
+        public void InventoryReadsKeepTheirDecodedSnapshotUntilReplaced()
+        {
+            string key = SaveKeys.ItemCount("com.theclub.golfie.test").Name;
+            var token = new JValue(2);
+            var data = new PlayerData(new Dictionary<string, object> { [key] = token });
+
+            Assert.That(data.Amount(key), Is.EqualTo(2));
+            var storedKey = new SaveKey<object>(key);
+            object decoded = data.Load(storedKey);
+            token.Value = 9;
+            Assert.That(data.Amount(key), Is.EqualTo(2));
+            Assert.That(data.Load(storedKey), Is.SameAs(decoded), "Repeated amounts must reuse the decoded value.");
+            Assert.That(data.Load(new SaveKey<int>(key)), Is.EqualTo(2));
+            Assert.That(data.Load(storedKey), Is.SameAs(decoded), "Typed reads must reuse the same decoded value.");
+            Assert.That(data.Changes, Is.Empty, "Reading an amount must not stage a protected write.");
+
+            data.Set(key, 4);
+            Assert.That(data.Amount(key), Is.EqualTo(4));
+            Assert.That(data.Amount("absent"), Is.Zero);
+        }
+
+        [Test]
         public void CheckoutFingerprintBindsTheDisplayedRulesVersion()
         {
             var request = new PreparePurchaseRequest

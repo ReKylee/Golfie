@@ -280,6 +280,38 @@ namespace Golfie.Cloud.Tests
             Assert.That(EconomyRules.Valid(request), Is.False);
         }
 
+        [TestCase("duplicate_id")]
+        [TestCase("null_command")]
+        [TestCase("unknown_kind")]
+        [TestCase("invalid_rules")]
+        [TestCase("invalid_ability")]
+        [TestCase("long_attempt")]
+        [TestCase("long_listing")]
+        [TestCase("long_sku")]
+        public void TheLastCommandMustPassTheSameBoundaryChecksAsTheFirst(string invalid)
+        {
+            var request = Request(CommandKind.DailyGift);
+            request.Commands = Enumerable.Range(0, EconomyLimits.BatchCommands).Select(_ => new GameCommand
+            {
+                Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.DailyGift, RulesVersion = 1
+            }).ToArray();
+            Assert.That(EconomyRules.Valid(request), Is.True);
+            var last = request.Commands[request.Commands.Length - 1];
+            switch (invalid)
+            {
+                case "duplicate_id": last.Id = request.Commands[0].Id; break;
+                case "null_command": request.Commands[request.Commands.Length - 1] = null!; break;
+                case "unknown_kind": last.Kind = (CommandKind)int.MaxValue; break;
+                case "invalid_rules": last.RulesVersion = 0; break;
+                case "invalid_ability": last.Kind = CommandKind.UseAbility; last.CourseId = "1"; break;
+                case "long_attempt": last.AttemptId = new string('a', 33); break;
+                case "long_listing": last.CatalogListingId = new string('a', 129); break;
+                case "long_sku": last.USku = new string('a', 129); break;
+            }
+
+            Assert.That(EconomyRules.Valid(request), Is.False);
+        }
+
         [TestCase(0, 50, 800)]
         [TestCase(100, 0, 800)]
         [TestCase(100, 50, 99)]

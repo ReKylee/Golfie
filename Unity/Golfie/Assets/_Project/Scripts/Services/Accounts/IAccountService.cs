@@ -10,7 +10,12 @@ namespace Golfie.Services
     {
         string PlayerId { get; }
         string Username { get; }
+        /// <summary>
+        /// The selected player has a valid Unity session. A cached player ID alone is insufficient.
+        /// </summary>
+        bool IsSignedIn { get; }
         bool IsLinked { get; }
+        bool LocalOnly { get; }
         bool RequiresSignIn { get; }
         bool CanSwitchAccount { get; }
         event Action IdentityChanged;

@@ -15,16 +15,17 @@ namespace Golfie.Services
         private readonly MonoBehaviour _host;
         private readonly ISaveService _save;
         private readonly IPlayerEconomy _economy;
-        private readonly IAccountService _account;
         private Coroutine _timer;
-        private long _wakeAt, _lastAssignmentDeadline, _refreshAt = long.MaxValue;
+        private double _wakeAt;
+        private long _lastAssignmentDeadline, _refreshAt = long.MaxValue;
 
-        internal SessionSchedule(MonoBehaviour host, ISaveService save, IPlayerEconomy economy, IAccountService account)
+        internal event Action RefreshRequested;
+
+        internal SessionSchedule(MonoBehaviour host, ISaveService save, IPlayerEconomy economy)
         {
             _host = host;
             _save = save;
             _economy = economy;
-            _account = account;
         }
 
         internal bool RefreshDue => _save.EstimatedServerUnixTime >= _refreshAt;
@@ -33,25 +34,38 @@ namespace Golfie.Services
         {
             long now = _save.EstimatedServerUnixTime;
             long assignment = _save.Session?.AssignmentEndsAt ?? 0;
+            // An offline clock ahead of the server may have already fired this boundary.
+            if (now < _lastAssignmentDeadline) _lastAssignmentDeadline = 0;
             if (assignment <= 0 || assignment == _lastAssignmentDeadline) assignment = long.MaxValue;
             long midnight = _save.IsOnline ? (now / SecondsPerDay + 1) * SecondsPerDay : long.MaxValue;
             _refreshAt = Math.Min(assignment, midnight);
             long deadline = Math.Min(_refreshAt, _economy.NextContentBoundary(now));
-            if (_timer != null && _wakeAt == deadline) return;
+            if (deadline == long.MaxValue)
+            {
+                Stop();
+                return;
+            }
+
+            // The same UTC deadline can move after the first trusted clock sample. Compare
+            // the actual wake-up within the one-second precision of the server clock.
+            long seconds = Math.Max(0, deadline - now);
+            double wakeAt = Time.realtimeSinceStartupAsDouble + seconds;
+            if (_timer != null && Math.Abs(_wakeAt - wakeAt) < 1) return;
             Stop();
-            if (deadline == long.MaxValue) return;
-            _wakeAt = deadline;
-            _timer = _host.StartCoroutine(Wait(Math.Max(0, deadline - now), assignment));
+            _wakeAt = wakeAt;
+            _timer = _host.StartCoroutine(Wait(seconds));
         }
 
-        private IEnumerator Wait(long seconds, long assignment)
+        private IEnumerator Wait(long seconds)
         {
             yield return new WaitForSecondsRealtime(seconds);
             _timer = null;
             long now = _save.EstimatedServerUnixTime;
+            long assignment = _save.Session?.AssignmentEndsAt ?? 0;
             if (now >= assignment) _lastAssignmentDeadline = assignment;
+            bool refresh = now >= _refreshAt && _save.IsOnline;
             _economy.NotifyWindowChanged();
-            if (now >= _refreshAt && _save.IsOnline) _ = _account.SyncAsync();
+            if (refresh) RefreshRequested?.Invoke();
             else Arm();
         }
 

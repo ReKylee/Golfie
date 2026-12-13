@@ -13,8 +13,32 @@ namespace Golfie.Editor
     /// </summary>
     internal static class ServiceDiagnostics
     {
+        internal static void DrawAgeGroup()
+        {
+            var age = (AgeGroup)PlayerPrefs.GetInt(AgePolicy.PreferenceKey);
+            string nextPlay = age switch
+            {
+                AgeGroup.Under13 => "Under 13",
+                AgeGroup.Teen => "13 to 17",
+                AgeGroup.Adult => "18+",
+                _ => "Show age prompt"
+            };
+
+            using var row = new EditorGUILayout.HorizontalScope(EditorStyles.helpBox);
+            EditorGUILayout.LabelField("Next Play Mode", nextPlay);
+            using var disabled = new EditorGUI.DisabledScope(age == AgeGroup.Unknown);
+            if (GUILayout.Button(new GUIContent("Reset age group",
+                    "Ask again next Play Mode. Keeps this session, accounts, saves and privacy choices."), GUILayout.Width(138)))
+            {
+                // The running game keeps its original age policy until the next launch.
+                PlayerPrefs.DeleteKey(AgePolicy.PreferenceKey);
+                PlayerPrefs.Save();
+            }
+        }
+
         internal static void Draw(Action<Func<Task>> run)
         {
+            DrawAgeGroup();
             var save = ServiceProvider.Save;
             var account = ServiceProvider.Account;
             if (!EditorApplication.isPlaying || save == null || account == null)
@@ -23,14 +47,20 @@ namespace Golfie.Editor
                 return;
             }
 
-            string identity = save.IsOnline ? account.IsLinked ? "Unity Player Account" : "Anonymous" : "Offline";
+            string identity = account.LocalOnly ? "Local play" :
+                !account.IsSignedIn ? "Offline" : account.IsLinked ? "Unity Player Account" : "Anonymous";
             EditorGUILayout.LabelField(identity, EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Current age group", ServiceProvider.Settings.Age.ToString());
+            if (account.LocalOnly)
+                EditorGUILayout.HelpBox(ServiceProvider.Settings.Age == AgeGroup.Unknown
+                    ? "Complete the age prompt in the Game view."
+                    : "The under-13 profile plays bundled holes locally.", MessageType.Info);
             EditorGUILayout.LabelField("Player", account.PlayerId ?? "Local practice");
             EditorGUILayout.LabelField("Analytics", ServiceProvider.Analytics?.Enabled == true ? "Consented" : "Off");
             EditorGUILayout.LabelField("Pending operations", save.PendingCount.ToString());
-            if (!string.IsNullOrEmpty(save.SyncMessage))
-                EditorGUILayout.HelpBox(save.SyncMessage, save.NeedsReview ? MessageType.Warning : MessageType.Info);
-            using (new EditorGUI.DisabledScope(save.IsSyncing))
+            if (!account.LocalOnly && save.SyncMessage is { Length: > 0 } message)
+                EditorGUILayout.HelpBox(message, save.NeedsReview ? MessageType.Warning : MessageType.Info);
+            using (new EditorGUI.DisabledScope(save.IsSyncing || account.LocalOnly))
                 if (GUILayout.Button("Sync account", GUILayout.Width(132))) run(account.SyncAsync);
 
             GUILayout.Space(14);

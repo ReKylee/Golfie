@@ -8,7 +8,9 @@ namespace Golfie.UI.Tests
     {
         public string PlayerId { get; set; } = "player-a";
         public string Username { get; set; } = "Golfer#12345";
+        public bool IsSignedIn { get; set; } = true;
         public bool IsLinked { get; set; }
+        public bool LocalOnly { get; set; }
         public bool RequiresSignIn { get; set; }
         public bool CanSwitchAccount { get; set; } = true;
         public int SyncCalls, LinkCalls, RestoreCalls, CancelCalls;

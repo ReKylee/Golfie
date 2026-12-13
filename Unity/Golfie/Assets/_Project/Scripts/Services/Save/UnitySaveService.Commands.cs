@@ -47,7 +47,7 @@ namespace Golfie.Save
             }
             catch (Exception error) when (IsServiceFailure(error))
             {
-                _online = false;
+                _connection = Connection.Offline;
                 return Result(id, CommandStatus.Pending, "The request was saved for retry.");
             }
         }
@@ -66,7 +66,7 @@ namespace Golfie.Save
                 await FlushCoreAsync();
                 await RefreshAfterSettlementAsync();
             }
-            catch (Exception error) when (IsServiceFailure(error)) { _online = false; throw; }
+            catch (Exception error) when (IsServiceFailure(error)) { _connection = Connection.Offline; throw; }
             finally { ReleaseGate(); }
         }
 
@@ -150,7 +150,7 @@ namespace Golfie.Save
                     if (response.Status == CommandStatus.RulesChanged)
                     {
                         try { await RefreshCoreAsync(); }
-                        catch (Exception error) when (IsServiceFailure(error)) { _online = false; }
+                        catch (Exception error) when (IsServiceFailure(error)) { _connection = Connection.Offline; }
                     }
                     return response;
                 }

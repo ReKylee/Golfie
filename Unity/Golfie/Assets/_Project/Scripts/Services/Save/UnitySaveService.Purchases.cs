@@ -63,7 +63,7 @@ namespace Golfie.Save
                 CheckIdentity();
                 return result;
             }
-            catch (Exception error) when (IsServiceFailure(error)) { _online = false; throw; }
+            catch (Exception error) when (IsServiceFailure(error)) { _connection = Connection.Offline; throw; }
             finally { ReleaseGate(); }
         }
 
@@ -99,7 +99,7 @@ namespace Golfie.Save
                 }
                 return result;
             }
-            catch (Exception error) when (IsServiceFailure(error)) { _online = false; throw; }
+            catch (Exception error) when (IsServiceFailure(error)) { _connection = Connection.Offline; throw; }
             finally { ReleaseGate(); }
         }
     }

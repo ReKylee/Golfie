@@ -3,8 +3,6 @@ using UnityEngine.Audio;
 
 namespace Golfie.Services
 {
-    public enum AgeGroup { Unknown, Under13, Teen, Adult }
-
     /// <summary>
     /// Local device choices and the account whose committed installation opens offline.
     /// </summary>

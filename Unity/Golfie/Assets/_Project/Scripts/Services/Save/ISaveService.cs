@@ -44,12 +44,14 @@ namespace Golfie.Save
     /// </summary>
     internal interface IPlayerSave : IPurchaseSave, IAdSave
     {
+        bool NeedsNotificationConnection { get; }
         event Action RefreshRequested;
         event Action<OfflinePermit> OfflineClaimsBlocked;
         event Action<AttemptData, CommandKind> OfflineRoundChanged;
         event Action<CommandResult> GiftConfirmed;
         event Action<SessionInfo> AssignmentConfirmed;
         Task AttachPlayerAsync(string playerId);
+        void BeginConnection();
         Task OpenSessionAsync();
         void Disconnect();
         void SetSuspended(bool suspended);

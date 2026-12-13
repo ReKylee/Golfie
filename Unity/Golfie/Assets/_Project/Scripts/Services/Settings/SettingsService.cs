@@ -9,7 +9,6 @@ namespace Golfie.Services
     /// </summary>
     public sealed class SettingsService : ISettingsService
     {
-        private const string AgeKey = "Golfie.age";
         private readonly string _scope;
         private AgeGroup _age;
         private string _activePlayer;
@@ -18,9 +17,13 @@ namespace Golfie.Services
         public SettingsService(string environmentId)
         {
             _scope = $"Golfie.{Application.cloudProjectId}.{environmentId}";
-            _age = (AgeGroup)PlayerPrefs.GetInt(AgeKey);
-            if (_age is AgeGroup.Adult or AgeGroup.Teen)
-                _activePlayer = PlayerPrefs.GetString(_scope, null);
+            SelectProfile((AgeGroup)PlayerPrefs.GetInt(AgePolicy.PreferenceKey));
+        }
+
+        private void SelectProfile(AgeGroup age)
+        {
+            _age = age;
+            _activePlayer = age.AllowsCloudPlay() ? PlayerPrefs.GetString(_scope, null) : null;
         }
 
         public event Action AgeChanged;
@@ -33,8 +36,8 @@ namespace Golfie.Services
                 if (_age == value) return;
                 if (_age != AgeGroup.Unknown || value is not (AgeGroup.Under13 or AgeGroup.Teen or AgeGroup.Adult))
                     throw new InvalidOperationException("Choose an age range once on this device.");
-                _age = value;
-                PlayerPrefs.SetInt(AgeKey, (int)value);
+                SelectProfile(value);
+                PlayerPrefs.SetInt(AgePolicy.PreferenceKey, (int)value);
                 Commit();
                 AgeChanged?.Invoke();
             }

@@ -15,7 +15,10 @@ namespace Golfie.Save
         private readonly string _environmentId;
         private readonly Action _refresh;
         private Action _stopPlayer, _stopProject;
+        private int _interruptedChannels;
         private long _lastBoundary;
+
+        internal bool NeedsConnection => _stopPlayer == null || _stopProject == null;
 
         internal ProgressNotifications(string environmentId, Action refresh)
         {
@@ -39,11 +42,11 @@ namespace Golfie.Save
         {
             var callbacks = new SubscriptionEventCallbacks();
             ISubscriptionEvents subscription = null;
-            bool stopped = false;
+            bool stopped = false, interrupted = false;
             if (project) _stopProject = Stop;
             else _stopPlayer = Stop;
             callbacks.MessageReceived += Received;
-            callbacks.Kicked += Stop;
+            callbacks.Kicked += ConnectionLost;
             callbacks.ConnectionStateChanged += ConnectionChanged;
             try
             {
@@ -77,15 +80,38 @@ namespace Golfie.Save
 
             void ConnectionChanged(EventConnectionState state)
             {
-                if (state == EventConnectionState.Error) Stop();
+                // Both channels share a socket. Reconcile once after the last interrupted
+                // channel recovers. The initial subscription already has a session read.
+                if (state == EventConnectionState.Unsynced && !interrupted)
+                {
+                    interrupted = true;
+                    _interruptedChannels++;
+                }
+                else if (state == EventConnectionState.Subscribed && interrupted)
+                {
+                    interrupted = false;
+                    if (--_interruptedChannels == 0) _refresh();
+                }
+                else if (state == EventConnectionState.Error) ConnectionLost();
+            }
+
+            void ConnectionLost()
+            {
+                if (stopped) return;
+                Stop();
+                // The other channel may already have recovered while waiting for this one.
+                // Explicit disconnects bypass this path and never restart synchronization.
+                if (interrupted && _interruptedChannels == 0 && (_stopPlayer != null || _stopProject != null))
+                    _refresh();
             }
 
             void Stop()
             {
                 if (stopped) return;
                 stopped = true;
+                if (interrupted) _interruptedChannels--;
                 callbacks.MessageReceived -= Received;
-                callbacks.Kicked -= Stop;
+                callbacks.Kicked -= ConnectionLost;
                 callbacks.ConnectionStateChanged -= ConnectionChanged;
                 if (project) _stopProject = null;
                 else _stopPlayer = null;

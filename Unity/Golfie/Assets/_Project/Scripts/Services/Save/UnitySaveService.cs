@@ -19,6 +19,8 @@ namespace Golfie.Save
     /// </summary>
     internal sealed partial class UnitySaveService : IPlayerSave
     {
+        private enum Connection { Offline, Connecting, Online }
+
         private readonly SemaphoreSlim _gate = new(1, 1);
         private PlayerSave _data = new();
         private EconomyInstallation _installation;
@@ -29,13 +31,15 @@ namespace Golfie.Save
         private readonly ProgressNotifications _notifications;
         private PlayerEconomyClient _client;
         private CommandResult _gift;
-        private bool _online, _disposed, _suspended;
+        private Connection _connection;
+        private bool _disposed, _suspended;
         private long _serverTime, _receivedAt;
 
         private PlayerEconomyClient Cloud => _client ??= new PlayerEconomyClient(PlayerId);
         public string PlayerId { get; private set; }
         public SessionInfo Session { get; private set; }
-        public bool IsOnline => _online && !_disposed && !_suspended && Authorized;
+        public bool IsOnline => _connection == Connection.Online && !_disposed && !_suspended && Authorized;
+        bool IPlayerSave.NeedsNotificationConnection => _notifications.NeedsConnection;
         public bool IsSyncing => _gate.CurrentCount == 0;
         public bool NeedsReview => CanDiscardPending || PendingCount == 0 && _data.IneligibleWins > 0;
         public bool CanDiscardPending => _data.UnavailableOfflineRound || _data.Conflict != null && _data.InFlight != null;
@@ -60,6 +64,7 @@ namespace Golfie.Save
                 if (_data.IneligibleWins == 1) return "One offline result was ineligible. Confirmed rewards are saved.";
                 if (_data.IneligibleWins > 1) return $"{_data.IneligibleWins} offline results were ineligible. Confirmed rewards are saved.";
                 if (HasOfflineAttempt) return "Offline round. Rewards are confirmed after syncing.";
+                if (_connection == Connection.Connecting) return string.Empty;
                 if (Session == null) return "Practice only. Connect to save progress and earn rewards.";
                 return IsOnline ? string.Empty : "Offline";
             }
@@ -135,6 +140,14 @@ namespace Golfie.Save
             return gift;
         }
 
+        public void BeginConnection()
+        {
+            // Keep confirmed balances and actionable notices while the initial request is pending.
+            if (_connection != Connection.Offline) return;
+            _connection = Connection.Connecting;
+            StatusChanged?.Invoke();
+        }
+
         public async Task OpenSessionAsync()
         {
             await _gate.WaitAsync();
@@ -149,7 +162,7 @@ namespace Golfie.Save
                 }
                 await RefreshCoreAsync(claims: claims);
             }
-            catch { _online = false; throw; }
+            catch { _connection = Connection.Offline; throw; }
             finally { ReleaseGate(); }
         }
 
@@ -211,7 +224,7 @@ namespace Golfie.Save
             _serverTime = opened.ServerUnixTime;
             _receivedAt = receivedAt;
             _gift = gift ?? _gift;
-            _online = true;
+            _connection = Connection.Online;
             if (availability) SessionChanged?.Invoke();
             AssignmentConfirmed?.Invoke(Session);
             if (blocked) OfflineClaimsBlocked?.Invoke(current.Offline);
@@ -271,8 +284,8 @@ namespace Golfie.Save
         public void Disconnect()
         {
             _notifications.Disconnect();
-            if (!_online) return;
-            _online = false;
+            if (_connection == Connection.Offline) return;
+            _connection = Connection.Offline;
             if (!_disposed && !_suspended) StatusChanged?.Invoke();
         }
 
@@ -292,7 +305,7 @@ namespace Golfie.Save
             _disposed = true;
             _notifications.Disconnect();
             RefreshRequested = null;
-            _online = false;
+            _connection = Connection.Offline;
             // An in-progress atomic write may finish. It must never publish into the replacement account.
             SessionChanged = null;
             ProgressChanged = null;

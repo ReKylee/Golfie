@@ -78,6 +78,7 @@ namespace Golfie.Editor.Economy
         private void DrawOverview(Rect bounds)
         {
             using var page = Page(bounds, "Economy overview");
+            ServiceDiagnostics.DrawAgeGroup();
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField(EnvironmentName, EditorStyles.boldLabel);

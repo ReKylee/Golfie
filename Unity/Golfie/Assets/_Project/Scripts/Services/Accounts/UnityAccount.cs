@@ -32,6 +32,7 @@ namespace Golfie.Services
         internal UnityAccount(ISettingsService settings, string environment, string environmentId)
         {
             _settings = settings;
+            _settings.AgeChanged += AgeSelected;
             _environment = environment;
             // Authentication accepts 30 URL-safe characters. Preserve the entire environment GUID.
             _profile = Convert.ToBase64String(Guid.Parse(environmentId).ToByteArray())
@@ -42,16 +43,25 @@ namespace Golfie.Services
         public event Action PlayerReplaced;
 
         public string PlayerId => _settings.ActivePlayer;
-        public string Username => _auth?.PlayerName;
-        public bool IsLinked => !string.IsNullOrEmpty(_auth?.PlayerInfo?.GetUnityId());
-        public bool RequiresSignIn => _auth != null && !_auth.IsAuthorized &&
-            !string.IsNullOrEmpty(PlayerId) && (!_auth.SessionTokenExists || _auth.PlayerId != PlayerId);
+        private bool DifferentPlayer => _auth != null && !string.IsNullOrEmpty(PlayerId) && _auth.PlayerId != PlayerId;
+        public bool IsSignedIn => _auth?.IsAuthorized == true && _auth.PlayerId == PlayerId;
+        public string Username => IsSignedIn ? _auth.PlayerName : null;
+        public bool IsLinked => IsSignedIn && !string.IsNullOrEmpty(_auth.PlayerInfo?.GetUnityId());
+        public bool RequiresSignIn => DifferentPlayer || _auth != null && !_auth.IsAuthorized &&
+            !string.IsNullOrEmpty(_auth.PlayerId) && !_auth.SessionTokenExists;
         public bool CanSwitchAccount => !_changing && Allowed && _session.CanSwitch();
         public event Action IdentityChanged;
         public event Action<string> Authenticated;
         public event Action Linked;
         public event Action AuthorizationLost;
-        private bool Allowed => !_disposed && _settings.Age is AgeGroup.Adult or AgeGroup.Teen;
+        public bool LocalOnly => !_settings.Age.AllowsCloudPlay();
+        private bool Allowed => !_disposed && !LocalOnly;
+
+        private void AgeSelected()
+        {
+            IdentityChanged?.Invoke();
+            if (Allowed) _ = SyncAsync();
+        }
 
         public Task SyncAsync()
         {
@@ -81,36 +91,46 @@ namespace Golfie.Services
             auth.SignedOut += SignedOut;
             auth.Expired += Expired;
             auth.PlayerNameChanged += NameChanged;
-            if (auth.IsAuthorized && auth.PlayerId == PlayerId) SignedIn();
+            auth.PlayerInfoChanged += PlayerInfoChanged;
+            if (auth.IsAuthorized) SignedIn();
         }
 
         private async Task AuthenticateAsync()
         {
             await InitializeAsync();
-            if (RequiresSignIn)
-            {
-                IdentityChanged?.Invoke();
-                throw new InvalidOperationException("Restore the linked Unity Player Account.");
-            }
-
-            if (!_auth.IsAuthorized)
+            if (!_auth.IsAuthorized && !RequiresSignIn)
             {
                 // A rejected token must never turn a returning player into a fresh guest.
                 bool create = string.IsNullOrEmpty(PlayerId) && string.IsNullOrEmpty(_auth.PlayerId);
-                await _auth.SignInAnonymouslyAsync(new SignInOptions { CreateAccount = create });
+                try { await _auth.SignInAnonymouslyAsync(new SignInOptions { CreateAccount = create }); }
+                catch (RequestFailedException) when (RequiresSignIn)
+                {
+                    // The SDK clears an invalid session token without raising SignedOut.
+                    IdentityChanged?.Invoke();
+                    throw;
+                }
             }
-            else if (_auth.PlayerId != PlayerId)
-                throw new InvalidOperationException("The SDK player differs from the selected player.");
+
+            if (!RequiresSignIn) return;
+            IdentityChanged?.Invoke();
+            throw new InvalidOperationException("Restore the linked Unity Player Account.");
         }
 
         private void SignedIn()
         {
-            bool replacing = !string.IsNullOrEmpty(PlayerId) && PlayerId != _auth.PlayerId;
+            // Only a completed, explicit restore can replace a selected player.
+            if (!DifferentPlayer) AdoptPlayer(replacing: false);
+        }
+
+        private void AdoptPlayer(bool replacing)
+        {
             _settings.ActivePlayer = _auth.PlayerId;
             if (replacing) PlayerReplaced?.Invoke();
             Authenticated?.Invoke(PlayerId);
             if (string.IsNullOrEmpty(_auth.PlayerName)) _nameRequest = LoadNameAsync();
-            if (_changing) _resumeRequested = true;
+            // Native sign-in can also complete outside a session refresh. An existing refresh
+            // shares the same task, and an account switch defers this until the browser closes.
+            _ = SyncAsync();
             IdentityChanged?.Invoke();
         }
 
@@ -137,20 +157,29 @@ namespace Golfie.Services
 
         private void NameChanged(string name) => IdentityChanged?.Invoke();
 
+        private void PlayerInfoChanged(PlayerInfo info)
+        {
+            // Token refresh can update linked accounts without another SignedIn event.
+            if (!_changing && info != null && IsSignedIn) IdentityChanged?.Invoke();
+        }
+
         public Task LinkAsync() => ChangeAsync(link: true);
         public Task RestoreAsync() => ChangeAsync(link: false);
 
         private async Task ChangeAsync(bool link)
         {
             if (_changing || !Allowed) throw new InvalidOperationException("Authentication is unavailable.");
-            if (link && IsLinked) return;
             if (!link && !_session.CanSwitch()) throw new InvalidOperationException("Finish the current player operation first.");
             _changing = true;
             using var browser = new CancellationTokenSource();
             _browser = browser;
             try
             {
-                if (link) await ConnectAsync();
+                if (link)
+                {
+                    await ConnectAsync();
+                    if (IsLinked) return;
+                }
                 else await InitializeAsync();
                 browser.Token.ThrowIfCancellationRequested();
                 string token = await UnityTokenAsync(PlayerAccountService.Instance, browser.Token);
@@ -168,8 +197,9 @@ namespace Golfie.Services
                 if (!_session.CanSwitch()) throw new InvalidOperationException("Progress is still syncing.");
                 _session.PrepareSwitch();
                 _resumeRequested = true;
-                _auth.SignOut();
+                if (_auth.IsSignedIn) _auth.SignOut();
                 await _auth.SignInWithUnityAsync(token, new SignInOptions { CreateAccount = false });
+                if (!_disposed && DifferentPlayer) AdoptPlayer(replacing: true);
             }
             catch (RequestFailedException error) when (link && error.ErrorCode == AuthenticationErrorCodes.AccountAlreadyLinked)
             {
@@ -237,7 +267,8 @@ namespace Golfie.Services
             if (_resumeRequested)
             {
                 _resumeRequested = false;
-                await SyncAsync();
+                // A failed restore can resume a previous player, never create a guest.
+                if (!string.IsNullOrEmpty(PlayerId)) await SyncAsync();
             }
             IdentityChanged?.Invoke();
         }
@@ -247,12 +278,14 @@ namespace Golfie.Services
         public void Dispose()
         {
             _disposed = true;
+            _settings.AgeChanged -= AgeSelected;
             CancelBrowser();
             if (_auth == null) return;
             _auth.SignedIn -= SignedIn;
             _auth.SignedOut -= SignedOut;
             _auth.Expired -= Expired;
             _auth.PlayerNameChanged -= NameChanged;
+            _auth.PlayerInfoChanged -= PlayerInfoChanged;
         }
     }
 }

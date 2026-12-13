@@ -32,6 +32,11 @@ namespace Golfie.Services
         private readonly IPlayerAds _ads;
 #if UNITY_ANDROID && !UNITY_EDITOR
         private readonly AndroidNetwork _network;
+        private bool _reachable;
+        private bool Reachable => _reachable;
+#else
+        // The Editor has no native route callback. A retry must see the current network.
+        private static bool Reachable => Application.internetReachability != NetworkReachability.NotReachable;
 #endif
         private readonly IPlayerSave _save;
         private readonly IPlayerEconomy _economy;
@@ -40,7 +45,7 @@ namespace Golfie.Services
         private readonly SessionSchedule _schedule;
         private Task _sync = Task.CompletedTask;
         private DateTime _refreshOnResumeAfter;
-        private bool _paused, _disposed, _reachable, _switching, _refreshPending;
+        private bool _paused, _disposed, _switching, _refreshPending, _interrupted;
 
         public string StartupError { get; private set; }
         public event Action StartupErrorChanged;
@@ -57,7 +62,8 @@ namespace Golfie.Services
             _save = save;
             _economy = economy;
             _store = store;
-            _schedule = new SessionSchedule(host, save, economy, account);
+            _schedule = new SessionSchedule(host, save, economy);
+            _schedule.RefreshRequested += ProgressUpdated;
             _orders = store as IOrderRecovery;
             if (_orders != null) _orders.Fulfilled += analytics.RecordPurchase;
             save.CommandsApplied += analytics.RecordCommands;
@@ -71,9 +77,8 @@ namespace Golfie.Services
             _account.Authenticated += analytics.Bind;
             _account.Linked += analytics.RecordAccountLinked;
             _account.AuthorizationLost += AuthorizationLost;
-            _settings.AgeChanged += Connect;
-            _reachable = Application.internetReachability != NetworkReachability.NotReachable;
 #if UNITY_ANDROID && !UNITY_EDITOR
+            _reachable = Application.internetReachability != NetworkReachability.NotReachable;
             _network = new AndroidNetwork(_reachable, ConnectivityChanged);
 #endif
         }
@@ -128,6 +133,8 @@ namespace Golfie.Services
 
         public void PrepareSwitch()
         {
+            // Restoring before the first anonymous sign-in has no previous checkpoint to suspend.
+            if (_save.PlayerId == null) return;
             _switching = true;
             _schedule.Stop();
             _save.SetSuspended(true);
@@ -135,6 +142,7 @@ namespace Golfie.Services
 
         private void AuthorizationLost()
         {
+            _interrupted = true;
             _save.Disconnect();
             _store.Invalidate();
             _analytics.Suspend();
@@ -144,16 +152,19 @@ namespace Golfie.Services
 
         private void ProgressUpdated()
         {
-            // A provider confirmation arriving after a session read needs one subsequent refresh.
+            // A deadline or provider confirmation after a session read needs one subsequent refresh.
             if (_paused || !_sync.IsCompleted) _refreshPending = true;
             else Connect();
         }
 
         public Task SynchronizeAsync()
         {
-            if (_disposed || _paused || !_reachable || StartupError != null || !_opened)
-                return Task.CompletedTask;
+            if (_disposed || StartupError != null || !_opened) return Task.CompletedTask;
+            // A failed restore must release the original checkpoint even without a connection.
+            ResumePlayer();
+            if (_paused || !Reachable) return Task.CompletedTask;
             if (_sync.IsCompleted) _sync = RefreshAsync();
+            else if (_interrupted) _refreshPending = true;
             return _sync;
         }
 
@@ -161,43 +172,51 @@ namespace Golfie.Services
         {
             // Publish the shared operation before SDK callbacks can re-enter.
             await Task.Yield();
-            try
+            while (CanRefresh)
             {
-                await _account.ConnectAsync();
-                if (_disposed || _paused || !_reachable) return;
-                if (_save.PlayerId == null && !await AttachPlayerAsync()) return;
-                ResumePlayer();
-                await _save.OpenSessionAsync();
-                if (_disposed || _paused || !_reachable) return;
-                if (_save.PendingCount > 0 && !_save.NeedsReview) await _save.FlushAsync();
-                if (!_disposed && _save.IsOnline && _orders != null) _ = RecoverPurchasesAsync(_orders);
-            }
-            catch (Exception error)
-            {
-                if (!_disposed) Debug.LogWarning($"Session unavailable ({error.GetType().Name}).");
-            }
-            finally
-            {
-                if (!_disposed)
+                _interrupted = _refreshPending = false;
+                try { await RefreshPlayerAsync(); }
+                catch (Exception error)
                 {
-                    ResumePlayer();
-                    if (!_reachable) _save.Disconnect();
-                    if (!_paused) _schedule.Arm();
-                    if (!_paused && _refreshPending)
-                    {
-                        _refreshPending = false;
-                        _sync = Task.CompletedTask;
-                        Connect();
-                    }
+                    if (!_disposed && !_interrupted) Debug.LogWarning($"Session unavailable ({error.GetType().Name}).");
                 }
+
+                // Only an event that the last read could not cover needs another read.
+                if (!_refreshPending) break;
             }
+
+            if (_disposed) return;
+            if (!Reachable || !_account.IsSignedIn || StartupError != null || _paused && !_save.IsOnline)
+                _save.Disconnect();
+            if (_paused) return;
+            _schedule.Arm();
+            if (_save.IsOnline && _orders != null) _ = RecoverPurchasesAsync(_orders);
+        }
+
+        private bool CanRefresh => !_disposed && !_paused && StartupError == null && Reachable;
+
+        private async Task RefreshPlayerAsync()
+        {
+            _save.BeginConnection();
+            await _account.ConnectAsync();
+            if (_save.PlayerId == null)
+            {
+                if (!CanRefresh || !_account.IsSignedIn || !await AttachPlayerAsync()) return;
+            }
+
+            // Attaching can wait for a whole practice round. Recheck before using the token.
+            if (!CanRefresh || !_account.IsSignedIn) return;
+            _refreshPending = false;
+            await _save.OpenSessionAsync();
+            if (CanRefresh && _save.IsOnline && _save.PendingCount > 0 && !_save.NeedsReview)
+                await _save.FlushAsync();
         }
 
         private void ResumePlayer()
         {
             if (!_switching || _save.PlayerId != _account.PlayerId) return;
-            _save.SetSuspended(false);
             _switching = false;
+            _save.SetSuspended(false);
         }
 
         private async Task RecoverPurchasesAsync(IOrderRecovery orders)
@@ -214,7 +233,7 @@ namespace Golfie.Services
         private void ConnectivityChanged(bool online)
         {
             _reachable = online;
-            if (online) Connect();
+            if (online) ProgressUpdated();
             else _save.Disconnect();
         }
 #endif
@@ -234,26 +253,22 @@ namespace Golfie.Services
             }
             if (!_opened) return;
             _economy.NotifyWindowChanged();
-#if !UNITY_ANDROID || UNITY_EDITOR
-            _reachable = Application.internetReachability != NetworkReachability.NotReachable;
-#endif
-            if (!_reachable)
+            if (!Reachable)
             {
                 _save.Disconnect();
                 _schedule.Arm();
                 return;
             }
-            if (_refreshPending || !_save.IsOnline || _save.PendingCount != 0 ||
-                DateTime.UtcNow >= _refreshOnResumeAfter || _schedule.RefreshDue)
-            {
-                _refreshPending = false;
+            if (_refreshPending || DateTime.UtcNow >= _refreshOnResumeAfter || _schedule.RefreshDue)
+                ProgressUpdated();
+            else if (!_save.IsOnline || _save.NeedsNotificationConnection || _save.PendingCount != 0)
                 Connect();
-            }
             else _schedule.Arm();
         }
 
         private void UnsubscribePlayer()
         {
+            _schedule.RefreshRequested -= ProgressUpdated;
             _schedule.Dispose();
             if (_orders != null) _orders.Fulfilled -= _analytics.RecordPurchase;
             _save.CommandsApplied -= _analytics.RecordCommands;
@@ -271,7 +286,6 @@ namespace Golfie.Services
 #if UNITY_ANDROID && !UNITY_EDITOR
             _network.Dispose();
 #endif
-            _settings.AgeChanged -= Connect;
             _account.Authenticated -= _analytics.Bind;
             _account.Linked -= _analytics.RecordAccountLinked;
             _account.AuthorizationLost -= AuthorizationLost;

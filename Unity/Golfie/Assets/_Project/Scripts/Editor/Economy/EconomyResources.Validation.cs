@@ -9,14 +9,20 @@ namespace Golfie.Editor.Economy
     {
         internal static void ValidateProgression(ProgressionDefinition progression)
         {
+            if (progression.InitialRequirement < 1 || progression.Growth < 1)
+                throw new ArgumentException("The initial XP requirement and growth must be positive.");
             if (progression.MaximumRequirement < progression.InitialRequirement)
                 throw new ArgumentException("The XP cap is below the initial requirement.");
-            if (progression.Ranks[0].MinimumLevel != 1)
+            if (progression.Ranks is not { Length: > 0 } || progression.Ranks[0].MinimumLevel != 1)
                 throw new ArgumentException("The first rank must start at level 1.");
             var ids = new HashSet<string>(StringComparer.Ordinal);
             int previous = 0;
             foreach (var rank in progression.Ranks)
             {
+                if (!EconomyDefinition.ValidId(rank.Id) || rank.Id.Length > 50)
+                    throw new ArgumentException("Use a tier ID of up to 50 lowercase letters, digits and separating underscores.");
+                if (rank.MinimumLevel > 10000 || progression.XpAtLevel(rank.MinimumLevel) > int.MaxValue)
+                    throw new ArgumentException($"Rank {rank.Id} must fit within 10,000 levels and the player XP limit.");
                 if (!ids.Add(rank.Id) || rank.MinimumLevel <= previous)
                     throw new ArgumentException($"Rank {rank.Id} needs a unique ID and a higher level than the preceding rank.");
                 previous = rank.MinimumLevel;
@@ -76,7 +82,7 @@ namespace Golfie.Editor.Economy
             }
         }
 
-        private static void ValidateShop(EconomyDefinition definition)
+        private static void ValidateShop(EconomyDefinition definition, PublicationContent content)
         {
             var grantKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in definition.Items.Values)
@@ -99,8 +105,9 @@ namespace Golfie.Editor.Economy
                 ValidateSale(catalog.Id, catalog.Window);
                 foreach (var offer in catalog.Offers)
                 {
-                    if (!definition.Items.ContainsKey(offer.USku))
+                    if (!definition.Items.TryGetValue(offer.USku, out var item))
                         throw new ArgumentException($"Listing {offer.CatalogListingId} references missing item {offer.USku}.");
+                    if (offer.Kind == PurchaseKind.Iap) content?.ValidateListing(offer.CatalogListingId, item);
                     bool priced = offer.CoinsPrice > 0 || offer.DiamondsPrice > 0;
                     if (priced != (offer.Kind == PurchaseKind.Wallet))
                         throw new ArgumentException($"Listing {offer.CatalogListingId} must have a wallet price only for wallet purchases.");

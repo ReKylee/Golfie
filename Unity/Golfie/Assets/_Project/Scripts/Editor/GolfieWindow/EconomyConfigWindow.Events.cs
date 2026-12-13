@@ -45,7 +45,7 @@ namespace Golfie.Editor.Economy
             _eventVersion = value.Value<int>("Version");
             _eventTree = PropertyTree.Create(_eventDraft, SerializationBackend.None);
             _editingDomain = key;
-            if (AuthoringDomain.For(key).Page == Workspace.Shop) RefreshDesignPreview();
+            if (AuthoringDomain.For(key).Page is Workspace.Shop or Workspace.Courses) RefreshDesignPreview();
         }
 
         private void RefreshEvents()
@@ -234,6 +234,7 @@ namespace Golfie.Editor.Economy
             }
             ReadCampaigns(await EconomyResources.FetchCampaignsAsync(target, token));
             if (!ReviewEvent(selected, target, plan, recheck, out var previous)) return;
+            if (plan.ChangesShop) await ReviewListingsAsync(plan, target, token);
             if (plan.Writes.Count > 0)
             {
                 bool verified = await EconomyPublication.ApplyAsync(plan, target, recheck, token);

@@ -1,8 +1,10 @@
 using System;
 using System.Linq;
+using Golfie.Economy;
 using Golfie.Editor.Economy;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
+using UnityEditor.AddressableAssets;
 using Resources = Golfie.Editor.Economy.EconomyResources;
 
 namespace Golfie.Tests
@@ -13,12 +15,70 @@ namespace Golfie.Tests
         [Test]
         public void PublicationResolvesAssignedResourcesAndTheirNativeAssets()
         {
+            var bundled = Resources.ReadBundledDefinition(verifyContent: true);
+            Assert.That(bundled.Version, Is.Not.Empty);
             var local = Resources.ReadAll();
             var remote = local.ToDictionary(pair => pair.Key, pair => (JToken)pair.Value.Value);
             var plan = Resources.PlanPublish(local, remote);
             Assert.That(plan.Writes, Is.Empty);
             Assert.That(plan.Keys, Is.EquivalentTo(local.Keys));
             Assert.That(Resources.PlanPull(local, remote).Changes, Is.Empty);
+        }
+
+        [Test]
+        public void LifetimeLeaderboardMatchesEveryPromotionAndRejectsPerPlayerCutoffs()
+        {
+            var progression = Resources.LoadDefinition().Progression;
+            var tiers = XpLeaderboard.Tiers(progression);
+            var asset = Resources.ParseObject(System.IO.File.ReadAllText(XpLeaderboard.Path));
+            Assert.That(JToken.DeepEquals(asset["TieringConfig"]["Tiers"], tiers), Is.True);
+            for (int i = 0; i < tiers.Count; ++i)
+            {
+                int xp = tiers[i].Value<int>("Cutoff");
+                string id = tiers[i].Value<string>("Id");
+                Assert.That(progression.Evaluate(xp).Rank.Id, Is.EqualTo(id));
+                if (xp > 0) Assert.That(progression.Evaluate(xp - 1).Rank.Id, Is.Not.EqualTo(id));
+            }
+
+            var local = Resources.ReadAll();
+            var remote = local.ToDictionary(pair => pair.Key, pair => pair.Value.Value.DeepClone());
+            const string key = "golfie_progression";
+            var variant = (JObject)remote[key].DeepClone();
+            variant["Version"] = local[key].Version + 1;
+            variant["InitialRequirement"] = variant.Value<int>("InitialRequirement") + 1;
+            var overrides = new[] { new JObject { [key] = variant } };
+            Assert.That(() => Resources.PlanPublish(local, remote, overrides),
+                Throws.InvalidOperationException.With.Message.Contains("global XP tiers"));
+        }
+
+        [Test]
+        public void RetiringACourseDoesNotFreeItsStickerSlots()
+        {
+            var local = Resources.ReadAll();
+            var remote = local.ToDictionary(pair => pair.Key, pair => pair.Value.Value.DeepClone());
+            const string key = "golfie_courses_core";
+            // Keep the active courses and their shop references intact. Only the archive knows the old owner.
+            var previous = remote[key].DeepClone();
+            previous["Version"] = 1;
+            previous["Courses"].Last["Id"] = "retired_course";
+            remote["archive_courses_core_v1"] = previous;
+            remote[key]["Courses"].Last["StickerBits"] = 0;
+            local[key].Value["Version"] = local[key].Version + 1;
+            Assert.That(() => Resources.PlanPublish(local, remote), Throws.InvalidOperationException.With.Message.Contains("sticker slot"));
+        }
+
+        [Test]
+        public void ShopPreviewRequiresBothRuntimeKeysForSkins()
+        {
+            var skin = Resources.NativeItems().Values.OfType<Skin>().First();
+            var keys = Resources.AddressableKeys(AddressableAssetSettingsDefaultObject.Settings, out _);
+            Assert.That(Resources.ContentIssue(skin, keys), Is.Null);
+            var item = keys[skin.USku];
+            keys[skin.USku] = null;
+            Assert.That(Resources.ContentIssue(skin, keys), Is.Not.Null, "An ambiguous uSKU cannot resolve the item");
+            keys[skin.USku] = item;
+            keys.Remove(skin.Visual.AssetGUID);
+            Assert.That(Resources.ContentIssue(skin, keys), Is.Not.Null, "An Editor prefab alone cannot resolve an AssetReference");
         }
 
         [Test]

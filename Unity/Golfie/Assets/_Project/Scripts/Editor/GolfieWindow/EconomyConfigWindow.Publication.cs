@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
 using Unity.Services.Core.Editor.Environments;
@@ -120,7 +122,7 @@ namespace Golfie.Editor.Economy
             GUILayout.Space(12);
             if (_publishedCampaigns != null)
             {
-                EditorGUILayout.LabelField("Game Overrides · checked " + _campaignsAt, EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("Game Overrides checked " + _campaignsAt, EditorStyles.boldLabel);
                 if (_publishedCampaigns.Length == 0) EditorGUILayout.LabelField("No deployed Game Overrides.");
                 foreach (var campaign in _publishedCampaigns)
                     EditorGUILayout.LabelField(campaign.Name, campaign.Summary, EditorStyles.wordWrappedLabel);
@@ -270,7 +272,7 @@ namespace Golfie.Editor.Economy
                 {
                     if (GUILayout.Button("Validate local", GUILayout.Width(118))) Run(() =>
                     {
-                        EconomyResources.LoadDefinition();
+                        EconomyResources.ValidateLocal();
                         Message("The selected resources and their references are valid.");
                     });
                     if (GUILayout.Button("Update bundled defaults", GUILayout.Width(172))) Run(RebuildDefaults);
@@ -309,6 +311,10 @@ namespace Golfie.Editor.Economy
         private void DrawPublishPlan()
         {
             EditorGUILayout.LabelField(_publish.Writes.Count + " changes in " + _target.EnvironmentName, EditorStyles.boldLabel);
+            if (_publish.XpTiers != null)
+                EditorGUILayout.HelpBox($"Publishing progression deploys and verifies {_publish.XpTiers.Count} global XP tiers first.", MessageType.Info);
+            if (_publish.Listings.Count != 0 && GUILayout.Button("Compare IAP listings…", GUILayout.Width(165)))
+                RunAsync(token => ReviewListingsAsync(_publish, _target, token));
             foreach (var pair in _publish.Writes)
             {
                 using var row = new EditorGUILayout.HorizontalScope();
@@ -329,6 +335,7 @@ namespace Golfie.Editor.Economy
                     var preview = _publish;
                     if (!_verifyPublication && preview.Writes.Count > 0 && !EditorUtility.DisplayDialog("Publish configuration",
                         "Activate the displayed changes in " + _target.EnvironmentName + "?", "Publish", "Cancel")) return;
+                    if (!_verifyPublication && preview.ChangesShop) await ReviewListingsAsync(preview, _target, token);
                     if (preview.Writes.Count > 0) InvalidatePublication();
                     bool verified;
                     try { verified = await EconomyPublication.ApplyAsync(preview, _target, _verifyPublication, token); }
@@ -342,6 +349,21 @@ namespace Golfie.Editor.Economy
                     ClearPreview();
                     Message("Verified active domains and Templates in " + _target.EnvironmentName + ".");
                 });
+        }
+
+        private async Task ReviewListingsAsync(EconomyResources.PublishPlan plan, EconomyResources.Target target,
+            CancellationToken token)
+        {
+            var changes = await IapPublication.ChangesAsync(plan, target, token);
+            if (changes.Count > 0)
+            {
+                string review = $"Create or update these Unity IAP listings in {target.EnvironmentName}?\n\n" +
+                    string.Join("\n", changes.Select(path => $"{Path.GetFileName(path)} ({plan.Listings[path].uSku})"));
+                if (!EditorUtility.DisplayDialog("Remote Catalog", review, "Deploy listings", "Cancel"))
+                    throw new OperationCanceledException();
+                await IapPublication.DeployAsync(plan, target, changes, token);
+            }
+            Message($"Verified {plan.Listings.Count} Unity IAP listings in {target.EnvironmentName}.");
         }
 
         private void DrawPullPlan()

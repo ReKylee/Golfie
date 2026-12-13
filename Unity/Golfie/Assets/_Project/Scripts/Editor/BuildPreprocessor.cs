@@ -25,11 +25,13 @@ namespace Golfie.Editor
         public override void PrepareForBuild(BuildPlayerContext context)
         {
             var options = context.BuildPlayerOptions;
-            if (options.target == BuildTarget.Android &&
-                (options.options & BuildOptions.Development) == 0 &&
-                (PlayerSettings.GetManagedCodeVariant(NamedBuildTarget.Android) != ManagedCodeVariant.Release ||
-                 (options.options & BuildOptions.AllowDebugging) != 0))
+            if (options.target != BuildTarget.Android || (options.options & BuildOptions.Development) != 0) return;
+            if (PlayerSettings.GetManagedCodeVariant(NamedBuildTarget.Android) != ManagedCodeVariant.Release ||
+                (options.options & BuildOptions.AllowDebugging) != 0)
                 throw new BuildFailedException("Android release builds require the Release managed code variant.");
+            // Addressables groups can change after the designer last updated Bootstrap.
+            try { Economy.EconomyResources.ReadBundledDefinition(verifyContent: true); }
+            catch (Exception error) { throw new BuildFailedException("Bundled offline content is unavailable. " + error.Message); }
         }
 
         public void OnProcessScene(UnityEngine.SceneManagement.Scene scene, BuildReport report)

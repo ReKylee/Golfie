@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Golfie.Contracts;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using UnityEditor.Purchasing.Editor.Authoring.Core.Model;
 using Domains = Golfie.Contracts.EconomyResources;
 
 namespace Golfie.Editor.Economy
@@ -17,6 +19,9 @@ namespace Golfie.Editor.Economy
             internal readonly HashSet<string> Keys = new(StringComparer.Ordinal);
             internal IReadOnlyDictionary<string, JToken> Remote;
             internal IReadOnlyDictionary<string, string> Bindings;
+            internal IReadOnlyDictionary<string, CatalogItem> Listings;
+            internal bool ChangesShop;
+            internal JArray XpTiers;
         }
 
         internal sealed class PullPlan
@@ -52,22 +57,31 @@ namespace Golfie.Editor.Economy
                 else if (published != null && entry.Version < published.Value<int>("Version"))
                     throw new InvalidOperationException($"A rollback of {key} requires an exact retained version.");
                 plan.Writes.Add(key, value);
+                plan.ChangesShop |= AuthoringDomain.For(key).Page == Workspace.Shop;
             }
             var content = new PublicationContent();
             var baseline = Resolve(local, content);
-            if (variants == null) return plan;
-
-            foreach (var variant in variants)
+            plan.Listings = content.ValidatedListings;
+            if (plan.Writes.ContainsKey(Domains.ActivePrefix + "progression"))
+                plan.XpTiers = XpLeaderboard.Tiers(baseline.Progression);
+            JArray baseTiers = plan.XpTiers;
+            foreach (var variant in variants ?? Array.Empty<JObject>())
             {
                 foreach (var pair in variant)
                 {
                     var source = Require(local, pair.Key);
+                    plan.ChangesShop |= AuthoringDomain.For(pair.Key).Page == Workspace.Shop;
                     var value = (JObject)pair.Value;
                     Retain(pair.Key, source.Value);
                     Retain(pair.Key, value);
                 }
-                Resolve(local, content, baseline, variant);
+                var assigned = Resolve(local, content, baseline, variant);
+                if (assigned.Progression != baseline.Progression &&
+                    !JToken.DeepEquals(baseTiers ??= XpLeaderboard.Tiers(baseline.Progression), XpLeaderboard.Tiers(assigned.Progression)))
+                    throw new InvalidOperationException("An override cannot change global XP tiers. Adjust XP earnings in win rewards or publish new base progression.");
             }
+            if (plan.Writes.Values.Any(value => value.ContainsKey(nameof(CourseCatalogDefinition.Courses))))
+                CheckStickerOwnership(remote.Values.OfType<JObject>().Concat(plan.Writes.Values));
             return plan;
 
             void Retain(string key, JObject value)
@@ -84,6 +98,28 @@ namespace Golfie.Editor.Economy
                     plan.Writes.TryGetValue(archive, out var staged) && !SameValue(key, value, staged))
                     throw new InvalidOperationException($"Another configuration already uses {archive}. Choose a new version.");
                 return archive;
+            }
+        }
+
+        // Retired courses still own their album slots. Keep their history in the existing archives.
+        private static void CheckStickerOwnership(IEnumerable<JObject> versions)
+        {
+            int occupied = 0;
+            var byCourse = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var version in versions)
+            {
+                if (version[nameof(CourseCatalogDefinition.Courses)] is not JArray courses) continue;
+                foreach (var course in courses)
+                {
+                    int mask = course.Value<int>(nameof(CourseDefinition.StickerBits));
+                    if (mask == 0) continue;
+                    string id = course.Value<string>(nameof(CourseDefinition.Id));
+                    int owned = byCourse.GetValueOrDefault(id);
+                    if ((mask & occupied & ~owned) != 0)
+                        throw new InvalidOperationException($"Course {id} reuses another course's sticker slot. Keep its original course ID or allocate a new slot.");
+                    byCourse[id] = owned | mask;
+                    occupied |= mask;
+                }
             }
         }
 

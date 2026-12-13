@@ -17,7 +17,7 @@ namespace Golfie.Editor.Economy
         private string _catalogSearch = "", _catalogSelectionId;
         private bool _showItemDetails, _catalogSettings, _deliverySettings, _catalogFieldsChanged;
         private Vector2 _galleryScroll, _detailScroll;
-        private static GUIStyle _cardName, _placeholder;
+        private GUIStyle _cardName, _placeholder;
 
         // View data only. The editable values remain in the selected canonical ShopCatalogDefinition.
         private readonly struct CatalogCard
@@ -267,6 +267,8 @@ namespace Golfie.Editor.Economy
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     EditorGUILayout.LabelField(offer.Kind == PurchaseKind.Iap ? "Store purchase" : "Wallet purchase", EditorStyles.miniBoldLabel);
+                    if (offer.Kind == PurchaseKind.Iap && GUILayout.Button("Inspect listing", EditorStyles.miniButton, GUILayout.Width(95)))
+                        Run(() => InspectListing(offer.CatalogListingId));
                     if (GUILayout.Button("Remove", EditorStyles.miniButton, GUILayout.Width(60)))
                         EditCatalog(catalog, () => catalog.Offers = catalog.Offers.Where((_, i) => i != index).ToArray());
                 }
@@ -282,6 +284,14 @@ namespace Golfie.Editor.Economy
                 else EditorGUILayout.LabelField("The localized price comes from the native IAP catalog and store.", EditorStyles.wordWrappedMiniLabel);
                 DrawEditable(property.Children[nameof(OfferDefinition.Window)]);
             }
+        }
+
+        private static void InspectListing(string id)
+        {
+            var listing = AssetDatabase.LoadMainAssetAtPath(EconomyResources.ListingPath(id));
+            if (!listing) throw new InvalidOperationException($"Unity could not import the IAP listing '{id}'.");
+            Selection.activeObject = listing;
+            EditorGUIUtility.PingObject(listing);
         }
 
         private void DrawEditable(InspectorProperty property, GUIContent label = null)

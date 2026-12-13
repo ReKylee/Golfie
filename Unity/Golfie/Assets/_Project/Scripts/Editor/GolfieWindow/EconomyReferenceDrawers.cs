@@ -30,9 +30,18 @@ namespace Golfie.Editor.Economy
     internal sealed class EconomyReferences
     {
         internal ReferenceChoices Items, GrantTargets;
+        internal string[] StickerSlots { get; private set; } = Array.Empty<string>();
+
+        internal void SetStickerSlots(int count)
+        {
+            count = Math.Clamp(count, 1, 32);
+            if (StickerSlots.Length == count) return;
+            StickerSlots = new string[count];
+            for (int i = 0; i < count; ++i) StickerSlots[i] = "Slot " + (i + 1);
+        }
         private Dictionary<string, AddressableAssetEntry> _addresses;
         internal IReadOnlyDictionary<string, AddressableAssetEntry> AddressableEntries =>
-            _addresses ??= EconomyResources.AddressableKeys(AddressableAssetSettingsDefaultObject.Settings);
+            _addresses ??= EconomyResources.AddressableKeys(AddressableAssetSettingsDefaultObject.Settings, out _);
 
         internal void InvalidateAddresses() => _addresses = null;
     }
@@ -40,6 +49,20 @@ namespace Golfie.Editor.Economy
     internal sealed class ItemReferenceAttribute : Attribute { }
     internal sealed class GrantReferenceAttribute : Attribute { }
     internal sealed class CourseMapReferenceAttribute : Attribute { }
+    internal sealed class StickerSlotsAttribute : Attribute { }
+
+    internal sealed class StickerSlotsDrawer : OdinAttributeDrawer<StickerSlotsAttribute, int>
+    {
+        protected override void DrawPropertyLayout(GUIContent label)
+        {
+            var slots = (Property.Tree.WeakTargets[0] as EditableValue)?.References?.StickerSlots;
+            if (slots == null || slots.Length == 0) { CallNextDrawer(label); return; }
+            EditorGUI.BeginChangeCheck();
+            int next = EditorGUILayout.MaskField(ValueEntry.SmartValue, slots);
+            if (EditorGUI.EndChangeCheck())
+                ValueEntry.SmartValue = next & (int)(uint.MaxValue >> (32 - slots.Length));
+        }
+    }
 
     internal sealed class ItemReferenceDrawer : OdinAttributeDrawer<ItemReferenceAttribute, string>
     {

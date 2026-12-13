@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using Golfie.Contracts;
 using EconomyResources = Golfie.Editor.Economy.EconomyResources;
 using Golfie.Purchasing;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
-using Unity.Services.DeploymentApi.Editor;
 using UnityEditor.Purchasing.Editor.Authoring.Core;
 using ProductDefinition = UnityEngine.Purchasing.ProductDefinition;
 using ProductType = UnityEngine.Purchasing.ProductType;
@@ -40,7 +39,7 @@ namespace Golfie.Economy.Tests
     }
 
     [Category("Integration")]
-    public partial class UnityIapCatalogTests
+    public class UnityIapCatalogTests
     {
         private const string USku = "com.theclub.golfie.coin.bundle.small";
         private static OfferDefinition Offer(string listing = "coin_bundle_small", string sku = USku) =>
@@ -119,32 +118,36 @@ namespace Golfie.Economy.Tests
         }
 
         [Test]
-        public void UnityIapListingsMatchCanonicalOffersAndGrantOwnership()
+        public void PublishedUnityIapListingsMatchTheRuntimeCatalog()
         {
+            var plan = EconomyResources.PlanPublish(EconomyResources.ReadAll(), new Dictionary<string, JToken>());
             var assigned = EconomyResources.LoadDefinition();
-            var items = assigned.Items;
             var expected = assigned.Offers.Values.Select(entry => entry.Offer).Where(offer => offer.Kind == PurchaseKind.Iap);
-            var definitions = new List<ProductDefinition>();
-            foreach (string path in Directory.EnumerateFiles("Assets/_Project/Data/IAP", "*.ucat", SearchOption.AllDirectories))
-            {
-                var listing = ReadListing(path);
-                var errors = listing.Validate().Where(s => s.Level == SeverityLevel.Error).Select(s => s.Detail);
-                Assert.That(errors, Is.Empty, path);
-                string listingId = StoreCatalog.CatalogListingId(listing.CatalogListingId);
-                Assert.That(assigned.Offers.TryGetValue(listingId, out var entry), Is.True, path);
-                var offer = entry.Offer;
-                Assert.That(listing.uSku, Is.EqualTo(offer.USku), path);
-                var type = Enum.Parse<ProductType>(listing.ProductType.ToString());
-                bool ownership = items[offer.USku].Grants.Any(grant => grant.Limit == 1);
-                Assert.That(type, Is.EqualTo(ownership ? ProductType.NonConsumable : ProductType.Consumable), path);
-                definitions.Add(new ProductDefinition(listing.uSku, listing.GetStoreIdOverride(StoreId.Google) ?? listing.uSku,
-                    type, listing.CatalogListingId));
-            }
+            var definitions = plan.Listings.Values.Select(listing => new ProductDefinition(listing.uSku,
+                listing.GetStoreIdOverride(StoreId.Google) ?? listing.uSku, (ProductType)listing.ProductType,
+                listing.CatalogListingId)).ToList();
             Assert.That(definitions.Select(d => (d.catalogListingId, d.id)),
                 Is.EquivalentTo(expected.Select(p => ("catalog/" + p.CatalogListingId, p.USku))));
             var products = definitions.Select(d => Fetched(d, 1)).ToList();
             Assert.That(StoreCatalog.FetchedIds(assigned, StoreCatalog.FilterDefinitions(definitions), products).Count,
                 Is.EqualTo(products.Count));
+        }
+
+        [TestCase("coin_bundle_small", "com.theclub.golfie.coin.bundle.medium", "sells")]
+        [TestCase("unknown_listing", USku, "No Unity IAP listing")]
+        public void ShopOverridesMustMatchTheNativeListing(string id, string sku, string reason)
+        {
+            var local = EconomyResources.ReadAll();
+            var shop = local["golfie_shop_core_shop"];
+            var variant = (JObject)shop.Value.DeepClone();
+            variant["Version"] = shop.Version + 1;
+            var offer = variant["Offers"].Single(row => row.Value<string>("CatalogListingId") == "coin_bundle_small");
+            offer["CatalogListingId"] = id;
+            offer["USku"] = sku;
+            var overrides = new JObject { [shop.Key] = variant };
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                EconomyResources.PlanPublish(local, new Dictionary<string, JToken>(), new[] { overrides }));
+            Assert.That(error.Message, Does.Contain(reason));
         }
 
         [Test]

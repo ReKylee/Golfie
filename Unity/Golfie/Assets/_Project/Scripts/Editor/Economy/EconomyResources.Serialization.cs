@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Golfie.Contracts;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEditor;
+using UnityEditor.Purchasing.Editor.Authoring.Core.Model;
 using Domains = Golfie.Contracts.EconomyResources;
 
 namespace Golfie.Editor.Economy
@@ -32,6 +34,15 @@ namespace Golfie.Editor.Economy
 
     public static partial class EconomyResources
     {
+        // The Unity importer is internal. Its public model uses the filename for the listing ID.
+        internal static CatalogItem ReadListing(string path)
+        {
+            var listing = JsonConvert.DeserializeObject<CatalogItem>(File.ReadAllText(path))
+                ?? throw new InvalidDataException(path + " has no Unity IAP listing.");
+            listing.CatalogListingId = "catalog/" + Path.GetFileNameWithoutExtension(path);
+            return listing;
+        }
+
         private static RemoteConfigSource ReadFile(string path)
         {
             string source = File.ReadAllText(path);
@@ -64,6 +75,13 @@ namespace Golfie.Editor.Economy
 
         internal static void Write(RemoteConfigSource entry, JObject value)
         {
+            JArray tiers = null;
+            if (Domains.TypeOf(entry.Key) == typeof(ProgressionDefinition))
+            {
+                var progression = (ProgressionDefinition)Domains.Read(entry.Key, value);
+                ValidateProgression(progression);
+                tiers = XpLeaderboard.Tiers(progression);
+            }
             // Unity infers JSON for objects, so the key only appears once in the native file.
             var document = new JObject
             {
@@ -75,6 +93,7 @@ namespace Golfie.Editor.Economy
             WriteFile(Path.GetFullPath(entry.Path), source, entry.Source);
             entry.Source = source;
             entry.Value = value;
+            if (tiers != null) XpLeaderboard.Write(tiers);
         }
 
         internal static void WriteFile(string path, string json, string expectedSource)

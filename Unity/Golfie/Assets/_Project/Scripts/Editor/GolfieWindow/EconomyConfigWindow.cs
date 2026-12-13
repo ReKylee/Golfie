@@ -34,7 +34,7 @@ namespace Golfie.Editor.Economy
         private EconomyResources.PullPlan _pull;
         private EconomyResources.Target _target;
         private CancellationTokenSource _operation;
-        private static GUIStyle _heading;
+        private GUIStyle _heading;
 
         [MenuItem("Services/Golfie")]
         private static void Open() => GetWindow<EconomyConfigWindow>("Golfie");
@@ -204,7 +204,7 @@ namespace Golfie.Editor.Economy
                             using (Page(body, "Development"))
                             {
                                 EditorGUILayout.LabelField(EnvironmentName, EditorStyles.boldLabel);
-                                if (GUILayout.Button("Purchase review logs · 7 days", GUILayout.Width(220)))
+                                if (GUILayout.Button("Purchase review logs (7 days)", GUILayout.Width(220)))
                                     OpenDashboard("cloud-code/logs?duration=PT7D&query=body+%7E%3D+%22requires+operator+review%22");
                                 GUILayout.Space(12);
                                 ServiceDiagnostics.Draw(action => RunAsync(_ => action()));
@@ -266,11 +266,11 @@ namespace Golfie.Editor.Economy
                 using var columns = new EditorGUILayout.HorizontalScope();
                 using (new EditorGUILayout.VerticalScope(GUILayout.Width(rect.width * .56f))) DrawFields();
                 GUILayout.Space(20);
-                using (new EditorGUILayout.VerticalScope()) _insights.Draw(_draft.Value, rect.width * .44f - 24);
+                using (new EditorGUILayout.VerticalScope()) _insights.Draw(_draft.Value);
             }
             else
             {
-                _insights.Draw(_draft.Value, rect.width - 18);
+                _insights.Draw(_draft.Value);
                 DrawFields();
             }
             GUILayout.Space(16);

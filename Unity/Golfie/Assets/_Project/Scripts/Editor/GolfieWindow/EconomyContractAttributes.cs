@@ -19,7 +19,8 @@ namespace Golfie.Editor.Economy
             Type element = property.ValueEntry.TypeOfValue.GetElementType();
             if (element?.Namespace != typeof(EconomyDefinition).Namespace || element == typeof(ItemDefinition) || element == typeof(OfferDefinition)) return;
             attributes.Add(new TableListAttribute { AlwaysExpanded = true, DrawScrollView = false, ShowPaging = true,
-                NumberOfItemsPerPage = 12, ShowIndexLabels = element != typeof(RewardDefinition) && element != typeof(ClubTierDefinition) });
+                NumberOfItemsPerPage = 12, ShowIndexLabels = element != typeof(RewardDefinition) &&
+                    element != typeof(ClubTierDefinition) && element != typeof(RankDefinition) });
         }
 
         public override bool CanProcessChildMemberAttributes(InspectorProperty parentProperty, MemberInfo member) =>
@@ -31,6 +32,17 @@ namespace Golfie.Editor.Economy
             Type owner = member.DeclaringType;
             if (owner == typeof(RankDefinition) && member.Name == nameof(RankDefinition.BadgeColor))
                 attributes.Add(new RankColorAttribute());
+            if (owner == typeof(RankDefinition) && member.Name == nameof(RankDefinition.MinimumLevel))
+            {
+                attributes.Add(new HideLabelAttribute());
+                attributes.Add(new TableColumnWidthAttribute(105, false));
+            }
+            if (owner == typeof(CourseDefinition) && member.Name == nameof(CourseDefinition.StickerBits))
+            {
+                attributes.Add(new HideLabelAttribute());
+                attributes.Add(new StickerSlotsAttribute());
+                attributes.Add(new TableColumnWidthAttribute(106));
+            }
             if (owner == typeof(CourseCatalogDefinition) && member.Name == nameof(CourseCatalogDefinition.MapPrefabAddress))
             {
                 attributes.Add(new LabelTextAttribute("Map prefab"));
@@ -72,10 +84,22 @@ namespace Golfie.Editor.Economy
     {
         public override bool CanProcessForProperty(InspectorProperty property) =>
             property.Tree.WeakTargets[0] is EditableValue &&
-            (property.ParentType == typeof(RewardDefinition[]) || property.ParentType == typeof(ClubTierDefinition[]));
+            (property.ParentType == typeof(RewardDefinition[]) || property.ParentType == typeof(ClubTierDefinition[]) ||
+             property.ParentType == typeof(RankDefinition[]));
 
         public override void ProcessMemberProperties(List<InspectorPropertyInfo> members)
         {
+            if (Property.ParentType == typeof(RankDefinition[]) &&
+                Property.Tree.WeakTargets[0] is EditableValue { Value: ProgressionDefinition rules })
+            {
+                members.AddValue("XP", () =>
+                {
+                    var rank = (RankDefinition)Property.ValueEntry.WeakSmartValue;
+                    return rank.MinimumLevel > 0 && rules.Growth > 0 && rules.MaximumRequirement >= rules.InitialRequirement
+                        ? rules.XpAtLevel(rank.MinimumLevel).ToString("N0") : "";
+                }, null, 10, SerializationBackend.None, new DisplayAsStringAttribute(), new TableColumnWidthAttribute(78, false));
+                return;
+            }
             bool day = Property.ParentType == typeof(RewardDefinition[]);
             members.AddValue(day ? "Day" : "Tier", () => (Property.Index + (day ? 1 : 0)).ToString(), null, -1,
                 SerializationBackend.None, new DisplayAsStringAttribute(), new TableColumnWidthAttribute(38, false));

@@ -84,6 +84,11 @@ namespace Golfie.Editor.Economy
             }
             if (plan.Writes.Count == 0) return true;
             CheckSources(plan.SourceText);
+            if (plan.XpTiers != null)
+            {
+                await XpLeaderboard.DeployAsync(plan.XpTiers, target, cancellation);
+                CheckSources(plan.SourceText);
+            }
             await UpdateSettingsAsync(target, id, entries, cancellation);
 
             return await VerifyPublicationAsync(plan, target, cancellation, schemas);

@@ -4,7 +4,6 @@ using System.Linq;
 using Golfie.Contracts;
 using Golfie.Economy;
 using Golfie.Save;
-using UnityEditor.AddressableAssets;
 using UnityEngine;
 using UnityEditor;
 using Newtonsoft.Json.Linq;
@@ -49,6 +48,12 @@ namespace Golfie.Editor.Economy
 
         private void RefreshDesignPreview()
         {
+            if ((_eventDraft ?? _draft)?.Value is CourseCatalogDefinition)
+            {
+                const string key = Domains.ActivePrefix + "wins";
+                var wins = _eventDraft == null ? null : Campaign.Overrides(_event.Variants[_variantIndex])[key];
+                _references.SetStickerSlots((wins ?? _entries[key].Value).Value<int>(nameof(WinDefinition.StickerSlots)));
+            }
             if (_eventDraft?.Value is ShopCatalogDefinition variant)
             {
                 RefreshCatalogReferences(variant, _editingDomain, Campaign.Overrides(_event.Variants[_variantIndex]));
@@ -60,10 +65,10 @@ namespace Golfie.Editor.Economy
             _contentIssues.Clear();
             if (_draft.Value is not ShopCatalogDefinition selected) return;
             RefreshCatalogReferences(selected, _selected);
-            var settings = AddressableAssetSettingsDefaultObject.Settings;
+            var addresses = _references.AddressableEntries;
             foreach (string sku in _itemsBySku.Keys)
             {
-                string issue = EconomyResources.ContentIssue(NativeItem(sku), settings);
+                string issue = EconomyResources.ContentIssue(NativeItem(sku), addresses);
                 if (issue != null) _contentIssues[sku] = issue;
             }
             var grantTargets = _itemsBySku.Keys.ToDictionary(sku => SaveKeys.ItemCount(sku).Name, sku => sku, StringComparer.Ordinal);
@@ -173,7 +178,7 @@ namespace Golfie.Editor.Economy
             }
             if (_experiments.Count == 0)
             {
-                _baseline.Draw(_baselineValue, bounds.width - 32);
+                _baseline.Draw(_baselineValue);
                 EditorGUILayout.HelpBox("No variants for this domain. Compare a draft or create a Game Override in Events.", MessageType.Info);
                 EditorGUILayout.EndScrollView();
                 return;
@@ -189,10 +194,10 @@ namespace Golfie.Editor.Economy
             {
                 using var row = new EditorGUILayout.HorizontalScope();
                 float width = (bounds.width - 56) / 2;
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(width))) _baseline.Draw(_baselineValue, width);
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(width))) _experiment.Draw(_experimentValue, width);
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(width))) _baseline.Draw(_baselineValue);
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(width))) _experiment.Draw(_experimentValue);
             }
-            else _experiment.Draw(_experimentValue, bounds.width - 32);
+            else _experiment.Draw(_experimentValue);
             EditorGUILayout.LabelField(_differences.Length == 0 ? "No changes" : "Changed settings", EditorStyles.boldLabel);
             foreach (string item in _differences) EditorGUILayout.LabelField(item, EditorStyles.wordWrappedLabel);
             EditorGUILayout.EndScrollView();

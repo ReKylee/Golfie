@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Golfie.Courses;
 using Golfie.Services;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -24,16 +25,32 @@ namespace Golfie.Editor.Economy
 
         public static EconomyDefinition LoadDefinition() => Resolve(ReadAll());
 
+        internal static void ValidateLocal() => Resolve(ReadAll(), new PublicationContent());
+
         // Preview scenes let the designer inspect the saved defaults without switching scenes.
-        public static EconomyDefinition ReadBundledDefinition()
+        internal static EconomyDefinition ReadBundledDefinition(bool verifyContent = false)
         {
             var scene = EditorSceneManager.OpenPreviewScene(BootstrapPath);
             try
             {
                 using var serialized = new SerializedObject(FindBootstrap(scene));
-                return (EconomyDefinition)serialized.FindProperty("bundled").boxedValue;
+                var definition = (EconomyDefinition)serialized.FindProperty("bundled").boxedValue;
+                if (verifyContent)
+                {
+                    var content = new PublicationContent(localOnly: true);
+                    RequireHomeMap(definition, content);
+                    content.Validate(definition);
+                }
+                return definition;
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
+        }
+
+        private static void RequireHomeMap(EconomyDefinition definition, PublicationContent content)
+        {
+            if (definition?.CourseCatalogs is not { Length: > 0 } ||
+                CourseNavigation.BundledHome(definition).MapPrefabAddress != content.EmbeddedAddress)
+                throw new InvalidOperationException("The first bundled course catalog in Remote Config key order must use the default map placed in Game.");
         }
 
         internal static EconomyDefinition RebuildDefaults()
@@ -41,7 +58,8 @@ namespace Golfie.Editor.Economy
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Stop Play mode before updating the bundled economy.");
             var entries = ReadAll();
-            var definition = Resolve(entries, new PublicationContent());
+            var content = new PublicationContent(localOnly: true);
+            var definition = Resolve(entries, content);
             var scene = SceneManager.GetSceneByPath(BootstrapPath);
             bool opened = !scene.isLoaded;
             if (opened) scene = EditorSceneManager.OpenScene(BootstrapPath, OpenSceneMode.Additive);
@@ -50,6 +68,7 @@ namespace Golfie.Editor.Economy
             try
             {
                 using var serialized = new SerializedObject(FindBootstrap(scene));
+                RequireHomeMap(definition, content);
                 serialized.FindProperty("bundled").boxedValue = definition;
                 serialized.ApplyModifiedProperties();
                 EditorSceneManager.MarkSceneDirty(scene);
@@ -82,7 +101,7 @@ namespace Golfie.Editor.Economy
             // First-win sales reference courses, so a course change also affects shop validity.
             if (coursesChanged || definition.ShopCatalogs != baseline?.ShopCatalogs)
             {
-                ValidateShop(definition);
+                ValidateShop(definition, content);
                 content?.Validate(definition);
             }
             return definition;

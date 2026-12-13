@@ -13,7 +13,7 @@ The map opens from the device. Unity Authentication signs in anonymously in the 
   [Remote Config], [Keep a version and optional deadline in each domain, ability, course area or shop. A Game Override replaces the value for an audience and time window.],
   [Cloud Code], [Resolve the player's assignment, check eligibility and calculate changes. Only the server can award progress or spend currency.],
   [Cloud Save], [Store protected balances, progress, attempts, authorizations and receipts. The owner can read these records. Trusted services write them.],
-  [Triggers], [Forward online scores to Leaderboards, flag private purchase reviews and call Cloud Code when a scheduled update starts.],
+  [Triggers], [Publish confirmed scores to Leaderboards, flag private purchase reviews and call Cloud Code when a scheduled update starts.],
   [Unity IAP], [Fetch localized prices, open checkout and recover interrupted orders. Confirm delivery after the server records the grant.],
   [LevelPlay], [Request eligible placements. A verified server callback must precede any rewarded grant.],
   [Analytics], [With consent, record assignments and confirmed actions. Keep receipts, access tokens and credentials out of events.],
@@ -45,7 +45,7 @@ A player without a saved account can practise with the included content. Signing
   [Permit unavailable or full], [Keep practice available. Spending, paid abilities, Continues, gifts, ads and checkout require a connection.],
   [Reconnect after a shop sale or a change in another area], [The unrelated change leaves the claim eligible. Check the account, expiry, unused slot and original result.],
   [Course, win or progression rules changed], [Decline affected claims. An expired applicable event or permit also ends eligibility. Explain the result and preserve unresolved evidence.],
-  [Accepted result], [Apply Coins, XP, best stars, stickers and any album reward once. Competitive totals stay unchanged.],
+  [Accepted result], [Apply Coins, XP, best stars, stickers and any album reward once. Publish each changed score once per batch.],
 )
 
 The game estimates deadlines using server time and elapsed time while running. After a restart the device clock can guide presentation only. A new event needs a server assignment. End sales at their known deadlines and preserve owned items. An ongoing online attempt keeps the terms it started with.

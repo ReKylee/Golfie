@@ -94,7 +94,7 @@
 An area owns an ordered list of courses. Each course keeps its ID when the designer rearranges the map. The economy service exposes one assigned `EconomyDefinition`. Catalog lookups point to its existing definitions.
 
 #diagram(462)[
-  #pill(0, 0, 229, 34, blue, "CourseCatalog")
+  #pill(0, 0, 229, 34, blue, "CourseNavigation")
   #down(114, 34, 27, c: blue)
   #pill(257, 0, 229, 34, lilac, "EconomyDefinition")
   #seg(371, 34, 0, 14)
@@ -106,7 +106,7 @@ An area owns an ordered list of courses. Each course keeps its ID when the desig
     at(240, y - 3, circle(radius: 3pt, fill: wire))
   }
   #card(0, 61, 229, 124, blue, "Course area", "CourseCatalogDefinition",
-    [An area owns its ordered course list. Remote Config defines stable IDs, prerequisites, result limits and approval. The native view references those same definitions.])
+    [The first bundled area in Remote Config key order supplies the home map. Navigation selects an area from the installed economy and uses its courses directly.])
   #card(257, 61, 229, 124, mint, "Earnings", "Independent reward versions",
     [A win uses the course thresholds, the assigned win payout and the player's progression rules. A double Coins event changes only the payout data.])
   #card(0, 199, 229, 124, lilac, "Progression", "XP curve and rank thresholds",
@@ -123,7 +123,7 @@ An area owns an ordered list of courses. Each course keeps its ID when the desig
   A weekend override replaces `golfie_wins` with version 2, its payout fields and an end time. The shop and courses keep their versions. The base payout returns when the event ends.
 ])
 #strip(mint, "Bundled defaults", [
-  Generate the initial definition from the same Remote Config resources and serialize it on Bootstrap. Keep published versions immutable while attempts, claims or payments depend on them.
+  Generate the initial definition on Bootstrap from the `.rc` files in `Data/RemoteConfig`. Keep published versions immutable while attempts, claims or payments depend on them.
 ])
 #nav(2)
 
@@ -159,7 +159,7 @@ A batch carries an ID, the expected revision and one online action or up to six 
 #pagebreak()
 == Connections to Unity Gaming Services <deployment>
 
-`GolfieEconomy.ccmu` under `Assets/_Project/Cloud/Economy` defines the native module. Unity 6.7 generates `PlayerEconomyClient` in its own assembly. `Golfie.Contracts` shares types between the module and client. Provider libraries stay on the server.
+`Assets/_Project/Cloud/Code/GolfieEconomy.ccmu` links the server module and the client assembly. Unity 6.7 generates `PlayerEconomyClient`. Both assemblies use `Golfie.Contracts`. Provider libraries stay on the server.
 
 #diagram(477)[
   #at(0, 0, tag("On the player's device", blue))
@@ -228,7 +228,7 @@ Offline rewards and paid orders have separate proofs and retry records. A local 
 ]
 
 #strip(gold, "Gameplay verification remains required", [
-  A server permit bounds the possible award. A claim cannot prove that the ball reached the hole. Keep offline results out of competitive rankings and manual scorecards out of production builds.
+  A server permit limits the number of offline rewards. A claim cannot prove that the ball reached the hole. Accepted claims affect lifetime standings. Keep manual scorecards out of production builds.
 ])
 
 A paid order that cannot be fulfilled stays unconfirmed. The server records the evidence privately. A Cloud Save Trigger gives operators the review reference.

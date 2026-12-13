@@ -34,21 +34,26 @@
 
 The membership card on the level map shows the account title and badge, level and progress toward the next account level (@account-progression).
 
+Use the number pad for age and purchase approval. Settings opens on Sound. Local players see a practice pass. Other players can switch to Member to edit their name or manage an account, and to Privacy to review analytics and advertising choices.
+
 == Launch and reconnect
 
 #table(
   columns: (auto, 1fr),
   [Player state], [On the map],
+  [Under 13], [Show *Local player*. Offer every included hole for practice. After a practice win on the development Scorecard, remember the next hole on this device. After the last hole, suggest Hole 1 again.],
   [First launch offline], [Show the included area. Mark play as practice. Allow access to settings.],
   [Returning offline], [Restore the player's installed economy and confirmed account. Distinguish available offline claims from practice. Show pending results separately from spendable currency.],
   [Signed in], [Use the server response to update affected map nodes and offers. Show an earned daily gift at the next safe point outside a round.],
   [Account recovery], [Keep unsent results on the original device and account. Only confirmed progress travels across devices.],
 )
 
-The game authenticates in the background. A connection returning during a practice round never turns that round into a rewarded attempt. The next eligible round uses the latest installed rules.
+The game signs in players aged 13 and up in the background. A connection returning during a practice round never turns that round into a rewarded attempt. The next eligible round uses the latest installed rules.
 
 == Content changes
 
 Keep the current map and shop usable while preparing an assignment. Display a new catalog only after its cards, prices and required assets are ready. Keep a visible product's artwork when payment is unavailable and disable checkout until the store confirms the price.
 
-Preserve running map animations when an unrelated offer changes. On a confirmed Coin gain, reuse the pooled 3D coins and shared mesh. Turn off the effect camera, light and output when the last coin reaches the wallet.
+Preserve running map animations when an unrelated offer changes. After confirmation, coins fly from the completed
+hole or the stamped daily gift to the wallet. Center the flight when no single source is visible. The game camera
+draws the HUD and the pooled 3D coins. They share one mesh and material. Return coins to the pool as they land.

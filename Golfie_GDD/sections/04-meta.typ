@@ -138,5 +138,6 @@ After the last gift or a missed day, the next claim starts at day 1. Doubling re
 == Leaderboard <leaderboards>
 
 Tap the membership card for the global top 100 or select *Near me* for nearby ranks. The boards track XP, the sum
-of each course's best stars and unique stickers. Only online wins count. The earlier Cloud Save timestamp breaks
-ties. Offline wins can advance the account without moving any ranking.
+of each course's best stars and unique stickers. The XP board shows each player's membership title.
+Cloud Code awards offline wins on reconnect after checking the permit and reward rules.
+The earlier Cloud Save commit breaks ties, including for wins played offline.

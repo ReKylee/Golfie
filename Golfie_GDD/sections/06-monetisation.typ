@@ -51,19 +51,18 @@ one bonus diamond per #coins-per-bonus-diamond base coins. Larger packs give mor
 #table(
   columns: (auto, 1fr, auto),
   [Offer], [Contents], [Price],
-  [Starter Pack], [30 #gem, #fmt(1250) #coin and the Core catalog's common ball skin. Offered once, for 72 hours after level #level-count is first won.], [\$1.99],
-  [Skin bundle], [An Epic ball skin, an Epic club skin and 30 #gem. Offered for 7 days when new skins arrive.], [\$4.99],
+  [Starter Pack], [30 #gem, #fmt(1250) #coin and Core's common ball skin. Once, for 72 hours after the first win on level #level-count.], [\$1.99],
+  [Skin bundle], [Epic ball and club skins plus 30 #gem. Available for 7 days after release.], [\$4.99],
   [Weekend deal], [An Epic skin at 30% off, or a mixed pack with 50% extra coins and the same diamonds], [varies],
   [No Ads], [Removes interstitials and banners for good. Rewarded ads stay.], [\$3.99],
 )
 
-The Starter Pack has an authored offer. The skin bundle, weekend deal and No Ads rows are future designs and are not
-published products. Nothing random is sold. US prices are estimates; Unity IAP supplies the localized store price.
-The Editor's Fake Store cannot grant cloud value. Google Play provisioning and live purchase tests remain pending.
+Of these offers, only the Starter Pack is configured. Contents are fixed. US prices are estimates.
+Unity IAP supplies local prices. The Fake Store grants no cloud value. Google Play tests await setup.
 
 == Price check <price-check>
 
-These totals describe the complete planned skin collection, rather than the smaller current Core catalog.
+Totals cover the full planned skin collection.
 
 #table(
   columns: (1fr, auto),
@@ -85,7 +84,7 @@ a verified server callback. Production callbacks and provider setup remain relea
   [Rewarded], [Result screen after a win], [Level coins doubled], [10 a day],
   [Rewarded], [Daily gift], [Coins or diamond doubled], [1 a day],
   [Rewarded], [Shop], [#T.ad-gem #gem], [1 a day],
-  [Rewarded], [During a level, when the player cannot afford an Undo], [One Undo], [3 a day],
+  [Rewarded], [During play if the player cannot afford Undo], [One Undo], [3 a day],
   [Interstitial], [Between a win and the next level], [None], [8 a day],
   [Banner], [Level map and shop], [None], [],
 )
@@ -100,6 +99,14 @@ Ads and purchases grant zero account XP. No Ads leaves optional rewarded placeme
 
 == Audience and privacy <ads-compliance>
 
-The game targets ages 13 and up. Ask for age neutrally. Under-13s get no personalised ads or advertising ID and
-need parental approval for purchases. Require a certified consent platform before ad requests in the EEA, UK and
-Switzerland. Keep ads off when the required consent is unavailable. Disclose partners and data use in the privacy policy.
+Ask for age once before sign-in, without suggesting an answer. Save only the age group on the device.
+
+- *Under 13.* Practise all included holes and save the next hole locally. No accounts, rewards,
+  spending, rankings, ads or Analytics.
+- *13–17.* Allow cloud saves and account recovery. Keep ads and Analytics off. The family maths
+  prompt before checkout cannot verify parental consent.
+- *18 and up.* Check ad privacy on the map. Show ads where permitted. Players can review
+  privacy choices in Settings. Analytics needs its own opt-in and can be turned off offline.
+
+Google UMP shows required forms. LevelPlay needs permission for device storage where applicable.
+Personalisation follows each player's choices. Disclose partners and data use in the privacy policy.

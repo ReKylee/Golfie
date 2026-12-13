@@ -2,15 +2,15 @@
 
 The development target is **development-next** (`9e05e5a7-8e42-44db-8757-402e8df10330`) in project `e2a0973f-0e92-4ae4-b9a7-a3ddcad4a02f`. Verify both identifiers before writing. Use disposable accounts. Keep production and project-wide Authentication identities intact. Before retiring another environment, preserve unresolved payment and review records. Analytics deletion follows [Unity's separate process](https://docs.unity.com/en-us/analytics/game-data-deletion).
 
-[GolfieEconomy.ccmu](Economy/GolfieEconomy.ccmu) links the server [module](Economy/Cloud), its [generated client](Economy/Client) and [shared contracts](../Scripts/Contracts). Unity **6000.7.0f1** and Cloud Code **3.2.0** compile them in the Editor. Keep C# 9 and .NET Standard 2.1 compatibility. Server dependencies stay out of the player. [Provider assembly versions and licences](Economy/Cloud/Plugins/README.md) and [IL2CPP preservation](../Scripts/Services/link.xml) are in the project.
+[GolfieEconomy.ccmu](Code/GolfieEconomy.ccmu) links the [server module](Code/Server) and its [generated client](Code/Client). Both use the [shared contracts](../Scripts/Contracts). Unity **6000.7.0f1** and Cloud Code **3.2.0** compile them in the Editor. Keep C# 9 and .NET Standard 2.1 compatibility. Server dependencies stay out of the player. See [provider assembly versions and licences](Code/Server/Plugins/README.md) and [IL2CPP preservation](../Scripts/Services/link.xml).
 
 ## Provision an environment
 
-1. Sign in with Unity Hub and select the intended environment in **Services > Deployment**. Check its ID in **Services > Golfie** before each publication. Run affected Edit Mode tests in `GolfieEconomy.Tests` and the corresponding client fixtures.
+1. Sign in with Unity Hub and select the intended environment in **Services > Deployment**. Check its ID in **Services > Golfie** before each publication. Run affected Edit Mode tests in [`GolfieEconomy.Tests`](Code/Tests) and the corresponding client fixtures.
 2. Deploy [GolfieAccess.ac](GolfieAccess.ac) and provision the indexes below **before the first account or report**. Deny player writes to Cloud Save and Leaderboards. Verify that a player token cannot invoke operator or callback endpoints, write a wallet or access another player's scope.
-3. Create the descending Best Score boards [online_xp](online_xp.lb), [online_stars](online_stars.lb) and [online_stickers](online_stickers.lb). Register the [Analytics events](#analytics) in the same environment. Configure Unity Player Accounts for linking and recovery.
+3. Deploy the descending Best Score boards [xp](Leaderboards/xp.lb), [stars](Leaderboards/stars.lb) and [stickers](Leaderboards/stickers.lb) without buckets or resets. Register the [Analytics events](#analytics) in the same environment. Configure Unity Player Accounts for linking and recovery.
 4. Register Templates and prepare the domains using the [configuration workflow](#configuration-workflow). Keep the new environment isolated until the module, assets and configuration agree.
-5. Deploy [GolfieEconomy.ccmu](Economy/GolfieEconomy.ccmu) through **Services > Deployment**. Check the deployed module name, revision and function list. Activate the reviewed configuration. Deploy [CompetitiveScores.tr](CompetitiveScores.tr), [GooglePurchaseReviews.tr](GooglePurchaseReviews.tr) and [AssignmentChanged.tr](AssignmentChanged.tr) to that same environment and verify actual delivery. Deploy intended Game Overrides last.
+5. Deploy [GolfieEconomy.ccmu](Code/GolfieEconomy.ccmu) through **Services > Deployment**. Check the deployed module name, revision and function list. Activate the reviewed configuration. Use the UGS CLI for [CompetitiveScores.tr](Triggers/CompetitiveScores.tr), [GooglePurchaseReviews.tr](Triggers/GooglePurchaseReviews.tr) and [AssignmentChanged.tr](Triggers/AssignmentChanged.tr) in the same environment and verify delivery. Deploy intended Game Overrides last.
 6. Run the [release checks](#release-checks) on the selected environment. Check a clean offline launch and reconnect with a disposable account before opening the environment to testers.
 
 Use the [Cloud Save indexes](https://docs.unity.com/en-us/cloud-save/concepts/queries) for a protected account lookup and private operator queue. Create missing indexes only. With the UGS CLI signed in, run from this directory in PowerShell.
@@ -21,9 +21,11 @@ ugs cloud-save data index player create --visibility protected --body ./Indexes/
 ugs cloud-save data index custom create --visibility private --body ./Indexes/PurchaseReviews.json @target
 ```
 
+For step 5, run `ugs deploy ./Triggers --dry-run @target` from this directory. Check the three trigger names and the target before publishing with `ugs deploy ./Triggers @target`. The installed Deployment window discovers the module, access policy, leaderboards, IAP listings and Remote Config files. The CLI discovers the trigger files.
+
 ## Configuration workflow
 
-[Remote Config resources](Economy) are the source for the bundled defaults and LiveOps changes. Each active domain has one stable JSON key. The value holds a positive integer `Version`, an optional UTC expiry `EndsAt` in Unix seconds and the actual domain fields. For example, a new payout updates `golfie_wins` with a new version and the revised payouts. Other domains keep their values. Never reuse a version for different terms.
+The `.rc` files in [Data/RemoteConfig](../Data/RemoteConfig) supply the bundled defaults and live settings. Each active domain has one stable JSON key. The value holds a positive integer `Version`, an optional UTC expiry `EndsAt` in Unix seconds and the domain fields. For example, a payout change updates [golfie_wins.rc](../Data/RemoteConfig/golfie_wins.rc) with a new version and the revised payouts. Other domains keep their values. Never reuse a version for different terms.
 
 | Domain | Active JSON key | [Template](Schemas) |
 | --- | --- | --- |
@@ -37,17 +39,21 @@ ugs cloud-save data index custom create --visibility private --body ./Indexes/Pu
 | Shop | `golfie_shop_<id>` | ShopCatalog |
 | Ad placements | `golfie_advertising` | Advertising |
 
-In **Services > Golfie**, compare local, bundled and deployed definitions. Preview pulls before replacing files. Advance the version of a changed domain and run **Validate local**. Make sure all prerequisite courses, granted items, listings and native assets exist in every intended combination. Keep course IDs independent of map position. Each item owns one uSKU and uses it as its Addressables address. Offers can reuse another shop's item.
+The first course area in the bundle, sorted by Remote Config key, supplies the home map for a fresh install. Check that order before shipping a new area. A temporary assignment can sort earlier without moving home. Keep the home area in every assignment.
+
+In **Services > Golfie**, compare local, bundled and deployed definitions. Preview pulls before replacing files. Advance the version of a changed domain and run **Validate local**. Make sure all prerequisite courses, granted items, listings and native assets exist in every intended combination. Keep course IDs independent of map position. Each [item asset](../Data/Items) uses its uSKU as its Addressables address. Offers can reuse another shop's item.
 
 - Each file follows the [Remote Config file format](https://docs.unity.com/en-us/remote-config/remote-config-files). The Draft 7 schema under [Schemas](Schemas) governs the JSON value. A single [Unity Template](https://docs.unity.com/en-us/remote-config/templates) can serve several keys of the same type.
 - In **Schemas**, choose **Compare templates**, then **Create missing**. **Bind Templates** associates the keys with their schemas. Choose **Verify latest** to check the result. The [Admin API](https://docs.unity.com/en-us/oas-remote-config-admin/1.0.0) uses the signed-in Editor account. That account needs permission to edit Remote Config in the selected environment.
 - Under **Deployment**, use **Compare for publication** to inspect active changes and retained versions. An archive key such as `archive_wins_v1` preserves earlier terms for outstanding operations. Base publication leaves saved event drafts alone.
 - Use **Publish and activate** to write the reviewed domains and archives together once the templates match. Compare again and run **Verify templates** after publication. Avoid bulk replacements that strip Template bindings or overwrite unrelated settings. For a rollback, open **Version history**, review the exact archived version and compare it with the live assignment before publishing.
-- **Update bundled defaults** serializes the intended selection directly into the Bootstrap scene. Review that scene change before building. Never bundle a player-specific experiment.
+- **Update bundled defaults** checks the starting map, local Addressables and Content Directories before saving the definitions to Bootstrap. Android release builds check the saved references again. Keep remote-only content and player-specific experiments out of the bundle.
 
 ### Timed events
 
-Use [Game Overrides](https://docs.unity.com/en-us/game-overrides/get-started) to target a schedule, audience and rollout. Override the full JSON for each affected key. Use a distinct version and set its `EndsAt` from the campaign schedule. Separate domains can overlap. Publish base edits in **Deployment**. In **Events**, save the campaign and choose **Deploy**. Review the target, schedule, rollout and retained versions. Golfie saves the draft in Unity’s `.ugo` format. **Events > Deploy** writes missing archives, includes each key’s Template ID in the [Remote Config Admin API](https://docs.unity.com/en-us/oas-remote-config-admin/1.0.0) request and verifies Unity’s response. Deploy campaigns from this window. Publishing a bare `.ugo` can omit Template IDs even when the base keys have bindings. A stale readback can be checked again without repeating the write. Other drafts stay local. Review overlaps and set priorities in Unity Dashboard. Unity resolves priority per key.
+Use [Game Overrides](https://docs.unity.com/en-us/game-overrides/get-started) to target a schedule, audience and rollout. Override the full JSON for each affected key and assign a distinct version. Separate domains can overlap. Publish base edits in **Deployment**.
+
+**Events > Save** sets `EndsAt` from the campaign schedule and writes a local `.ugo` draft under `Data/Events`. Review the target, schedule, rollout and retained versions. **Events > Deploy** writes missing archives, includes each key's Template ID in the [Remote Config Admin API](https://docs.unity.com/en-us/oas-remote-config-admin/1.0.0) request and verifies Unity's response. Publishing a bare `.ugo` can omit Template IDs even when the base keys have bindings. A stale readback can be checked again without repeating the write. Other drafts stay local. Review overlaps and set priorities in Unity Dashboard. Unity resolves priority per key.
 
 Remote Config assigns the JSON for the authenticated player and environment. Use dates, rollout percentage and audiences available to that identity. Cloud Code supplies the authenticated player ID as `user.customUserId`. For a player-specific JEXL condition, use **All** to clear audience restrictions. Unity receives an empty audience list. A blank field preserves existing audience IDs when updating an override. The service request supplies no device or app attributes. Advance versions through the reviewed workflow. Editing a published value in place would make two installations disagree about the same version.
 
@@ -69,7 +75,7 @@ flowchart TD
     M -->|revision checked batch| S[Protected Cloud Save]
     M -->|confirmed changes and missing definitions| L[Account installation]
     L -->|adopt after commit| U[Map and shop]
-    S -->|changed online total| T[Unity Trigger]
+    S -->|changed XP, stars or sticker mask| T[Unity Trigger]
     T -->|absolute best score| B[Leaderboards]
 ```
 
@@ -79,13 +85,30 @@ flowchart TD
 
 On the device, immutable resources are shared within the project and environment. Keep each player's selected versions, confirmed progress and queued commands separate. Prepare assets and write missing versions before committing the account selection. A failed install leaves the prior complete selection in place. An unchanged selection needs no definition rewrite. An app update can reuse a bundled version by immutable key. Retain versions referenced by other accounts and unresolved work.
 
-First launch offline permits practice. A returning player can queue up to six wins on a seven-day permit. The permit retains only course area, win reward and progression versions and their applicable deadlines. Cloud Code checks ownership, expiry, slot and course eligibility. Each win depends on its own area, win rewards and progression. A shop update alone cannot invalidate a win. Pending claims cannot pay for purchases or unlock courses. Only online results update the competitive totals. The device clock supplies estimates only.
+First launch offline permits practice. A returning player can queue up to six wins on a seven-day permit. The permit retains only course area, win reward and progression versions and their applicable deadlines. Cloud Code checks ownership, expiry, slot and course eligibility. Each win depends on its own area, win rewards and progression. A shop update alone cannot invalidate a win. Pending claims cannot pay for purchases, unlock courses or affect standings. Online wins and approved offline wins use the same rewards. The device clock supplies estimates only.
 
-[Cloud Save key-saved events](https://docs.unity.com/en-us/triggers/manage-events/supported-ugs-events) include values smaller than 128 bytes. Each changed protected score is a small absolute number. `PublishScore` sends the total to a Best Score board with a fractional tie-breaker derived from the saved timestamp. An earlier commit sorts ahead when the fractions are distinguishable. The UI shows the integer points. Duplicate or out-of-order deliveries cannot add points. The client requests the global top 100 or the ranks around the player on demand.
+### Lifetime standings
+
+Tune the three boards through their source data in **Services > Golfie**. Each approved win, including one settled after reconnecting, commits the affected protected values in the same Cloud Save batch as course progress. The [score trigger](Triggers/CompetitiveScores.tr) publishes only changed totals.
+
+| Goal | Where to edit | What changes |
+| --- | --- | --- |
+| Change levels or promotions | **Economy > Progression and XP tiers** | Set the starting cost, growth and cap. Give each rank a stable ID, title, badge color and first level. The XP column calculates the cutoff. Enter total XP in the preview to check the membership card. |
+| Change XP earnings or album rewards | **Economy > Win rewards and sticker album** | Tune XP per win, extra star, first clear and new sticker. Set the album capacity and page rewards here. Replays can earn XP again. |
+| Add a hole or change star difficulty | **Courses** | Choose the area, add the course with its own stable ID and prerequisite, set moves and star thresholds, then approve it when its content is ready. The stars board adds only improvements over each course's previous best. |
+| Add stickers | **Courses > Stickers** | Select unused album slots on the course. The board counts distinct owned slots. Replacing artwork keeps its slot. Retiring a course preserves earned stars and stickers. |
+
+Advance the version of each edited resource before saving. Saving [progression](../Data/RemoteConfig/golfie_progression.rc) generates [xp.lb](Leaderboards/xp.lb). **Deployment > Compare for publication** and **Publish and activate** update and verify the XP board as needed before activating progression. Keep tier IDs and cutoffs global. Game Overrides can change XP earnings through win rewards. The card uses the same progression locally before the first score arrives. The [stars](Leaderboards/stars.lb) and [stickers](Leaderboards/stickers.lb) boards have no tiers and need no edits when adding content.
+
+Unity may deliver a score event more than once or out of order. Each submission uses the absolute total and the Cloud Save commit time. Best Score preserves the highest result. Correcting a score downward requires an operator to correct the leaderboard entry too.
+
+[Cloud Save key-saved events](https://docs.unity.com/en-us/triggers/manage-events/supported-ugs-events) include values smaller than 128 bytes. Each protected score is a small absolute number. `PublishScore` submits that total to a Best Score board. Retries cannot add points. The fractional part of the score sorts earlier commits first. The entry metadata preserves the full UTC commit time when two fractions round to the same number.
+
+The client requests the global top 100 or the ranks around the player on demand. One extra entry at each open edge detects ties across pages. Only a tie that crosses an edge requires another request. The client orders equal scores by commit time, keeps Unity's order for exact timestamp ties and shows integer points.
 
 ## Request budget
 
-These counts describe the intended successful paths in [PlayerEconomy](Economy/Cloud/PlayerEconomy.cs) and [purchases](Economy/Cloud/Purchasing/PlayerEconomy.Purchases.cs). Count each [Cloud Save API call](https://discussions.unity.com/t/cloud-save-pricing-905056/905056) once, including any extra refresh. Exclude token exchange, provider calls, retries and operational reports. A changed score adds its own row.
+These counts describe the intended successful paths in [PlayerEconomy](Code/Server/PlayerEconomy.cs) and [purchases](Code/Server/Purchasing/PlayerEconomy.Purchases.cs). Count each [Cloud Save API call](https://discussions.unity.com/t/cloud-save-pricing-905056/905056) once, including any extra refresh. Exclude token exchange, provider calls, retries and operational reports. A changed score adds its own row.
 
 | Operation | Cloud Code calls | Cloud Save reads | Cloud Save writes |
 | --- | ---: | ---: | ---: |
@@ -100,7 +123,17 @@ These counts describe the intended successful paths in [PlayerEconomy](Economy/C
 | Replay an already granted receipt | 1 | 1 | 0 |
 | Offline startup, practice, individual shots or unchanged UI | 0 | 0 | 0 |
 
-[Batch compatible actions](https://docs.unity.com/en-us/services/solutions/command-batching). Keep protected writes within the [20-item batch limit](https://docs.unity.com/en-us/oas-cloud-save/1.0.0). An uncertain transaction, cross-device change, deferred order or missed push may require another authenticated session. All six wins from a permit fit in one authenticated batch. `SaveKeys.Progress` groups balances, grants and stars in one protected entry. The score Trigger also writes once to Leaderboards.
+[Batch compatible actions](https://docs.unity.com/en-us/services/solutions/command-batching). Keep protected writes within the [20-item batch limit](https://docs.unity.com/en-us/oas-cloud-save/1.0.0). An uncertain transaction, cross-device change, deferred order or missed push may require another authenticated session. All six wins from a permit fit in one authenticated batch. `SaveKeys.Progress` groups balances, grants and per-course bests in one protected entry. Each changed score adds one Trigger invocation and one Leaderboards write per batch before retries, at most three of each. The publisher reads the value from the event.
+
+### Measured development usage
+
+Unity Dashboard's **Cost and usage** export for Golfie / `development-next` on 13 December 2026 at 15:40 UTC reported 34.95618 seconds of Cloud Code compute and 4.3120235 × 10⁻⁷ average monthly GiB of Cloud Save storage. Both subtotals were $0.00. The export covered 6–13 December UTC, with usage only on the 13th. Reporting can lag by 24 hours. The storage figure measures usage over time, so it cannot tell us how large a player's save is.
+
+The export contained no rows for invocation counts, total egress or Cloud Save reads and writes. Check [Service usage](https://docs.unity.com/en-us/services/pricing-and-billing) for organization totals. Store and ad provider charges require separate reports.
+
+On 13 December 2026 from 03:00 to 04:00 UTC, the [Trigger logs](https://docs.unity.com/en-us/cloud-code/triggers/tutorials/define-triggers/unity-dashboard) in `development-next` recorded 12 score updates, two assignment announcements and one simulated purchase review. Each source event ID had one dispatch and one HTTP 200 response. There were no repeated dispatches or dead-letter entries. The 15 logged response bodies totaled 225 UTF-8 bytes.
+
+Median dispatch-to-response time was 104 ms. The purchase review took 11.615 seconds. These timings include transport. The simulated review involved no store transaction.
 
 ### Illustrative monthly overage
 
@@ -120,7 +153,7 @@ The modeled overage is **$1.30 per month**. Three changed scores per win increas
 
 These estimates assume the full organization allowances are available. [UGS pricing](https://unity.com/products/gaming-services/pricing) lists Authentication, Remote Config and Leaderboards as free. Cloud Save storage beyond 5 GiB costs $0.50 per GiB. Analytics includes 50,000 monthly active users with applicable event and query limits. Storage, Analytics overages, CCD, provider and gateway costs are outside the model. Compare real [module billing](https://docs.unity.com/en-us/cloud-code/3.1.0/modules/reference/cost), warm-up time, response sizes and retries in the target organization.
 
-For a separate bandwidth comparison, 300,000 full 8 KiB session responses total 2.29 GiB. At 512 bytes for unchanged responses the total would be 0.14 GiB. The potential 2.15 GiB saving applies to the device response path only. Do not subtract it again from the 1 KiB model.
+At revision `a1b7c38`, serializing the ten published domains locally with [the session serializer](Code/Server/RulesResolver.Serialization.cs) produced 8,450 UTF-8 bytes for `SessionInfo.Resources`. The shop catalog alone took 3,923 bytes. A fully installed assignment took 2 bytes (`{}`). For 300,000 unchanged sessions, caching avoids 2.36 GiB of resource JSON compared with resending every domain. This comparison excludes the rest of the response and is separate from the 1 KiB model.
 
 ## Provider setup
 
@@ -137,9 +170,15 @@ Configure the Play Console app and upload a signed AAB to an internal test track
 
 ### Purchase lifecycle
 
-Publish the [native Unity IAP listings](../Data/Shop/Listings) and matching one-time Google products. Confirm the Remote Catalog listing ID, uSKU, native product and localized quote before checkout. The Editor [Fake Store](https://docs.unity.com/en-us/iap/stores) provides a preview only.
+In **Shop**, choose **Inspect listing** to open the offer's [Unity IAP listing](../Data/IAP). The filename [starter_pack.ucat](../Data/IAP/starter_pack.ucat) supplies the native ID `catalog/starter_pack`. The offer uses `starter_pack` as its listing ID and `com.theclub.golfie.starter.pack` as the product uSKU. Each Google Play product must match its uSKU.
+
+In **Deployment**, choose **Compare for publication**, then **Compare IAP listings**. Review the environment and changed listings before confirming deployment. The window uses Unity's [Remote Catalog](https://docs.unity.com/en-us/iap/payment-providers/configure-remote-catalog) and reads back the deployed values. A shop or shop override goes through the same check before activation. A conflicting uSKU or product type requires a new listing ID. Unity IAP deployment and Remote Config activation are separate operations. A successful listing deployment remains in place if activation fails.
+
+Publish matching one-time products in Play Console. Confirm the listing, uSKU, native product and localized quote before checkout. The Editor [Fake Store](https://docs.unity.com/en-us/iap/stores) provides a preview only.
 
 `PreparePurchase` authorizes one account and flow for up to 15 minutes, capped by applicable sale terms. `RedeemPurchase` checks the durable receipt, verifies the Google purchase and matches the account, flow and product. The Google profile ID combines the flow ID and a server-issued nonce. Verify [order creation](https://developers.google.com/android-publisher/api-ref/rest/v3/orders) during the authorized window unless that pending token was already bound while authorization was valid. A deferred payment can complete after the window. Never grant or acknowledge a pending payment.
+
+Before Google Play opens, the player's checkpoint records the request ID, expiry and accepted shop versions. The device keeps those catalogs across app updates until native confirmation or cancellation. After a successful [purchase history fetch](https://docs.unity.com/en-us/iap/restore-purchases), cleanup releases expired checkouts with no open order. Pending and deferred payments keep their catalogs. Local cleanup never revokes server authorization.
 
 Commit the grant and receipt with the revision and consumed authorization. [Confirm the native order](https://docs.unity.com/en-us/iap/purchases) only after durable fulfillment. A lost response must use the original flow and provider token. Keep unresolved evidence across restarts and account switches. Monitor the shared [5 MiB and 2,000-key protected limits](https://docs.unity.com/en-us/cloud-save/concepts/player-data). Deleting old receipts removes protection against replays.
 
@@ -155,13 +194,19 @@ For production, configure [real-time developer notifications](https://developer.
 
 ### LevelPlay
 
-Publish the [Google privacy messages](https://developers.google.com/admob/android/privacy) and configure the mediation partners. Resolve the Android dependencies, including UMP, with External Dependency Manager. Set `GOLFIE_UMP_APP_ID` for the build and supply the Android app key and placement IDs. Adults can opt in and review their advertising choices independently of Analytics. The app checks consent before requesting ads. Switching accounts after LevelPlay initializes requires a restart before ads can resume. Apply the age and privacy requirements in the [GDD](../../../../../Golfie_GDD/Golfie_GDD.pdf). Treat previews as presentation only. The server authorizes eligible requests through `PrepareAd`.
+Publish the [Google privacy messages](https://developers.google.com/admob/android/privacy) and include ironSource and the enabled mediation partners. Resolve the Android dependencies, including UMP, with External Dependency Manager. Set `GOLFIE_UMP_APP_ID` for the build. Fill in the LevelPlay Android app key and ad unit IDs on Bootstrap. The checked-in scene leaves these blank.
+
+For an online adult, the first clear menu starts a UMP update. UMP displays any required form. Golfie waits for permission to request ads and checks [device storage consent](https://docs.unity.com/en-us/grow/is-ads/legal-resources/ironsource-gdpr-compliance) before starting LevelPlay. Google's limited-ad mode alone cannot authorize LevelPlay. The [SDK reads UMP choices](https://docs.unity.com/en-us/grow/levelplay/sdk/unity/regulation-advanced-settings) for supported networks. Keep vendor choices intact. Never infer permission to personalise ads from an age group, Analytics consent or a successful ad request.
+
+**Settings > Privacy** offers the provider form when available and a separate sale and sharing preference. Changing choices discards loaded ads. Switching accounts after LevelPlay starts requires a restart before ads can resume. Check acceptance, storage refusal, personalisation refusal, withdrawal and reconnection on a configured test device. The No Ads entitlement suppresses banners and interstitials while leaving rewarded placements optional. The current catalog has no No Ads product. The server authorizes eligible full-screen requests through `PrepareAd`. Previews grant no value.
 
 For rewards, configure a trusted HTTPS receiver for [LevelPlay server callbacks](https://docs.unity.com/en-us/grow/levelplay/platform/settings/server-to-server-callback). Verify provider authentication and match the event to the player and ticket. Invoke service-only `ConfirmLevelPlayReward` with the player ID, placement, ticket ID and provider event ID. Never let a client callback submit the grant. A successful grant can notify a connected player through Cloud Code push. Reopen the authenticated session on reconnect if a notification was missed.
 
 ## Analytics
 
-Start with Analytics consent denied. Allow opt-in, withdrawal and a player deletion request in Settings. Create and enable these [custom event schemas](https://docs.unity.com/en-us/analytics/events/custom-event) in Event Manager. Every event includes string fields `assignmentId` and `configAssignmentHash`.
+The game denies both Unity Developer Data intents before UGS starts. Only an authenticated adult can opt in to Analytics. A saved choice belongs to one player in one environment. Players can withdraw it offline. Connected players can request Analytics deletion even when collection is off. Both Android build profiles disable [engine diagnostics](https://docs.unity.com/en-us/cloud/developer-data/configure-diagnostics-editor), which operate independently of the in-game consent controls.
+
+Create and enable these [custom event schemas](https://docs.unity.com/en-us/analytics/events/custom-event) in Event Manager. Every event includes string fields `assignmentId` and `configAssignmentHash`.
 
 | Event | Additional strings | Integers | Booleans |
 | --- | --- | --- | --- |
@@ -169,21 +214,29 @@ Start with Analytics consent denied. Allow opt-in, withdrawal and a player delet
 | `golfie_economy_action` | `commandId`, `commandKind`, `abilityId`, `course`, `catalogListingId`, `uSku` | `coinsDelta`, `diamondsDelta`, `xpEarned`, `stars`, `newStickers`, `tier` | `firstClear`, `offline` |
 | `golfie_interaction` | `interactionType`, `catalogListingId`, `uSku`, `placement` | None | None |
 
-Use `commandId` to deduplicate confirmed actions within an account. Keep pending results, raw tokens, credentials and receipt contents out of events. Let Unity record automatic session and purchase revenue events. Check Event Browser with a consenting test account and verify withdrawal separately.
+Use `commandId` to deduplicate confirmed actions within an account. With Analytics enabled, the device saves the pending currency ad ticket. The next session resolves that ticket against the protected provider ledger in the existing Cloud Save read. The client retires the ticket with the checkpoint and reports a confirmed grant against its original assignment only while consent is active. A display event alone carries no grant.
+
+Keep pending results, raw tokens, credentials and receipts out of events. Let Unity record automatic session and purchase revenue events. Check Event Browser with a consenting test account and verify withdrawal separately.
 
 ## Development verification
 
-On 13 December 2026, the signed-in Editor read back all ten settings and their nine Templates in **development-next**. The values and schemas matched the project. The live checks covered protected writes, blocked player requests, session recovery, offline settlement, simultaneous player-targeted overrides, a scheduled project message and the three leaderboard updates. Unity rejected a deliberately invalid Template-bound override. The temporary campaigns were removed.
+On 13 December 2026, the signed-in Editor read back all ten settings and their nine Templates in **development-next**. Both Cloud Save indexes were ready. The live checks covered protected writes, blocked player requests, session recovery, offline settlement, simultaneous player-targeted overrides and a scheduled project message. Unity rejected a deliberately invalid Template-bound override. The temporary campaigns were removed.
 
-A disposable private review record produced a Cloud Code error with the same reference through `google-purchase-review`. The test record was removed. This exercises notification delivery independently of payment verification. The three Analytics event schemas were enabled and checked against the client fields. The device test kept Analytics off.
+The next deployment bound the progression v2 Template and installed the lifetime boards, Cloud Code and score trigger. In Unity Play Mode, a disposable player queued a win with zero confirmed XP, stars and stickers. After reconnecting, the win matched a second player's online result on all three boards with 120 XP, one star and two stickers. The membership card showed Junior Member at level 2 with 20 of 150 XP earned toward level 3. The deployed promotion cutoffs matched the local rules. The fixture removed the test scores and accounts.
+
+A disposable private review record produced a Cloud Code error with the same reference through `google-purchase-review`. The test record was removed. This exercises notification delivery independently of payment verification. All eight published IAP listings matched their local assets. A disposable player could reserve an ad, but Access Control denied a direct reward callback and the balance stayed unchanged.
+
+Unity's Event Browser accepted all three synthetic events using the Analytics 6.3 payload format. A first probe that supplied an explicit event version failed schema lookup. The device test kept Analytics off, so the schema check does not cover collection from a consenting device. With the under-13 profile active, the Editor opened the map and local Settings with no player ID and UGS uninitialized.
 
 ## Release checks
+
+Before distribution, review [Google Play audience settings](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en) and the [regional protections](https://developer.android.com/distribute/age-appropriate-experiences/regional-protections) for the chosen markets. The development age bands assume online play from 13. Where [Unity Authentication](https://docs.unity.com/en-us/authentication/privacy-and-consent/overview) requires verified parental consent, keep affected players local unless verification is available. The in-game arithmetic prompt only adds a step before checkout. Add the game's own terms and privacy links to Unity Player Accounts before release.
 
 Run the explicit live fixtures only in **development-next** with the signed-in Editor. The disposable accounts need separate [Authentication and Cloud Save cleanup](https://docs.unity.com/en-us/authentication/privacy-and-consent/overview). The Editor needs permission to remove their protected items and leaderboard rows. The override fixture also creates short-lived, player-targeted campaigns and a one-time project notification.
 
 - Test account linking and recovery, access denials, stale revisions and a lost response. Confirm that retries preserve the original operation and never double the grant.
 - Install a changed domain, terminate the game and relaunch offline. Check two accounts, an interrupted update and a rollback. Reconnect after both relevant and unrelated rule changes. Verify that an expired event cannot authorize spending.
 - Check actual Template enforcement, scheduled assignments and overlapping Game Overrides in the target environment. Compare selected versions with the bundled defaults.
-- Verify online-only rankings, repeated and delayed score deliveries, ties and private review notifications. Check that operators can locate evidence without exposing receipts to players.
+- Verify approved offline and online rankings, XP tier boundaries, repeated and delayed score deliveries, ties and private review notifications. Check that operators can locate evidence without exposing receipts to players.
 - Test a [Play-distributed purchase](https://developer.android.com/google/play/billing/test), deferred settlement across expiry and restart, interruption before acknowledgment, duplicate delivery, refund and an invalid proof. Verify LevelPlay callback authentication, replay protection, consent and limits before enabling rewards.
 - Audit the release build for production identity, release signing, excluded tools and simulated providers. Profile a representative Android device against the GDD targets. [Earlier device results](../../../../../PERFORMANCE.md) apply to the builds named there.

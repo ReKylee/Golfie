@@ -383,13 +383,13 @@ namespace Golfie.UI.Tests
             var events = SceneManager.GetSceneByName("Game").GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<EventSystem>()).Single();
             var home = Object.FindAnyObjectByType<HomeScreen>();
-            var iris = Field<Image>(home, "iris");
+            var iris = Field<Image>(home.GetComponent<MapTransition>(), "iris");
             float deadline = Time.realtimeSinceStartup + 5f;
             while ((!home.IsReady || iris.gameObject.activeInHierarchy) && Time.realtimeSinceStartup < deadline)
                 yield return null;
             Assert.That(home.IsReady, Is.True, "Home must finish its intro before the shop receives input.");
             Assert.That(iris.gameObject.activeInHierarchy, Is.False, "The intro overlay must finish naturally.");
-            var wallet = Field<RectTransform>(home, "topBar").GetComponentsInChildren<CurrencyLabel>();
+            var wallet = Field<RectTransform>(home.GetComponent<MapTransition>(), "topBar").GetComponentsInChildren<CurrencyLabel>();
             shop.Open();
             shop.SelectCategory(ShopCategory.Packs);
             yield return WaitForCoinPack(shop);
@@ -410,6 +410,9 @@ namespace Golfie.UI.Tests
             var details = Field<ShopContentsPopup>(shop, "contentsPopup");
             ClickThroughRaycast(events, Field<Button>(row, "details"));
             Assert.That(details.isActiveAndEnabled, Is.True);
+            Save.Confirm((SaveKeys.GiftDay, 1));
+            Save.PendingGift = new CommandResult { Status = CommandStatus.Applied };
+            Save.SetOnline(true);
             yield return new WaitForSecondsRealtime(0.7f);
 
             var contentsClose = details.transform.Find("Safe area/Panel/Close").GetComponent<Button>();
@@ -419,12 +422,16 @@ namespace Golfie.UI.Tests
             Assert.That(details.gameObject.activeSelf, Is.False,
                 "The contents close control must receive a pointer click and finish its close animation.");
             Assert.That(shop.isActiveAndEnabled, Is.True, "Closing contents must leave the shop open.");
+            Assert.That(Save.PendingGift, Is.Not.Null, "The shop still owns the screen.");
 
             ClickThroughRaycast(events, shopClose);
             deadline = Time.realtimeSinceStartup + 3f;
             while (shop.gameObject.activeSelf && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(shop.gameObject.activeSelf, Is.False,
                 "The shop close control must receive a pointer click and finish its close animation.");
+            Canvas.ForceUpdateCanvases();
+            Assert.That(Save.PendingGift, Is.Null);
+            Assert.That(home.GetComponentInChildren<DailyRewardPopup>(true).isActiveAndEnabled, Is.True);
         }
 
         private static Rect ScreenBounds(RectTransform rect)

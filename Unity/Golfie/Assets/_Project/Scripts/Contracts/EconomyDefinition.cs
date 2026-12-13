@@ -36,7 +36,6 @@ namespace Golfie.Contracts
     public sealed class CourseDefinition
     {
         public string Id;
-        [NonSerialized] internal string AreaId;
         public string PreviousId = string.Empty;
         public bool Approved;
         public int MoveLimit;

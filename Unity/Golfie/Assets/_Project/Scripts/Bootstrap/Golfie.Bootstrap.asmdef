@@ -4,7 +4,6 @@
   "references": [
     "Golfie.Contracts",
     "Golfie.UI",
-    "Golfie.Courses",
     "Golfie.Services",
     "Golfie.Services.Accounts",
     "Golfie.Services.Settings",

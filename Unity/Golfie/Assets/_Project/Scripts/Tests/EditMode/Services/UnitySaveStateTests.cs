@@ -342,7 +342,7 @@ namespace Golfie.Save.Tests
         private async Task<UnitySaveService> RestoreAsync()
         {
             _content?.Dispose();
-            _content = new AddressableContent<Golfie.UI.CourseMap>(_bundle, _bundle.CourseCatalogs[0].Id);
+            _content = new AddressableContent(_bundle, Golfie.UI.CourseMap.ValidatePrefab);
             var save = new UnitySaveService(_directory, Environment, Project, _bundle, new PlayIntegrity(0), _content);
             await save.AttachPlayerAsync("first");
             return save;

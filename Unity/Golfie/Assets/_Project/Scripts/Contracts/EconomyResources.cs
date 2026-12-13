@@ -50,6 +50,11 @@ namespace Golfie.Contracts
                 CultureInfo.InvariantCulture, out _) ? suffix : -1;
         }
 
+        private const string CoursePrefix = "courses_";
+
+        public static string CourseDomain(string areaId) => CoursePrefix + areaId;
+        public static bool IsCourseDomain(string domain) => domain.StartsWith(CoursePrefix, StringComparison.Ordinal);
+
         public static Type TypeOf(string key) => ValueType(ActiveKey(key).Substring(ActivePrefix.Length));
 
         private static string Domain(string key)
@@ -73,7 +78,7 @@ namespace Golfie.Contracts
             "continue" => typeof(ContinueDefinition),
             "advertising" => typeof(AdvertisingDefinition),
             _ when domain.StartsWith("ability_", StringComparison.Ordinal) => typeof(AbilityDefinition),
-            _ when domain.StartsWith("courses_", StringComparison.Ordinal) => typeof(CourseCatalogDefinition),
+            _ when IsCourseDomain(domain) => typeof(CourseCatalogDefinition),
             _ => typeof(ShopCatalogDefinition)
         };
 
@@ -92,7 +97,7 @@ namespace Golfie.Contracts
                 string domain = Domain(key);
                 if (domain == null || string.CompareOrdinal(previous, key) >= 0 ||
                     domains.Count >= MaxKeys || !domains.Add(domain)) return false;
-                courses |= domain.StartsWith("courses_", StringComparison.Ordinal);
+                courses |= IsCourseDomain(domain);
                 previous = key;
             }
             return courses && domains.Contains("wins") && domains.Contains("progression") &&
@@ -131,7 +136,7 @@ namespace Golfie.Contracts
                     default:
                         switch (value)
                         {
-                            case CourseCatalogDefinition area when domain == "courses_" + area.Id: courses.Add(area); break;
+                            case CourseCatalogDefinition area when domain == CourseDomain(area.Id): courses.Add(area); break;
                             case ShopCatalogDefinition shop when domain == "shop_" + shop.Id: shops.Add(shop); break;
                             case AbilityDefinition ability when domain == "ability_" + ability.Id: abilities.Add(ability); break;
                             default: throw new ArgumentException("Economy resource has the wrong identity: " + key);
@@ -169,7 +174,7 @@ namespace Golfie.Contracts
                     "club" => definition.Club,
                     "continue" => definition.Continue,
                     "advertising" => definition.Advertising,
-                    _ when domain.StartsWith("courses_", StringComparison.Ordinal) => definition.CourseCatalogs[area++],
+                    _ when IsCourseDomain(domain) => definition.CourseCatalogs[area++],
                     _ when domain.StartsWith("ability_", StringComparison.Ordinal) => definition.Abilities[ability++],
                     _ => definition.ShopCatalogs[shop++]
                 };
@@ -190,7 +195,7 @@ namespace Golfie.Contracts
         }
 
         private static bool RewardDomain(string domain) =>
-            domain == "wins" || domain == "progression" || domain.StartsWith("courses_", StringComparison.Ordinal);
+            domain == "wins" || domain == "progression" || IsCourseDomain(domain);
 
         internal static string RewardVersion(string version) =>
             string.Join(",", version.Split(',').Where(key => RewardDomain(InstalledDomain(key))));
@@ -227,13 +232,26 @@ namespace Golfie.Contracts
             return string.CompareOrdinal(offer, item) < 0 ? offer + "," + item : item + "," + offer;
         }
 
-        public static bool SameRewards(EconomyDefinition current, string previousVersion, string courseId)
+        public static bool SameRewards(EconomyDefinition current, string previousVersion, CourseLocation location)
         {
             if (current.Version == previousVersion || current.RewardVersion == previousVersion) return true;
-            return current.Courses.TryGetValue(courseId, out var course) &&
+            return location.Catalog != null &&
                 Matches(current.Version, previousVersion, "wins") &&
                 Matches(current.Version, previousVersion, "progression") &&
-                Matches(current.Version, previousVersion, "courses_" + course.AreaId);
+                Matches(current.Version, previousVersion, CourseDomain(location.Catalog.Id));
+        }
+
+        /// <summary>
+        /// Offline rewards must still match the issued rules and both sets of scheduled deadlines.
+        /// </summary>
+        public static bool PermitRewardsActive(EconomyDefinition current, CourseLocation location, OfflinePermit permit,
+            IReadOnlyDictionary<string, long> deadlines, long now)
+        {
+            if (permit == null || !SameRewards(current, permit.RulesVersion, location)) return false;
+            long issued = RewardDeadline(permit.Deadlines, location);
+            if (issued != 0 && issued <= now) return false;
+            long active = RewardDeadline(deadlines, location);
+            return active == 0 || active > now;
         }
 
         public static bool SameOffer(EconomyDefinition current, string previousVersion, string listingId)
@@ -245,10 +263,10 @@ namespace Golfie.Contracts
                 Matches(current.Version, previousVersion, "shop_" + item.ShopId);
         }
 
-        public static long RewardDeadline(EconomyDefinition current, IReadOnlyDictionary<string, long> deadlines, string courseId)
+        public static long RewardDeadline(IReadOnlyDictionary<string, long> deadlines, CourseLocation location)
         {
-            if (deadlines == null || deadlines.Count == 0 || !current.Courses.TryGetValue(courseId, out var course)) return 0;
-            return Earlier(Deadline("courses_" + course.AreaId), Earlier(Deadline("wins"), Deadline("progression")));
+            if (deadlines == null || deadlines.Count == 0 || location.Catalog == null) return 0;
+            return Earlier(Deadline(CourseDomain(location.Catalog.Id)), Earlier(Deadline("wins"), Deadline("progression")));
 
             long Deadline(string domain) => deadlines.GetValueOrDefault(domain);
         }

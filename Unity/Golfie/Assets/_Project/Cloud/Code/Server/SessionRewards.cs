@@ -63,9 +63,10 @@ namespace Golfie.Cloud
 
         private static string[] EligibleCourses(PlayerData data, EconomyDefinition rules)
         {
-            var eligible = new List<string>(rules.Courses.Count);
-            foreach (var course in rules.Courses.Values)
-                if (Available(data, course)) eligible.Add(course.Id);
+            var courses = rules.Courses;
+            var eligible = new List<string>(courses.Count);
+            foreach (var entry in courses)
+                if (Available(data, entry.Value.Course)) eligible.Add(entry.Key);
             return eligible.ToArray();
         }
 

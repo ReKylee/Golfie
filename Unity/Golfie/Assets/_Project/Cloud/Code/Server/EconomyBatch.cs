@@ -52,7 +52,8 @@ namespace Golfie.Cloud
         {
             long deadline = authority switch
             {
-                CommandAuthority.Course => EconomyResources.RewardDeadline(rules, deadlines, command.CourseId),
+                CommandAuthority.Course when command.CourseId != null => deadlines?.Count > 0
+                    ? EconomyResources.RewardDeadline(deadlines, rules.Courses.GetValueOrDefault(command.CourseId)) : 0,
                 CommandAuthority.Shop => EconomyResources.OfferDeadline(rules, deadlines, command.CatalogListingId),
                 CommandAuthority.Club => deadlines.GetValueOrDefault("club"),
                 _ => -1
@@ -151,14 +152,14 @@ namespace Golfie.Cloud
         private static CommandResult Reconcile(PlayerData data, EconomyDefinition rules, GameCommand claim,
             OfflinePermit permit, long now, IReadOnlyDictionary<string, long> currentDeadlines)
         {
-            if (Array.IndexOf(permit.EligibleCourses, claim.CourseId) < 0) return claim.Reject("course_unavailable");
-            long issued = EconomyResources.RewardDeadline(rules, permit.Deadlines, claim.CourseId);
-            long current = EconomyResources.RewardDeadline(rules, currentDeadlines, claim.CourseId);
-            if (issued > 0 && issued <= now || current > 0 && current <= now ||
-                !EconomyResources.SameRewards(rules, permit.RulesVersion, claim.CourseId) ||
-                claim.RulesVersion != permit.RulesVersion && !EconomyResources.SameRewards(rules, claim.RulesVersion, claim.CourseId))
+            if (claim.CourseId == null || permit.EligibleCourses == null || Array.IndexOf(permit.EligibleCourses, claim.CourseId) < 0)
+                return claim.Reject("course_unavailable");
+            var location = rules.Courses.GetValueOrDefault(claim.CourseId);
+            if (!EconomyResources.PermitRewardsActive(rules, location, permit, currentDeadlines, now) ||
+                claim.RulesVersion != permit.RulesVersion && !EconomyResources.SameRewards(rules, claim.RulesVersion, location))
                 return claim.Reject("rules_changed");
-            return RoundRules.Finish(data, rules, claim, now, false);
+            return location.Catalog == null ? claim.Reject("course_unavailable") :
+                RoundRules.Finish(data, rules, claim, now, false, location.Course);
         }
 
         private static CommandResult ApplyOnline(PlayerData data, EconomyRules rules, GameCommand command, long now,
@@ -188,7 +189,9 @@ namespace Golfie.Cloud
             {
                 CommandKind.Continue => RoundRules.Continue(data, definition.Continue, command, attempt),
                 CommandKind.UseAbility => RoundRules.UseAbility(data, definition, command, attempt, now),
-                CommandKind.Win => RoundRules.Finish(data, definition, command, now, attempt.Continues > 0),
+                CommandKind.Win => command.CourseId != null && definition.Courses.TryGetValue(command.CourseId, out var location)
+                    ? RoundRules.Finish(data, definition, command, now, attempt.Continues > 0, location.Course)
+                    : command.Reject("course_unavailable"),
                 _ => command.Reject("command_invalid")
             };
         }

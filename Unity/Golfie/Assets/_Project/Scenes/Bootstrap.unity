@@ -1526,7 +1526,6 @@ MonoBehaviour:
           StartsAt: 0
           DurationSeconds: 259200
           FirstWinCourseId: core_06
-  courses: {fileID: 11400000, guid: bb75618f72734392a9762418bc43142d, type: 2}
   mixer: {fileID: 24100000, guid: 11b60e16057ace447b701677b25a16a4, type: 2}
   environment: development-next
   environmentId: 9e05e5a7-8e42-44db-8757-402e8df10330

@@ -50,6 +50,8 @@ namespace Golfie.UI.Tests
             var scorecard = prefab.GetComponent<Scorecard>();
             Assert.That(scorecard, Is.Not.Null);
             AssertRequiredReferences(scorecard);
+            AssertRequiredReferences(prefab.GetComponent<Popup>());
+            AssertRequiredReferences(prefab.GetComponentInChildren<RoundActions>(true));
         }
 
         private static void AssertRequiredReferences(Component component)

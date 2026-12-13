@@ -33,14 +33,14 @@ namespace Golfie.UI.Tests
             yield return WaitForHome(_home);
 
             // Practice attaches the Scorecard after the map finishes its shot.
-            var iris = Field<Image>(_home, "iris").transform;
+            var iris = Field<Image>(_home.GetComponent<MapTransition>(), "iris").transform;
             int initialChildren = iris.childCount;
             _home.PlayLevel(0);
             float deadline = Time.realtimeSinceStartup + 5f;
             while (iris.childCount == initialChildren && Time.realtimeSinceStartup < deadline) yield return null;
             _scorecard = iris.GetComponentInChildren<Scorecard>();
             Assert.That(_scorecard, Is.Not.Null, "Selecting the course must open its Scorecard.");
-            var group = Field<CanvasGroup>(_scorecard, "group");
+            var group = _scorecard.GetComponent<CanvasGroup>();
             deadline = Time.realtimeSinceStartup + 3f;
             while (!group.interactable && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(group.interactable, Is.True);
@@ -120,6 +120,9 @@ namespace Golfie.UI.Tests
             yield return WaitForHome(_home);
             var flight = coins.GetComponentsInChildren<MeshRenderer>();
             Assert.That(flight, Has.Length.EqualTo(CoinRewardEffect.Capacity));
+            var hole = _home.FindHole(_course.Id);
+            var origin = coins.transform.InverseTransformPoint(hole.TransformPoint(hole.rect.center));
+            Assert.That(Array.Exists(flight, coin => Vector2.Distance(coin.transform.localPosition, origin) < 1f), Is.True);
             coins.Clear();
             _home.Show();
             yield return WaitForHome(_home);

@@ -29,7 +29,7 @@ namespace Golfie.Tests
         protected const string EnvironmentId = "9e05e5a7-8e42-44db-8757-402e8df10330";
         private string _directory;
         private Func<Task> _restore;
-        private IContentService _content;
+        private protected IContentService Content { get; private set; }
 
         protected string Player => AuthenticationService.Instance.PlayerId;
         protected EconomyDefinition Bundled { get; private set; }
@@ -52,10 +52,10 @@ namespace Golfie.Tests
         private protected async Task<UnitySaveService> OpenLocalAsync(EconomyDefinition bundled = null)
         {
             // A restart must prepare assets from the current installation without the previous handles.
-            _content?.Dispose();
+            Content?.Dispose();
             bundled ??= Bundled;
-            _content = new AddressableContent<Golfie.UI.CourseMap>(bundled, bundled.CourseCatalogs[0].Id);
-            var save = new UnitySaveService(_directory, EnvironmentId, Project, bundled, new PlayIntegrity(0), _content);
+            Content = new AddressableContent(bundled, Golfie.UI.CourseMap.ValidatePrefab);
+            var save = new UnitySaveService(_directory, EnvironmentId, Project, bundled, new PlayIntegrity(0), Content);
             await save.AttachPlayerAsync(Player);
             return save;
         }
@@ -130,8 +130,8 @@ namespace Golfie.Tests
             }
             finally
             {
-                _content?.Dispose();
-                _content = null;
+                Content?.Dispose();
+                Content = null;
                 if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
             }
         }
@@ -268,20 +268,39 @@ namespace Golfie.Tests
         }
 
         [UnityTest]
-        public IEnumerator PlayerCannotReadOperatorPurchaseReviews() => Await(ReadReviewsAsync());
+        public IEnumerator PlayerCannotReadOperatorPurchaseReviews() => Await(RequireForbiddenAsync("ReadGooglePurchaseReviews"));
 
-        private static async Task ReadReviewsAsync()
+        [UnityTest]
+        public IEnumerator AdReservationCannotBeRedeemedByThePlayer() => Await(ReserveAdAsync());
+
+        private async Task ReserveAdAsync()
+        {
+            using var save = await OpenLocalAsync();
+            await save.OpenSessionAsync();
+            int balance = save.Load(SaveKeys.Diamonds);
+            string ticket = await save.PrepareAdAsync(AdPlacement.Shop, retainReceipt: false);
+            Assert.That(ticket, Is.Not.Null.And.Not.Empty);
+            await RequireForbiddenAsync("ConfirmLevelPlayReward", new Dictionary<string, object>
+            {
+                ["playerId"] = Player, ["placement"] = AdPlacement.Shop, ["ticketId"] = ticket,
+                ["eventId"] = Guid.NewGuid().ToString("N")
+            });
+            await save.OpenSessionAsync();
+            Assert.That(save.Load(SaveKeys.Diamonds), Is.EqualTo(balance));
+        }
+
+        private static async Task RequireForbiddenAsync(string endpoint, Dictionary<string, object> arguments = null)
         {
             try
             {
-                await CloudCodeService.Instance.CallModuleEndpointAsync("GolfieEconomy", "ReadGooglePurchaseReviews");
+                await CloudCodeService.Instance.CallModuleEndpointAsync("GolfieEconomy", endpoint, arguments);
             }
             catch (CloudCodeException error)
             {
                 Assert.That(error.Reason, Is.EqualTo(CloudCodeExceptionReason.Forbidden));
                 return;
             }
-            Assert.Fail("The service-only review endpoint accepted a player request.");
+            Assert.Fail($"The service-only {endpoint} endpoint accepted a player request.");
         }
     }
 }

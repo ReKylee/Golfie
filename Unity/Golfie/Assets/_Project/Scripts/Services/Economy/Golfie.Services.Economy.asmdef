@@ -1,6 +1,7 @@
 {
   "name": "Golfie.Services.Economy",
   "rootNamespace": "Golfie.Economy",
+  "noEngineReferences": true,
   "references": [
     "Golfie.Contracts",
     "Golfie.Courses",

@@ -17,10 +17,10 @@ namespace Golfie.Services
     /// Stages new Addressables before activation. The embedded map and local item addresses
     /// have already been checked during publication and need no startup I/O.
     /// </summary>
-    public sealed class AddressableContent<TMap> : IContentService where TMap : Component, ICourseMap
+    public sealed class AddressableContent : IContentService
     {
         private readonly EconomyDefinition _bundled;
-        private readonly string _homeArea;
+        private readonly Func<GameObject, int, int> _validateMap;
         private readonly Dictionary<string, int> _slots = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Item> _items = new(StringComparer.Ordinal);
         private readonly SemaphoreSlim _loading = new(1, 1);
@@ -29,30 +29,39 @@ namespace Golfie.Services
         private CourseCatalogDefinition[] _readyMaps;
         private bool _disposed;
 
-        public AddressableContent(EconomyDefinition bundled, string homeArea)
+        public AddressableContent(EconomyDefinition bundled, Func<GameObject, int, int> validateMap)
         {
             _bundled = _prepared = bundled;
-            _homeArea = homeArea;
+            _validateMap = validateMap;
             _readyMaps = bundled.CourseCatalogs;
-            foreach (var area in _readyMaps) _slots[area.MapPrefabAddress] = area.Courses.Length;
+            // Several areas may share a layout. A smaller event must not reduce its known capacity.
+            foreach (var area in _readyMaps)
+            {
+                string address = area.MapPrefabAddress;
+                if (!_slots.TryGetValue(address, out int slots) || slots < area.Courses.Length)
+                    _slots[address] = area.Courses.Length;
+            }
         }
 
         public async Task PrepareAsync(EconomyDefinition definition, IReadOnlyDictionary<string, int> progress,
             bool allowDownload)
         {
-            if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent<TMap>));
+            if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent));
             if (!ReferenceEquals(_readyMaps, definition.CourseCatalogs))
             {
-                if (!definition.Areas.ContainsKey(_homeArea))
+                var home = CourseNavigation.BundledHome(_bundled);
+                if (!definition.AreaSlots.ContainsKey(home.Id))
                     throw new InvalidOperationException("The assigned courses are missing the home area.");
                 foreach (var area in definition.CourseCatalogs)
                 {
                     if (_slots.TryGetValue(area.MapPrefabAddress, out int slots) && slots >= area.Courses.Length)
                         continue;
+                    if (area.MapPrefabAddress == home.MapPrefabAddress)
+                        throw new InvalidOperationException("The assigned courses exceed the installed home map capacity.");
                     if (!allowDownload) await RequireInstalledAsync(Addressables.GetDownloadSizeAsync(area.MapPrefabAddress));
                     await CheckMapAsync(area);
                 }
-                if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent<TMap>));
+                if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent));
                 _readyMaps = definition.CourseCatalogs;
             }
 
@@ -86,12 +95,7 @@ namespace Golfie.Services
             var load = Addressables.LoadAssetAsync<GameObject>(area.MapPrefabAddress);
             try
             {
-                var prefab = await load.Task;
-                var map = prefab ? prefab.GetComponent<TMap>() : null;
-                if (map == null || map.Count < area.Courses.Length)
-                    throw new InvalidOperationException("The assigned map cannot display every course.");
-                map.ValidateLayout();
-                _slots[area.MapPrefabAddress] = map.Count;
+                _slots[area.MapPrefabAddress] = _validateMap(await load.Task, area.Courses.Length);
             }
             finally
             {
@@ -101,7 +105,7 @@ namespace Golfie.Services
 
         public async Task<IReadOnlyDictionary<string, Item>> LoadShopAsync(EconomyDefinition definition)
         {
-            if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent<TMap>));
+            if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent));
             if (!ReferenceEquals(_displayed?.ShopCatalogs, definition.ShopCatalogs))
                 await LoadItemsAsync(definition, staging: false, allowDownload: false);
             return _items;
@@ -115,7 +119,7 @@ namespace Golfie.Services
             await _loading.WaitAsync();
             try
             {
-                if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent<TMap>));
+                if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent));
                 List<string> missing = null;
                 foreach (string sku in definition.ShopContent)
                 {
@@ -178,7 +182,7 @@ namespace Golfie.Services
                     if (item is Skin skin && !_bundled.ShopContent.Contains(item.USku))
                         await CheckVisualAsync(skin, allowDownload);
                 }
-                if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent<TMap>));
+                if (_disposed) throw new ObjectDisposedException(nameof(AddressableContent));
                 foreach (var load in loads) _items.Add(load.Result.USku, load.Result);
             }
             catch

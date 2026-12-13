@@ -73,14 +73,13 @@ namespace Golfie.Editor.Economy
             if (!entries.TryGetValue(address, out var entry)) return "The map address is missing from Addressables";
             if (entry == null || entry.address != address) return "The map address must identify one unambiguous Addressables entry";
             var schema = entry.parentGroup.GetSchema<BundledAssetGroupSchema>();
-            if (!entry.parentGroup.IncludeInBuild || schema != null && !schema.IncludeAddressInCatalog)
-                return "The map group must include its assets and addresses in the build";
+            if (entry.parentGroup.IncludeInBuild && schema is { IsEnabled: true, IncludeAddressInCatalog: false })
+                return "The map group must include its addresses in the build";
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(entry.AssetPath);
-            if (!prefab || !PrefabUtility.IsPartOfPrefabAsset(prefab) || !prefab.TryGetComponent<CourseMap>(out var map))
-                return "The map address must point to a prefab with CourseMap on its root";
-            try { map.ValidateLayout(); }
+            if (!prefab || !PrefabUtility.IsPartOfPrefabAsset(prefab)) return "The map address must point to a prefab";
+            try { CourseMap.ValidatePrefab(prefab, courseCount); }
             catch (InvalidOperationException error) { return error.Message; }
-            return map.Count < courseCount ? $"The map has {map.Count} course slots but the catalog needs {courseCount}" : null;
+            return null;
         }
 
         // Scope asset discovery to one review. Variants can reference the same map or item.

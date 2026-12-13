@@ -1,6 +1,5 @@
 using Golfie.Advertisements;
 using Golfie.Contracts;
-using Golfie.Courses;
 using Golfie.Economy;
 using Golfie.Save;
 using Golfie.UI;
@@ -20,7 +19,6 @@ namespace Golfie.Services
     public sealed class Bootstrap : MonoBehaviour
     {
         [SerializeField, ReadOnly] private EconomyDefinition bundled;
-        [SerializeField, Required, AssetsOnly] private CourseCatalog courses;
         [SerializeField, Required, AssetsOnly] private AudioMixer mixer;
 
         [Header("Unity Gaming Services")]
@@ -48,7 +46,7 @@ namespace Golfie.Services
             DontDestroyOnLoad(gameObject);
             _recovery = GetComponent<SaveRecoveryScreen>();
             _settings = new SettingsService(environmentId);
-            _content = new AddressableContent<CourseMap>(bundled, courses.Id);
+            _content = new AddressableContent(bundled, CourseMap.ValidatePrefab);
             _analytics = new PlayerAnalytics(_settings);
             _integrity = new PlayIntegrity(playProjectNumber);
             _account = new UnityAccount(_settings, environment, environmentId);
@@ -77,7 +75,7 @@ namespace Golfie.Services
             ReleasePlayer();
             _save = new UnitySaveService(Application.persistentDataPath, environmentId, Application.cloudProjectId,
                 bundled, _integrity, _content);
-            _economy = new EconomyService(bundled, courses, _save);
+            _economy = new EconomyService(bundled, _save);
 #if UNITY_EDITOR
             _store = new EditorIapService(_economy);
 #else

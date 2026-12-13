@@ -184,6 +184,21 @@ namespace Golfie.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator ConfirmedGainWaitsForTheDailyGiftToClose()
+        {
+            Save.Confirm((SaveKeys.GiftDay, 1));
+            Save.PendingGift = new CommandResult { Status = CommandStatus.Applied, CoinsDelta = 50 };
+            PublishCoins(3);
+            yield return WaitForHome(_home);
+            var daily = _home.GetComponentInChildren<DailyRewardPopup>();
+            Assert.That(daily, Is.Not.Null);
+            Assert.That(ActiveCoins, Is.Zero);
+            daily.gameObject.SetActive(false);
+            Canvas.ForceUpdateCanvases();
+            Assert.That(ActiveCoins, Is.EqualTo(3));
+        }
+
+        [UnityTest]
         public IEnumerator UnloadingTheSceneReleasesThePool()
         {
             yield return WaitForHome(_home);

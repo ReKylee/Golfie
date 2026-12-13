@@ -44,23 +44,29 @@ namespace Golfie.Economy.Tests
     {
         protected static EconomyDefinition ShippedConfig =>
             Golfie.Editor.Economy.EconomyResources.LoadDefinition();
+        protected static GameObject MapPrefab =>
+            AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Map/CoreMap.prefab");
+
         protected SnapshotSave Save { get; private set; }
         internal static IPlayerEconomy PlayerEconomy => (IPlayerEconomy)ServiceProvider.Economy;
 
-        protected CourseCatalog Configure(EconomyDefinition config, CourseCatalog courses = null)
+        protected CourseNavigation Configure(EconomyDefinition config)
         {
-            if (!courses)
-                courses = AssetDatabase.LoadAssetAtPath<CourseCatalog>("Assets/_Project/Data/Config/CourseCatalog.asset");
             Save = new SnapshotSave(config);
             ServiceProvider.Content?.Dispose();
-            ServiceProvider.Content = new AddressableContent<Golfie.UI.CourseMap>(config, courses.Id);
-            ServiceProvider.Save = Save;
-            ServiceProvider.Settings = new FixtureSettings();
-            ServiceProvider.Economy = new EconomyService(config, courses, Save);
+            Bind(config, Save, new AddressableContent(config, CourseMap.ValidatePrefab));
             return ServiceProvider.Economy.Courses;
         }
 
-        protected static T Field<T>(Component component, string name) where T : Object
+        internal static void Bind(EconomyDefinition config, ISaveService save, IContentService content)
+        {
+            ServiceProvider.Content = content;
+            ServiceProvider.Save = save;
+            ServiceProvider.Settings = new FixtureSettings();
+            ServiceProvider.Economy = new EconomyService(config, save);
+        }
+
+        internal static T Field<T>(Component component, string name) where T : Object
         {
             using var serialized = new SerializedObject(component);
             return (T)serialized.FindProperty(name).objectReferenceValue;
@@ -75,7 +81,7 @@ namespace Golfie.Economy.Tests
 
         protected static void AssertPlayableHoles(HomeScreen home, int unlocked)
         {
-            var map = Field<ScrollRect>(home, "map").content.GetComponent<CourseMap>();
+            var map = home.GetComponent<MapViewport>().Scroll.content.GetComponent<CourseMap>();
             var courses = ServiceProvider.Economy.Courses;
             Assert.That(map.Count, Is.EqualTo(courses.Count));
             for (int i = 0; i < map.Count; i++)
@@ -92,13 +98,19 @@ namespace Golfie.Economy.Tests
         {
             if (SceneManager.GetSceneByName("Game").isLoaded)
                 yield return SceneManager.UnloadSceneAsync("Game");
+            var content = ServiceProvider.Content;
+            Unbind();
+            Save?.Dispose();
+            content?.Dispose();
+        }
+
+        internal static void Unbind()
+        {
             PlayerEconomy?.Dispose();
-            ServiceProvider.Save?.Dispose();
             ServiceProvider.Save = null;
             ServiceProvider.Settings = null;
             ServiceProvider.Economy = null;
             ServiceProvider.Iap = null;
-            ServiceProvider.Content?.Dispose();
             ServiceProvider.Content = null;
         }
 
@@ -132,7 +144,13 @@ namespace Golfie.Economy.Tests
             public string PlayerId => Session?.AccountId;
             public AttemptData ActiveAttempt { get; private set; }
             public bool CanBeginOffline(string courseId) => false;
-            public CommandResult TakeGift() => null;
+            internal CommandResult PendingGift { get; set; }
+            public CommandResult TakeGift()
+            {
+                var gift = PendingGift;
+                PendingGift = null;
+                return gift;
+            }
             public bool IsOnline { get; private set; } = true;
             public bool IsSyncing => false;
             public bool NeedsReview => !string.IsNullOrEmpty(SyncMessage);
@@ -150,11 +168,12 @@ namespace Golfie.Economy.Tests
 
             internal SnapshotSave(EconomyDefinition definition) => Assign(definition);
 
-            internal void Assign(EconomyDefinition definition)
+            internal void Assign(EconomyDefinition definition, Dictionary<string, long> deadlines = null)
             {
                 Session = new SessionInfo
                 {
                     Definition = definition,
+                    Deadlines = deadlines,
                     ServerUnixTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                     AccountId = "ui-test-player",
                     ProfileKey = "ui-test-profile",

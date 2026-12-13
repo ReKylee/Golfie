@@ -6,22 +6,38 @@ using Newtonsoft.Json;
 
 namespace Golfie.Contracts
 {
+    /// <summary>
+    /// A course's position belongs to its catalog version. Retained terms may share the same course data.
+    /// </summary>
+    public readonly struct CourseLocation
+    {
+        internal CourseLocation(CourseCatalogDefinition catalog, int slot)
+        {
+            Catalog = catalog;
+            Slot = slot;
+        }
+
+        public CourseCatalogDefinition Catalog { get; }
+        public int Slot { get; }
+        public CourseDefinition Course => Catalog.Courses[Slot];
+    }
+
     public sealed partial class EconomyDefinition
     {
         [NonSerialized] private string _rewardVersion;
         [JsonIgnore] public string RewardVersion => _rewardVersion ??= EconomyResources.RewardVersion(Version);
 
-        [NonSerialized] private IReadOnlyDictionary<string, CourseCatalogDefinition> _areas;
-        [NonSerialized] private IReadOnlyDictionary<string, CourseDefinition> _courses;
+        [NonSerialized] private IReadOnlyDictionary<string, int> _areaSlots;
+        [NonSerialized] private IReadOnlyDictionary<string, CourseLocation> _courses;
         [NonSerialized] private IReadOnlyDictionary<string, AbilityDefinition> _abilities;
         [NonSerialized] private IReadOnlyDictionary<string, ItemDefinition> _items;
         [NonSerialized] private HashSet<string> _shopContent;
         [NonSerialized] private IReadOnlyDictionary<string, (OfferDefinition Offer, ShopCatalogDefinition Catalog)> _offers;
 
-        [JsonIgnore] public IReadOnlyDictionary<string, CourseCatalogDefinition> Areas =>
-            _areas ??= CourseCatalogs.ToDictionary(area => area.Id, StringComparer.Ordinal);
+        [JsonIgnore] public IReadOnlyDictionary<string, int> AreaSlots =>
+            _areaSlots ??= AreasById();
 
-        [JsonIgnore] public IReadOnlyDictionary<string, CourseDefinition> Courses =>
+        [JsonIgnore] public IReadOnlyDictionary<string, CourseLocation> Courses =>
             _courses ??= CoursesById();
 
         [JsonIgnore] public IReadOnlyDictionary<string, AbilityDefinition> AbilityRules =>
@@ -50,15 +66,20 @@ namespace Golfie.Contracts
             return addresses;
         }
 
-        private Dictionary<string, CourseDefinition> CoursesById()
+        private Dictionary<string, int> AreasById()
         {
-            var courses = new Dictionary<string, CourseDefinition>(StringComparer.Ordinal);
-            foreach (var area in CourseCatalogs)
-                foreach (var course in area.Courses)
-                {
-                    course.AreaId = area.Id;
-                    courses.Add(course.Id, course);
-                }
+            var slots = new Dictionary<string, int>(CourseCatalogs.Length, StringComparer.Ordinal);
+            for (int i = 0; i < CourseCatalogs.Length; i++)
+                slots.Add(CourseCatalogs[i].Id, i);
+            return slots;
+        }
+
+        private Dictionary<string, CourseLocation> CoursesById()
+        {
+            var courses = new Dictionary<string, CourseLocation>(StringComparer.Ordinal);
+            foreach (var catalog in CourseCatalogs)
+                for (int slot = 0; slot < catalog.Courses.Length; slot++)
+                    courses.Add(catalog.Courses[slot].Id, new CourseLocation(catalog, slot));
             return courses;
         }
 
@@ -87,7 +108,7 @@ namespace Golfie.Contracts
         {
             if (ReferenceEquals(CourseCatalogs, previous.CourseCatalogs))
             {
-                _areas = previous._areas;
+                _areaSlots = previous._areaSlots;
                 _courses = previous._courses;
             }
             if (ReferenceEquals(ShopCatalogs, previous.ShopCatalogs))

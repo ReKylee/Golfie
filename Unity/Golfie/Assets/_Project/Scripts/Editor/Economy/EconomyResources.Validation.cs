@@ -48,9 +48,11 @@ namespace Golfie.Editor.Economy
         private static void ValidateCourses(EconomyDefinition definition)
         {
             int slots = definition.Wins.StickerSlots;
-            var visitedFrom = new Dictionary<string, string>(definition.Courses.Count, StringComparer.Ordinal);
-            foreach (var start in definition.Courses.Values)
+            var courses = definition.Courses;
+            var visitedFrom = new Dictionary<string, string>(courses.Count, StringComparer.Ordinal);
+            foreach (var location in courses.Values)
             {
+                var start = location.Course;
                 if (start.ThreeStarMoves < start.TwoStarMoves || start.ThreeStarMoves >= start.MoveLimit)
                     throw new ArgumentException($"Course {start.Id} needs ordered star thresholds below its move limit.");
                 if (slots < 32 && (uint)start.StickerBits >> slots != 0)
@@ -67,9 +69,9 @@ namespace Golfie.Editor.Economy
                         break;
                     }
                     if (string.IsNullOrEmpty(course.PreviousId)) break;
-                    if (!definition.Courses.TryGetValue(course.PreviousId, out var previous))
+                    if (!courses.TryGetValue(course.PreviousId, out var previous))
                         throw new ArgumentException($"Course {course.Id} requires missing course {course.PreviousId}.");
-                    course = previous;
+                    course = previous.Course;
                 }
             }
         }

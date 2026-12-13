@@ -15,8 +15,7 @@ namespace Golfie.Economy
 
     public interface ICourseEconomy : IEconomyAssignment
     {
-        CourseCatalog Courses { get; }
-        string BundledMapAddress { get; }
+        CourseNavigation Courses { get; }
         void SwitchArea();
         bool IsPractice { get; }
         bool PracticingRound { get; set; }

@@ -25,12 +25,10 @@ namespace Golfie.Save
 
             var permit = _data.Offline;
             long now = EstimatedServerUnixTime;
-            if (permit == null || permit.ExpiresAt <= now || NextSlot(permit) >= permit.Capacity ||
-                Array.IndexOf(permit.EligibleCourses, courseId) < 0 ||
-                !EconomyResources.SameRewards(Session.Definition, permit.RulesVersion, courseId)) return false;
-            long issued = EconomyResources.RewardDeadline(Session.Definition, permit.Deadlines, courseId);
-            long current = EconomyResources.RewardDeadline(Session.Definition, Session.Deadlines, courseId);
-            return (issued == 0 || issued > now) && (current == 0 || current > now);
+            return courseId != null && permit?.EligibleCourses != null && permit.ExpiresAt > now && NextSlot(permit) < permit.Capacity &&
+                Array.IndexOf(permit.EligibleCourses, courseId) >= 0 &&
+                Session.Definition.Courses.TryGetValue(courseId, out var location) &&
+                EconomyResources.PermitRewardsActive(Session.Definition, location, permit, Session.Deadlines, now);
         }
 
         public async Task<CommandResult> BeginOfflineAsync(string courseId)

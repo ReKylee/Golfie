@@ -11,14 +11,20 @@ namespace Golfie.UI.Tests
     [Category("Integration")]
     public sealed class LevelNodeTests : GameSceneFixture
     {
+        private static CourseMap CreateMap()
+        {
+            var map = Object.Instantiate(MapPrefab).GetComponent<CourseMap>();
+            map.Bind(static _ => { });
+            return map;
+        }
+
         [UnityTest]
         public IEnumerator AdditionalStarsDoNotInterruptTheFlagAnimation()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/LevelNode.prefab");
-            var node = Object.Instantiate(prefab).GetComponent<LevelNode>();
+            var map = CreateMap();
+            var node = map[0];
             try
             {
-                node.BindSlot(0, () => { });
                 var course = new CourseDefinition { Id = "first" };
                 var flag = Field<RectTransform>(node, "flag");
                 float lowered = flag.sizeDelta.y;
@@ -39,17 +45,16 @@ namespace Golfie.UI.Tests
                 Assert.That(node.CanPlay, Is.False);
                 Assert.That(flag.sizeDelta.y, Is.EqualTo(lowered));
             }
-            finally { Object.Destroy(node.gameObject); }
+            finally { Object.Destroy(map.gameObject); }
         }
 
         [UnityTest]
         public IEnumerator ReenabledNodesRestoreTheirPulseAndCompletedFlag()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/LevelNode.prefab");
-            var node = Object.Instantiate(prefab).GetComponent<LevelNode>();
+            var map = CreateMap();
+            var node = map[0];
             try
             {
-                node.BindSlot(0, () => { });
                 var course = new CourseDefinition { Id = "first" };
                 var plate = Field<RectTransform>(node, "plate");
                 var flag = Field<RectTransform>(node, "flag");
@@ -59,12 +64,15 @@ namespace Golfie.UI.Tests
                 yield return new WaitForSeconds(0.2f);
 
                 node.gameObject.SetActive(false);
+                Assert.That(plate.gameObject.activeInHierarchy, Is.False);
                 node.gameObject.SetActive(true);
+                Assert.That(plate.parent, Is.SameAs(Field<Canvas>(map, "pulseLayer").transform));
                 Assert.That(plate.localScale, Is.EqualTo(Vector3.one));
                 yield return new WaitForSeconds(0.2f);
                 Assert.That(plate.localScale.x, Is.GreaterThan(1f), "Re-enabling must restart the cancelled pulse.");
 
                 node.Show(course, 1, true, false, 0f);
+                Assert.That(plate.parent, Is.SameAs(node.transform));
                 yield return new WaitForSeconds(0.15f);
                 node.enabled = false;
                 node.enabled = true;
@@ -72,20 +80,19 @@ namespace Golfie.UI.Tests
                 Assert.That(node.CanPlay, Is.True);
                 Assert.That(plate.localScale, Is.EqualTo(Vector3.one));
             }
-            finally { Object.Destroy(node.gameObject); }
+            finally { Object.Destroy(map.gameObject); }
         }
 
         [UnityTest]
         public IEnumerator UnchangedCourseStatePreservesPulseAndFlagReveal()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/LevelNode.prefab");
-            var instance = Object.Instantiate(prefab);
+            var map = CreateMap();
+            var instance = map.gameObject;
             try
             {
-                var node = instance.GetComponent<LevelNode>();
+                var node = map[0];
                 var flag = Field<RectTransform>(node, "flag");
                 var plate = Field<RectTransform>(node, "plate");
-                node.BindSlot(0, static () => { });
                 float lowered = flag.sizeDelta.y;
                 var course = new CourseDefinition { Id = "test_hole" };
                 node.Show(course, 0, true, true, 0.2f);

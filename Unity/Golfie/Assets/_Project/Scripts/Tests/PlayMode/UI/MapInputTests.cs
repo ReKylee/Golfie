@@ -23,7 +23,7 @@ namespace Golfie.UI.Tests
             var home = Object.FindAnyObjectByType<HomeScreen>();
             yield return WaitForHome(home);
 
-            var scroll = Field<ScrollRect>(home, "map");
+            var scroll = home.GetComponent<MapViewport>().Scroll;
             Assert.That(home.GetComponentsInChildren<CourseMap>(true), Has.Length.EqualTo(1),
                 "The bundled assignment must reuse the embedded map.");
             var events = home.gameObject.scene.GetRootGameObjects()

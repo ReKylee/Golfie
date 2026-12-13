@@ -14,19 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
   m_GroupName: Maps
   m_GUID: 117248c1ec44d3e4b84c5812402f9789
-  m_SerializeEntries:
-  - m_GUID: a7014ea6b9765d548a12eb0586080139
-    m_Address: core
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
-    m_FolderGuid: 
+  m_SerializeEntries: []
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 7a87f321ab6cd724eabaca5381d7d29a, type: 2}
   m_SchemaSet:
     m_Schemas:
     - {fileID: 11400000, guid: 3f7e616c7b3a630408fbe154ccf89113, type: 2}
-    - {fileID: 11400000, guid: 1391f57fe647b8d468430c912eb5fc75, type: 2}
     m_SchemaDisplayOrder:
     - Maps_BundledAssetGroupSchema
     - Maps_PlayAssetDeliverySchema

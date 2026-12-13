@@ -13,7 +13,8 @@ namespace Golfie.Cloud.Tests
             var player = new PlayerData(new());
             var definition = EconomyRulesTests.Definition();
             var command = new GameCommand { Kind = CommandKind.OfflineWin, CourseId = "1", RemainingMoves = 1, StickerBits = 1 };
-            var first = RoundRules.Finish(player, definition, command, SaveKeys.FirstWinEpoch.ToUnixTimeSeconds(), false);
+            var course = definition.Courses[command.CourseId].Course;
+            var first = RoundRules.Finish(player, definition, command, SaveKeys.FirstWinEpoch.ToUnixTimeSeconds(), false, course);
             Assert.That(first.NewStickers, Is.EqualTo(1));
             Assert.That(player.Changes[LeaderboardIds.Stickers], Is.EqualTo(1));
             Assert.That(player.Changes[LeaderboardIds.Stars], Is.EqualTo(2));
@@ -21,7 +22,7 @@ namespace Golfie.Cloud.Tests
             var replay = new PlayerData(new(player.Changes));
             command.Kind = CommandKind.Win;
             command.RemainingMoves = 3;
-            var second = RoundRules.Finish(replay, definition, command, 0, false);
+            var second = RoundRules.Finish(replay, definition, command, 0, false, course);
             Assert.That(second.NewStickers, Is.Zero);
             Assert.That(replay.Changes.ContainsKey(LeaderboardIds.Stickers), Is.False);
             Assert.That(replay.Changes[LeaderboardIds.Stars], Is.EqualTo(3));
@@ -30,7 +31,7 @@ namespace Golfie.Cloud.Tests
 
             var lower = new PlayerData(new(replay.Changes));
             command.RemainingMoves = 0;
-            RoundRules.Finish(lower, definition, command, 0, false);
+            RoundRules.Finish(lower, definition, command, 0, false, course);
             Assert.That(lower.Changes.ContainsKey(LeaderboardIds.Stars), Is.False);
         }
 

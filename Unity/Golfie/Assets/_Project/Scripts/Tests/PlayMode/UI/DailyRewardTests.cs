@@ -26,20 +26,19 @@ namespace Golfie.UI.Tests
             assigned.DailyGifts = Enumerable.Range(0, count).Select(i => new RewardDefinition { Coins = i + 10 }).ToArray();
             Save.Assign(assigned);
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
-            var daily = Field<DailyRewardPopup>(Object.FindAnyObjectByType<HomeScreen>(), "dailyRewardPopup");
-            var tiles = daily.GetComponentsInChildren<DailyRewardTile>(true);
-            Assert.That(tiles.Length, Is.EqualTo(count));
-
+            var daily = Object.FindAnyObjectByType<HomeScreen>().GetComponentInChildren<DailyRewardPopup>(true);
             // A square viewport leaves less vertical space than a phone in portrait.
             var viewport = (RectTransform)daily.transform;
             viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, viewport.rect.width);
-            daily.Open(count);
-            Assert.That(daily.GetComponentsInChildren<DailyRewardTile>(), Is.EqualTo(tiles));
+            daily.Open(assigned.DailyGifts, count, assigned.DailyGifts[count - 1]);
+            var tiles = daily.GetComponentsInChildren<DailyRewardTile>();
+            Assert.That(tiles.Length, Is.EqualTo(count));
             Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain($"+{count + 9} coins"));
             if (count == 1)
                 Assert.That(((RectTransform)tiles[0].transform).anchoredPosition.x, Is.Zero);
             else
             {
+                Assert.That(Field<TMP_Text>(daily, "nextLabel").text, Does.Contain("Day 1 tomorrow"));
                 var scroll = daily.GetComponentInChildren<ScrollRect>();
                 Assert.That(scroll.vertical, Is.True);
                 Assert.That(scroll.content.anchoredPosition.y, Is.GreaterThan(0f));
@@ -55,49 +54,60 @@ namespace Golfie.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator AssignmentChangesGiftAmountsWithoutReplacingUnchangedTiles()
-        {
-            var config = ShippedConfig;
-            Configure(config);
-            string authoredBefore = JsonUtility.ToJson(config);
-            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
-            var daily = Field<DailyRewardPopup>(Object.FindAnyObjectByType<HomeScreen>(), "dailyRewardPopup");
-            var tiles = daily.GetComponentsInChildren<DailyRewardTile>(true);
-            var assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
-            assigned.DailyGifts[0].Coins = 901;
-            assigned.DailyGifts[0].Diamonds = 2;
-            Save.Assign(assigned);
-            yield return null;
-            daily.Open(1);
-            Assert.That(daily.GetComponentsInChildren<DailyRewardTile>(), Is.EqualTo(tiles));
-            Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain("+901 coins").And.Contain("+2 diamonds"));
-            Assert.That(Field<TMP_Text>(tiles[0], "amount").text, Is.EqualTo("901 + 2"));
-            Assert.That(JsonUtility.ToJson(config), Is.EqualTo(authoredBefore));
-            Assert.That(Save.Load(SaveKeys.Coins), Is.Zero, "Previewing an assigned gift must not grant it.");
-
-            assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
-            assigned.DailyGifts = new[] { new RewardDefinition { Diamonds = 5 } };
-            Save.Assign(assigned);
-            yield return null;
-            daily.Open(1);
-            Assert.That(daily.GetComponentsInChildren<DailyRewardTile>().Length, Is.EqualTo(1));
-            Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain("+5 diamonds"));
-        }
-
-        [UnityTest]
-        public IEnumerator PreviewingTheLastGiftDoesNotChangeTheConfirmedDay()
+        public IEnumerator ReassignmentPreservesPendingAndVisibleReceiptsUntilTheNextGift()
         {
             Configure(ShippedConfig);
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var home = Object.FindAnyObjectByType<HomeScreen>();
-            Save.Confirm((SaveKeys.GiftDay, 1));
-            var daily = Field<DailyRewardPopup>(home, "dailyRewardPopup");
+            yield return WaitForHome(home);
+            Save.Confirm((SaveKeys.GiftDay, 1), (SaveKeys.Coins, 901), (SaveKeys.Diamonds, 2));
+            Save.PendingGift = new CommandResult { Status = CommandStatus.Applied, CoinsDelta = 901, DiamondsDelta = 2 };
+            var assigned = ShippedConfig;
+            assigned.DailyGifts[0] = new RewardDefinition { Diamonds = 8 };
+            Save.Assign(assigned);
+            Save.SetOnline(true);
+            var daily = home.GetComponentInChildren<DailyRewardPopup>();
+            var tiles = daily.GetComponentsInChildren<DailyRewardTile>();
+            Assert.That(assigned.DailyGifts[0].Diamonds, Is.EqualTo(8));
+            Assert.That(assigned.DailyGifts[0].Coins, Is.Zero);
+
+            assigned = ShippedConfig;
+            assigned.DailyGifts = new[] { new RewardDefinition { Diamonds = 5 } };
+            Save.Assign(assigned);
+            yield return null;
+            Assert.That(daily.GetComponentsInChildren<DailyRewardTile>(), Is.EqualTo(tiles));
+            Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain("+901 coins").And.Contain("+2 diamonds"));
+            Assert.That(Field<TMP_Text>(tiles[0], "amount").text, Is.EqualTo("901 + 2"));
+
+            Save.Confirm((SaveKeys.GiftDay, 1), (SaveKeys.Diamonds, 7));
+            Save.PendingGift = new CommandResult { Status = CommandStatus.Applied, DiamondsDelta = 5 };
+            daily.gameObject.SetActive(false);
+            Canvas.ForceUpdateCanvases();
+            Assert.That(daily.GetComponentsInChildren<DailyRewardTile>().Single(), Is.SameAs(tiles.Last()));
+            Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain("+5 diamonds"));
+        }
+
+        [UnityTest]
+        public IEnumerator ShortenedScheduleShowsTheOriginalClaimedDayAndAmount()
+        {
+            Configure(ShippedConfig);
+            Save.Confirm((SaveKeys.GiftDay, 7), (SaveKeys.Diamonds, 1));
+            Save.PendingGift = new CommandResult { Status = CommandStatus.Applied, DiamondsDelta = 1 };
             long revision = Save.Load(SaveKeys.Revision);
-            daily.Open(7);
+            var assigned = ShippedConfig;
+            assigned.DailyGifts = new[] { new RewardDefinition { Coins = 20 } };
+            Save.Assign(assigned);
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            var home = Object.FindAnyObjectByType<HomeScreen>();
+            yield return WaitForHome(home);
+            var daily = home.GetComponentInChildren<DailyRewardPopup>();
+            var receipt = daily.GetComponentsInChildren<DailyRewardTile>().Single();
+            Assert.That(Field<TMP_Text>(receipt, "heading").text, Is.EqualTo("DAY 7"));
+            Assert.That(Field<RectTransform>(receipt, "diamond").gameObject.activeSelf, Is.True);
+            Assert.That(Field<RectTransform>(receipt, "coin").gameObject.activeSelf, Is.False);
             Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain("+1 diamond"));
-            Assert.That(Field<TMP_Text>(daily, "nextLabel").text, Does.Contain("Day 1 tomorrow"));
             Assert.That(Save.Load(SaveKeys.Revision), Is.EqualTo(revision));
-            Assert.That(Save.Load(SaveKeys.GiftDay), Is.EqualTo(1));
+            Assert.That(Save.Load(SaveKeys.GiftDay), Is.EqualTo(7));
         }
     }
 }

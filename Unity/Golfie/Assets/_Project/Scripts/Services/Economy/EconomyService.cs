@@ -3,8 +3,6 @@ using System.Threading.Tasks;
 using Golfie.Contracts;
 using Golfie.Courses;
 using Golfie.Save;
-using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace Golfie.Economy
 {
@@ -15,14 +13,12 @@ namespace Golfie.Economy
     {
         private readonly EconomyDefinition _bundled;
         private readonly ISaveService _save;
-        private readonly CourseCatalogDefinition _home;
         private TaskCompletionSource<bool> _practice;
         private readonly ShopSchedule _sales = new();
         private long _lastClock;
 
         public EconomyDefinition Definition { get; private set; }
-        public CourseCatalog Courses { get; }
-        public string BundledMapAddress => _home.MapPrefabAddress;
+        public CourseNavigation Courses { get; }
         public bool IsPractice => _save.Session == null;
         public bool CanSpend => !IsPractice && !PracticingRound && _save.IsOnline &&
             !_save.IsSyncing && !_save.NeedsReview && _save.PendingCount == 0;
@@ -45,13 +41,11 @@ namespace Golfie.Economy
             }
         }
 
-        public EconomyService(EconomyDefinition bundled, CourseCatalog courses, ISaveService save)
+        public EconomyService(EconomyDefinition bundled, ISaveService save)
         {
             _bundled = bundled ?? throw new ArgumentNullException(nameof(bundled));
             _save = save ?? throw new ArgumentNullException(nameof(save));
-            _home = bundled.Areas[courses.Id];
-            Courses = Object.Instantiate(courses);
-            Courses.hideFlags = HideFlags.DontSave;
+            Courses = new CourseNavigation(bundled);
             ApplyAssignment();
             _save.SessionChanged += ApplyAssignment;
             _save.ProgressChanged += _sales.ProgressChanged;
@@ -60,20 +54,12 @@ namespace Golfie.Economy
         private void ApplyAssignment()
         {
             _sales.Reset();
-            var previous = Definition;
-            Definition = _save.Session?.Definition ?? _bundled;
-            if (!ReferenceEquals(previous?.CourseCatalogs, Definition.CourseCatalogs) ||
-                Courses.HasWindows || _save.Session?.Deadlines?.Count > 0)
-                SelectArea(Courses.Id);
+            var session = _save.Session;
+            Definition = session?.Definition ?? _bundled;
+            Courses.Refresh(Definition, session?.Deadlines, _save.EstimatedServerUnixTime);
         }
 
-        public void SwitchArea()
-        {
-            if (Courses.NextArea != null) SelectArea(Courses.NextArea.Id);
-        }
-
-        private void SelectArea(string id) => Courses.SelectArea(Definition, _home, id,
-            _save.Session?.Deadlines, _save.EstimatedServerUnixTime);
+        public void SwitchArea() => Courses.Advance(Definition, _save.Session?.Deadlines, _save.EstimatedServerUnixTime);
 
         public EconomyDefinition RoundRules(AttemptData attempt)
         {
@@ -108,12 +94,12 @@ namespace Golfie.Economy
             if (_save.ActiveAttempt is { } active) return active.CourseId != course.Id;
             if (!course.Approved || _save.NeedsReview) return true;
             if (Offline) return !_save.CanBeginOffline(course.Id);
-            return RewardExpired(course.Id);
+            return !Definition.Courses.TryGetValue(course.Id, out var location) || RewardExpired(location);
         }
 
-        private bool RewardExpired(string courseId)
+        private bool RewardExpired(CourseLocation location)
         {
-            long deadline = EconomyResources.RewardDeadline(Definition, _save.Session.Deadlines, courseId);
+            long deadline = EconomyResources.RewardDeadline(_save.Session.Deadlines, location);
             return deadline > 0 && deadline <= _save.EstimatedServerUnixTime;
         }
 
@@ -122,8 +108,8 @@ namespace Golfie.Economy
             if (PracticingRound || IsPractice || Courses.PracticeOnly) return Rejected("Practice rounds have no rewards.");
             if (_save.ActiveAttempt != null) return Rejected("Finish or abandon the current round.");
             if (Offline) return _save.BeginOfflineAsync(courseId);
-            if (!Definition.Courses.TryGetValue(courseId, out var course) || !course.Approved ||
-                _save.NeedsReview || RewardExpired(courseId) || !GetCourseProgress(course).Unlocked)
+            if (_save.NeedsReview || !Definition.Courses.TryGetValue(courseId, out var location) ||
+                !location.Course.Approved || RewardExpired(location) || !GetCourseProgress(location.Course).Unlocked)
                 return Rejected("This course is unavailable for rewards.");
             var command = Command(CommandKind.Begin);
             command.CourseId = courseId;
@@ -168,7 +154,8 @@ namespace Golfie.Economy
 
         void IPlayerEconomy.NotifyWindowChanged()
         {
-            if (Courses.NextDeadline <= _save.EstimatedServerUnixTime) SelectArea(Courses.Id);
+            long now = _save.EstimatedServerUnixTime;
+            if (Courses.NextDeadline <= now) Courses.Refresh(Definition, _save.Session?.Deadlines, now);
             SaleWindowChanged?.Invoke();
         }
 
@@ -178,7 +165,7 @@ namespace Golfie.Economy
             if (now < _lastClock)
             {
                 _sales.Reset();
-                if (Courses.HasWindows) SelectArea(Courses.Id);
+                Courses.Refresh(Definition, _save.Session?.Deadlines, now);
             }
             _lastClock = now;
             return Math.Min(Courses.NextDeadline, _sales.NextBoundary(Definition, _save, now));
@@ -219,8 +206,6 @@ namespace Golfie.Economy
             _save.SessionChanged -= ApplyAssignment;
             _save.ProgressChanged -= _sales.ProgressChanged;
             PracticingRound = false;
-            if (Application.isPlaying) Object.Destroy(Courses);
-            else Object.DestroyImmediate(Courses);
         }
     }
 }

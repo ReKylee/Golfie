@@ -19,6 +19,7 @@ namespace Golfie.UI
 		[SerializeField] [Required] private TMP_Text accountLevel;
 		[SerializeField] [Required] private TMP_Text xpLabel;
 		[SerializeField] [Required] private Graphic badge;
+		[SerializeField, Required] private GameObject progression, practice;
 
 		[Tooltip("Stretches from the left of the bar; its right anchor is set to the progress.")]
 		[SerializeField]
@@ -40,7 +41,7 @@ namespace Golfie.UI
 			RefreshName();
 			_progress.ProgressChanged += RefreshProgress;
 			_progress.SessionChanged += RefreshSession;
-			RefreshProgress();
+			RefreshSession();
 		}
 
 		private void OnDisable()
@@ -54,29 +55,31 @@ namespace Golfie.UI
 
 		private void RefreshName()
 		{
-			playerName.text = string.IsNullOrEmpty(_account?.PlayerId) ? "Offline" :
+			playerName.text = _account?.LocalOnly == true ? "Local player" :
+				_account?.IsSignedIn != true ? "Offline" :
 				!string.IsNullOrEmpty(_account.Username) ? _account.Username :
 				_account.IsLinked ? "Unity Player" : "Guest";
 		}
 
 		private void RefreshSession()
 		{
-			if (!ReferenceEquals(_shownRules, _progress.Session?.Definition.Progression)) RefreshProgress();
+			bool hasProgress = _progress.Session != null;
+			progression.SetActive(hasProgress);
+			practice.SetActive(!hasProgress);
+			if (hasProgress)
+			{
+				if (!ReferenceEquals(_shownRules, _progress.Session.Definition.Progression)) RefreshProgress();
+				return;
+			}
+			_fill.TryCancel();
+			_shownRules = null;
+			xpFill.anchorMax = new Vector2(0f, xpFill.anchorMax.y);
 		}
 
 		private void RefreshProgress()
 		{
 			var rules = _progress.Session?.Definition.Progression;
-			if (rules == null)
-			{
-				_fill.TryCancel();
-				_shownRules = null;
-				rankName.text = "Practice";
-				accountLevel.text = xpLabel.text = string.Empty;
-				badge.enabled = false;
-				xpFill.anchorMax = new Vector2(0f, xpFill.anchorMax.y);
-				return;
-			}
+			if (rules == null) return;
 			int xp = _progress.Load(SaveKeys.Experience);
 			if (ReferenceEquals(_shownRules, rules) && _shownXp == xp) return;
 			_shownRules = rules;
@@ -85,7 +88,6 @@ namespace Golfie.UI
 			rankName.text = rank.Rank.Title;
 			accountLevel.text = rank.Level.ToString();
 			var color = rank.Rank.BadgeColor;
-			badge.enabled = true;
 			badge.color = new Color(color.R, color.G, color.B, color.A);
 			xpLabel.text = $"{rank.XpIntoLevel:N0} / {rank.XpForNextLevel:N0} XP";
 

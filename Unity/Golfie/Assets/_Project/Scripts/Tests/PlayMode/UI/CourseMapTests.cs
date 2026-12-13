@@ -8,11 +8,9 @@ using Golfie.Save;
 using Golfie.Services;
 using NUnit.Framework;
 using TMPro;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.AddressableAssets.ResourceLocators;
-using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.ResourceManagement.ResourceLocations;
 using UnityEngine.ResourceManagement.ResourceProviders;
 using UnityEngine.SceneManagement;
@@ -30,16 +28,13 @@ namespace Golfie.UI.Tests
         private static readonly bool[] HiddenDuringAccountChange = { false, true };
 
         [UnityTest]
-        public IEnumerator HomeBindsTheAssignedCoursesWithoutMutatingAuthoredAssets()
+        public IEnumerator HomeBindsTheFirstBundledAreaWithoutCopyingItsCourses()
         {
             var config = ShippedConfig;
             string rulesBefore = JsonUtility.ToJson(config);
-            var authoredCourses = AssetDatabase.LoadAssetAtPath<Golfie.Courses.CourseCatalog>(
-                "Assets/_Project/Data/Config/CourseCatalog.asset");
-            string coursesBefore = JsonUtility.ToJson(authoredCourses);
             var courses = Configure(config);
-            Assert.That(courses, Is.Not.SameAs(authoredCourses));
-            var area = Save.Session.Definition.CourseCatalogs.Single(value => value.Id == courses.Id);
+            var area = config.CourseCatalogs[0];
+            Assert.That(courses.Area, Is.SameAs(area));
             Assert.That(courses.Count, Is.EqualTo(area.Courses.Length));
             for (int i = 0; i < courses.Count; i++)
                 Assert.That(courses[i], Is.SameAs(area.Courses[i]));
@@ -48,10 +43,49 @@ namespace Golfie.UI.Tests
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var home = Object.FindAnyObjectByType<HomeScreen>();
             yield return WaitForHome(home);
-            Assert.That(Field<ScrollRect>(home, "map").content, Is.SameAs(Field<CourseMap>(home, "defaultMap").Content));
+            Assert.That(home.GetComponent<MapViewport>().Scroll.content, Is.SameAs(Field<CourseMap>(home.GetComponent<MapViewport>(), "defaultMap").Content));
             AssertPlayableHoles(home, 1);
             Assert.That(JsonUtility.ToJson(config), Is.EqualTo(rulesBefore));
-            Assert.That(JsonUtility.ToJson(authoredCourses), Is.EqualTo(coursesBefore));
+        }
+
+        [UnityTest]
+        public IEnumerator UnfinishedRoundRecoveryRequiresConfirmationForTheSameAttempt()
+        {
+            var courses = Configure(ShippedConfig);
+            Save.AssignAttempt(new AttemptData
+            {
+                Id = Guid.NewGuid().ToString("N"), CourseId = "retired_course", RulesVersion = "original"
+            });
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            var notice = Object.FindAnyObjectByType<SyncNotice>();
+            var review = Field<Button>(notice, "review");
+            var confirm = Field<Button>(notice, "retry");
+            var prompt = Field<TMP_Text>(notice, "message");
+            Assert.That(review.gameObject.activeInHierarchy, Is.True);
+            var beforeReview = prompt.text;
+            Assert.That(beforeReview, Is.Not.Empty);
+            review.onClick.Invoke();
+            Assert.That(confirm.gameObject.activeInHierarchy, Is.True);
+            Assert.That(prompt.text, Is.Not.Empty.And.Not.EqualTo(beforeReview));
+
+            // Another device replaced the retired round with one still locked on this map.
+            var replacement = new AttemptData
+            {
+                Id = Guid.NewGuid().ToString("N"), CourseId = courses[1].Id, RulesVersion = Save.Session.Definition.Version
+            };
+            Save.AssignAttempt(replacement);
+            confirm.onClick.Invoke();
+            Assert.That(Save.LastCommand, Is.Null);
+            Assert.That(confirm.gameObject.activeSelf, Is.False);
+
+            Save.SetPending(1);
+            Assert.That(review.gameObject.activeSelf, Is.False, "An uncertain result must settle first.");
+            Save.SetPending(0);
+            review.onClick.Invoke();
+            confirm.onClick.Invoke();
+            Assert.That(Save.LastCommand.Kind, Is.EqualTo(CommandKind.Abandon));
+            Assert.That(Save.LastCommand.AttemptId, Is.EqualTo(replacement.Id));
+            Assert.That(Save.LastCommand.RulesVersion, Is.EqualTo(replacement.RulesVersion));
         }
 
         [UnityTest]
@@ -62,12 +96,12 @@ namespace Golfie.UI.Tests
             var home = Object.FindAnyObjectByType<HomeScreen>();
             yield return WaitForHome(home);
 
-            var assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
-            var original = assigned.CourseCatalogs.Single(area => area.Id == ServiceProvider.Economy.Courses.Id);
+            var original = ServiceProvider.Economy.Courses.Area;
             Save.Confirm((SaveKeys.BestStars(original.Courses[0].Id), 1));
             yield return null;
             AssertPlayableHoles(home, 2);
             Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 2"));
+            var assigned = Golfie.Editor.Economy.EconomyResources.ReadBundledDefinition();
             assigned.CourseCatalogs = new[]
             {
                 new CourseCatalogDefinition
@@ -81,11 +115,11 @@ namespace Golfie.UI.Tests
                     Courses = original.Courses.Skip(1).ToArray()
                 }
             };
-            Save.Assign(assigned);
+            Save.Assign(assigned, new() { ["courses_other"] = Save.EstimatedServerUnixTime + 60 });
             home.PlayLevel(1);
             Assert.That(home.IsReady, Is.True, "A click before LateUpdate must not choose a removed course.");
             yield return null;
-            var map = Field<ScrollRect>(home, "map").content.GetComponent<CourseMap>();
+            var map = home.GetComponent<MapViewport>().Scroll.content.GetComponent<CourseMap>();
             for (int i = 0; i < map.Count; i++)
             {
                 var node = map[i];
@@ -95,7 +129,6 @@ namespace Golfie.UI.Tests
             Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 1"));
 
             var other = home.GetComponentsInChildren<Button>().Single(button => button.name == "Next area");
-            Save.Session.Deadlines = new() { ["courses_other"] = Save.EstimatedServerUnixTime + 60 };
             Save.SetOnline(false);
             other.onClick.Invoke();
             yield return WaitForHome(home);
@@ -116,14 +149,22 @@ namespace Golfie.UI.Tests
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var home = Object.FindAnyObjectByType<HomeScreen>();
             yield return WaitForHome(home);
-            var map = Field<ScrollRect>(home, "map").content.GetComponent<CourseMap>();
-            var assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
-            var updated = assigned.CourseCatalogs.Single(area => area.Id == courses.Id).Courses;
+            var map = home.GetComponent<MapViewport>().Scroll.content.GetComponent<CourseMap>();
+            var previous = Save.Session.Definition;
+            var updated = courses.Area.Courses.ToArray();
             (updated[0], updated[1]) = (updated[1], updated[0]);
+            var replacement = new CourseCatalogDefinition
+            {
+                Id = courses.Id, MapPrefabAddress = courses.Area.MapPrefabAddress, Courses = updated
+            };
+            var assigned = Golfie.Editor.Economy.EconomyResources.ReadBundledDefinition();
+            assigned.CourseCatalogs = new[] { replacement };
             Save.Assign(assigned);
 
             map[0].GetComponent<Button>().onClick.Invoke();
             Assert.That(map[0].Course, Is.SameAs(updated[0]));
+            Assert.That(courses.IndexOf(updated[0].Id), Is.Zero);
+            Assert.That(previous.Courses[updated[0].Id].Slot, Is.EqualTo(1));
             Assert.That(map[0].CanPlay, Is.True);
             Assert.That(home.IsReady, Is.True, "The previous slot's click must not start the new course.");
         }
@@ -136,7 +177,7 @@ namespace Golfie.UI.Tests
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var home = Object.FindAnyObjectByType<HomeScreen>();
             yield return WaitForHome(home);
-            var scroll = Field<ScrollRect>(home, "map");
+            var scroll = home.GetComponent<MapViewport>().Scroll;
             var previousMap = scroll.content.GetComponent<CourseMap>();
             var previousSave = Save;
             var previousEconomy = PlayerEconomy;
@@ -183,7 +224,7 @@ namespace Golfie.UI.Tests
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var home = Object.FindAnyObjectByType<HomeScreen>();
             yield return WaitForHome(home);
-            var map = Field<ScrollRect>(home, "map").content.GetComponent<CourseMap>();
+            var map = home.GetComponent<MapViewport>().Scroll.content.GetComponent<CourseMap>();
             var ball = Field<RectTransform>(map, "ball");
             var shadow = Field<RectTransform>(map, "ballShadow");
             Vector3 origin = map.Content.InverseTransformPoint(map.HoleAt(-1).position);
@@ -208,7 +249,7 @@ namespace Golfie.UI.Tests
                 Assert.That(map.gameObject.activeInHierarchy, Is.True, "Disabling only Home must still cancel the map's shot.");
                 home.enabled = true;
                 yield return WaitForHome(home);
-                Assert.That(Field<ScrollRect>(home, "map").content, Is.SameAs(map.Content));
+                Assert.That(home.GetComponent<MapViewport>().Scroll.content, Is.SameAs(map.Content));
                 Assert.That(home.GetComponentsInChildren<CourseMap>(true), Has.Length.EqualTo(1));
             }
         }
@@ -220,7 +261,7 @@ namespace Golfie.UI.Tests
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var home = Object.FindAnyObjectByType<HomeScreen>();
             yield return WaitForHome(home);
-            var map = Field<ScrollRect>(home, "map").content.GetComponent<CourseMap>();
+            var map = home.GetComponent<MapViewport>().Scroll.content.GetComponent<CourseMap>();
             var ball = Field<RectTransform>(map, "ball");
             var shadow = Field<RectTransform>(map, "ballShadow");
             Vector3 destination = map.Content.InverseTransformPoint(map.HoleAt(0).position);
@@ -234,14 +275,32 @@ namespace Golfie.UI.Tests
             Assert.That(ball.localScale, Is.EqualTo(new Vector3(0.5f, 0.25f, 1f)));
         }
 
+        [Test]
+        public void ShorterEventSharingTheEmbeddedMapDoesNotRequireABundleOnRestore()
+        {
+            var restored = ShippedConfig;
+            var home = restored.CourseCatalogs[0];
+            var bundled = new EconomyDefinition
+            {
+                ShopCatalogs = restored.ShopCatalogs,
+                CourseCatalogs = new[] { home, new CourseCatalogDefinition
+                {
+                    Id = "event", MapPrefabAddress = home.MapPrefabAddress,
+                    Courses = new[] { new CourseDefinition { Id = "event_01" } }
+                } }
+            };
+            using var content = new AddressableContent(bundled, CourseMap.ValidatePrefab);
+            var install = content.PrepareAsync(restored, new Dictionary<string, int>(), allowDownload: false);
+            Assert.That(install.IsCompletedSuccessfully, Is.True, install.Exception?.Message);
+        }
+
         [UnityTest]
         public IEnumerator PendingMapRespectsHomeLifetime([ValueSource(nameof(MapLoads))] MapLoad action)
         {
             var courses = Configure(ShippedConfig);
-            var area = ServiceProvider.Economy.Definition.Areas[courses.Id];
-            var prefab = Addressables.LoadAssetAsync<GameObject>(area.MapPrefabAddress);
-            yield return prefab;
-            Assert.That(prefab.Status, Is.EqualTo(AsyncOperationStatus.Succeeded));
+            var area = courses.Area;
+            var prefab = MapPrefab;
+            yield return Addressables.InitializeAsync();
             string address = "test_map_" + Guid.NewGuid().ToString("N");
             var provider = new DeferredMapProvider();
             var locator = new ResourceLocationMap(address, 1);
@@ -265,7 +324,7 @@ namespace Golfie.UI.Tests
                 if (action != MapLoad.Replace) Save.Assign(assigned);
                 yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
                 var home = Object.FindAnyObjectByType<HomeScreen>();
-                var scroll = Field<ScrollRect>(home, "map");
+                var scroll = home.GetComponent<MapViewport>().Scroll;
                 var previous = scroll.content;
                 if (action == MapLoad.Replace)
                 {
@@ -284,11 +343,11 @@ namespace Golfie.UI.Tests
                     Assert.That(previous.gameObject.activeInHierarchy, Is.True);
                     Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 1"));
                     home.PlayNext();
-                    Assert.That(Field<Image>(home, "iris").gameObject.activeSelf, Is.False);
+                    Assert.That(Field<Image>(home.GetComponent<MapTransition>(), "iris").gameObject.activeSelf, Is.False);
                 }
                 else if (action == MapLoad.Unload) yield return SceneManager.UnloadSceneAsync("Game");
                 else home.enabled = false;
-                provider.Complete(prefab.Result);
+                provider.Complete(prefab);
 
                 if (action != MapLoad.Unload)
                 {
@@ -296,7 +355,7 @@ namespace Golfie.UI.Tests
                     while (scroll.content == previous && Time.realtimeSinceStartup < deadline) yield return null;
                     Assert.That(scroll.content, Is.Not.Null.And.Not.SameAs(previous));
                     var instance = scroll.content.GetComponent<CourseMap>();
-                    var authored = prefab.Result.GetComponent<CourseMap>();
+                    var authored = prefab.GetComponent<CourseMap>();
                     Assert.That(instance.Content.sizeDelta, Is.EqualTo(authored.Content.sizeDelta));
                     Assert.That(instance.Content.pivot, Is.EqualTo(authored.Content.pivot));
                     for (int i = 0; i < instance.Count; i++)
@@ -329,10 +388,9 @@ namespace Golfie.UI.Tests
             }
             finally
             {
-                if (provider.Waiting) provider.Complete(prefab.Result);
+                if (provider.Waiting) provider.Complete(prefab);
                 Addressables.RemoveResourceLocator(locator);
                 Addressables.ResourceManager.ResourceProviders.Remove(provider);
-                Addressables.Release(prefab);
             }
         }
 

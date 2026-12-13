@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace Golfie.UI
 {
     /// <summary>
-    /// Displays save status and asks for confirmation before discarding a blocked result.
+    /// Offers recovery on the map even when an unfinished round's course is no longer available.
     /// </summary>
     public sealed class SyncNotice : MonoBehaviour
     {
@@ -23,12 +23,15 @@ namespace Golfie.UI
         [Header("Messages")]
         [SerializeField, Required] private string restorePrompt;
         [SerializeField, Required] private string discardPrompt;
+        [SerializeField, Required] private string roundPrompt;
+        [SerializeField, Required] private string abandonPrompt;
         [SerializeField, Required] private string keepCaption;
         [SerializeField, Required] private string discardCaption;
 
         private ISaveService _save;
+        private IAccountService _account;
         private string _reviewCaption, _retryCaption;
-        private string _reviewedConflict;
+        private (string Conflict, string Round) _reviewed;
         private bool _busy;
 
         private void Awake()
@@ -40,6 +43,8 @@ namespace Golfie.UI
         private void OnEnable()
         {
             _save = ServiceProvider.Save;
+            _account = ServiceProvider.Account;
+            if (_account != null) _account.IdentityChanged += Refresh;
             _save.StatusChanged += Refresh;
             Refresh();
         }
@@ -47,42 +52,70 @@ namespace Golfie.UI
         private void OnDisable()
         {
             _save.StatusChanged -= Refresh;
-            _reviewedConflict = null;
+            if (_account != null) _account.IdentityChanged -= Refresh;
+            _reviewed = default;
         }
 
-        private void Refresh()
+        private (string Conflict, string Round) ReviewTarget(out string status)
         {
-            bool signedOut = ServiceProvider.Account?.RequiresSignIn == true;
-            string status = signedOut ? restorePrompt : _save.SyncMessage;
-            bool canReview = !signedOut && _save.CanDiscardPending;
-            if (!canReview || _reviewedConflict != status) _reviewedConflict = null;
-            bool confirm = _reviewedConflict != null;
+            if (_account?.RequiresSignIn == true)
+            {
+                status = restorePrompt;
+                return default;
+            }
+
+            status = _save.SyncMessage;
+            if (_save.CanDiscardPending) return (status, null);
+            if (_save.NeedsReview || _save.PendingCount != 0 || (!_save.IsOnline && !_save.HasOfflineAttempt) ||
+                _save.ActiveAttempt is not { } attempt) return default;
+
+            if (string.IsNullOrEmpty(status)) status = roundPrompt;
+            return (null, attempt.Id);
+        }
+
+        private void Refresh() => Show(false);
+        public void Review() => Show(true);
+
+        private void Show(bool toggleReview)
+        {
+            if (_account?.LocalOnly == true)
+            {
+                panel.SetActive(false);
+                return;
+            }
+            var target = ReviewTarget(out string status);
+            if (_reviewed != target) _reviewed = default;
+            if (toggleReview) _reviewed = _reviewed == default ? target : default;
+            bool confirm = _reviewed != default;
             panel.SetActive(!string.IsNullOrEmpty(status));
-            message.text = confirm ? discardPrompt : status;
-            review.gameObject.SetActive(canReview);
+            message.text = !confirm ? status : target.Round != null ? abandonPrompt : discardPrompt;
+            review.gameObject.SetActive(target != default);
+            retry.gameObject.SetActive(_account?.RequiresSignIn != true && (confirm || target.Round == null || !_save.IsOnline));
             review.interactable = retry.interactable = !_busy && !_save.IsSyncing;
             reviewLabel.text = confirm ? keepCaption : _reviewCaption;
             retryLabel.text = confirm ? discardCaption : _retryCaption;
         }
 
-        public void Review()
-        {
-            _reviewedConflict = _reviewedConflict == null ? _save.SyncMessage : null;
-            Refresh();
-        }
-
         public async void Retry()
         {
-            if (_busy || _save.IsSyncing) return;
+            if (_busy || _save.IsSyncing || !ReferenceEquals(_save, ServiceProvider.Save)) return;
             _busy = true;
             try
             {
-                bool retryConflict = _save.NeedsReview && _reviewedConflict == null;
-                if (_reviewedConflict != null && _save.CanDiscardPending && _reviewedConflict == _save.SyncMessage)
-                    await _save.DiscardPendingAsync();
-                _reviewedConflict = null;
-                if (!this || !ReferenceEquals(_save, ServiceProvider.Save)) return;
+                var confirmed = _reviewed;
+                // Another device can replace an attempt while the confirmation is open.
                 Refresh();
+                if (_reviewed != confirmed) return;
+                _reviewed = default;
+                if (confirmed.Round != null)
+                {
+                    await ServiceProvider.Economy.AbandonAsync();
+                    return;
+                }
+
+                bool retryConflict = _save.NeedsReview && confirmed == default;
+                if (confirmed.Conflict != null) await _save.DiscardPendingAsync();
+                if (!this || !ReferenceEquals(_save, ServiceProvider.Save)) return;
                 await ServiceProvider.Account.SyncAsync();
                 // Only a deliberate retry can clear a review on this player's queue.
                 if (retryConflict && ReferenceEquals(_save, ServiceProvider.Save) && _save.IsOnline && _save.NeedsReview)

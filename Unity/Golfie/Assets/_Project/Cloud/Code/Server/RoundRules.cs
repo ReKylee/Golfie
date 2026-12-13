@@ -12,11 +12,12 @@ namespace Golfie.Cloud
         internal static CommandResult Begin(PlayerData data, EconomyDefinition rules, GameCommand command,
             long now, string assignmentId, string assignmentHash)
         {
-            if (!rules.Courses.TryGetValue(command.CourseId, out var course) || !SessionRewards.Available(data, course))
+            if (command.CourseId == null || !rules.Courses.TryGetValue(command.CourseId, out var location) ||
+                !SessionRewards.Available(data, location.Course))
                 return command.Reject("course_unavailable");
             data.SetRecord(SaveKeys.Attempt, new AttemptData
             {
-                Id = Guid.NewGuid().ToString("N"), CourseId = course.Id,
+                Id = Guid.NewGuid().ToString("N"), CourseId = command.CourseId,
                 RulesVersion = rules.Version, StartedAt = now,
                 AssignmentId = assignmentId, ConfigAssignmentHash = assignmentHash
             });
@@ -62,9 +63,10 @@ namespace Golfie.Cloud
             return new CommandResult { Id = command.Id, CoinsDelta = -price };
         }
 
-        internal static CommandResult Finish(PlayerData data, EconomyDefinition rules, GameCommand command, long now, bool continued)
+        internal static CommandResult Finish(PlayerData data, EconomyDefinition rules, GameCommand command, long now,
+            bool continued, CourseDefinition course)
         {
-            if (!rules.Courses.TryGetValue(command.CourseId, out var course) || !course.Approved)
+            if (!course.Approved || course.Id != command.CourseId)
                 return command.Reject("course_unavailable");
             int limit = continued ? rules.Continue.ExtraMoves : course.MoveLimit;
             if (command.RemainingMoves < 0 || command.RemainingMoves >= limit || command.CoinPickups < 0 ||

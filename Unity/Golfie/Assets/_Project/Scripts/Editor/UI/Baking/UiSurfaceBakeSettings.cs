@@ -13,10 +13,7 @@ namespace Golfie.UI.Editor
         [SerializeField, Tooltip("Project folder for new PNGs. Existing outputs keep their paths and GUIDs.")]
         private DefaultAsset outputFolder;
         [SerializeField] private Surface[] surfaces = Array.Empty<Surface>();
-        [SerializeField] private BackgroundJob background = new()
-        {
-            Tint = Color.white, PositionAsUv1 = true, Regions = Array.Empty<Region>()
-        };
+        [SerializeField] private BackgroundJob background;
 
         internal Surface[] Surfaces => surfaces;
         internal BackgroundJob Background => background;
@@ -42,11 +39,7 @@ namespace Golfie.UI.Editor
         public struct Surface
         {
             [Tooltip("Asset name for a new PNG.")] public string Name;
-            [Tooltip("The source Golfie/UI/Surface material.")] public Material Material;
-            [Tooltip("Source Image tint; white shadows retain their runtime Image tint.")] public Color Tint;
-            [InspectorName("Logical Size (canvas units)"), Tooltip("One canvas unit per pixel; dimensions must be 1 to 512.")]
-            public Vector2Int LogicalSize;
-            [Tooltip("Match the source PositionAsUV1 component; DottedPath leaves UV1 empty.")] public bool PositionAsUv1;
+            [Tooltip("Draw in hierarchy order, back to front. The combined bounds define one sprite.")] public SurfaceLayer[] Layers;
             [InspectorName("Border (left, bottom, right, top)"), Tooltip("Fixed edges for a Sliced Image, in canvas units.")]
             public Vector4 Border;
             [Tooltip("Sprite Atlas V2 receiving this generated sprite.")] public SpriteAtlas Atlas;
@@ -54,22 +47,23 @@ namespace Golfie.UI.Editor
         }
 
         [Serializable]
-        public struct BackgroundJob
+        public struct SurfaceLayer
         {
-            [Tooltip("A RectTransform in a prefab. Its local bounds define the source quad.")] public RectTransform Source;
-            public Material Material;
-            public Texture2D InputTexture;
-            public Color Tint;
-            [Tooltip("Supply source vertex positions in UV1 when required by the material.")] public bool PositionAsUv1;
-            [Tooltip("Sprite Atlas V2 receiving the background regions.")] public SpriteAtlas Atlas;
-            [Tooltip("Image targets in the same prefab. Their rectangles define the capture regions.")] public Region[] Regions;
+            [Tooltip("The source Golfie/UI/Surface material.")] public Material Material;
+            [Tooltip("Image tint. Keep standalone shadows white to tint them at runtime.")] public Color Tint;
+            [Tooltip("Center of this layer in canvas units.")] public Vector2Int Offset;
+            [Tooltip("Size in canvas units at one pixel per unit.")] public Vector2Int LogicalSize;
+            [Tooltip("Match the source PositionAsUV1 component.")] public bool PositionAsUv1;
         }
 
         [Serializable]
-        public struct Region
+        public struct BackgroundJob
         {
-            [Tooltip("Owns its generated sprite. Its name supplies a new PNG filename.")] public Image Target;
-            [Min(0.01f), Tooltip("Pixels per canvas unit; 1 keeps the authored resolution.")] public float ResolutionScale;
+            [Tooltip("Full-resolution fairway in the map prefab. Its name supplies a new PNG filename.")] public RawImage Map;
+            [Tooltip("Half-resolution elastic scroll regions directly below and above the map.")] public RawImage Below;
+            public RawImage Above;
+            public Material Material;
+            public Texture2D InputTexture;
         }
     }
 }

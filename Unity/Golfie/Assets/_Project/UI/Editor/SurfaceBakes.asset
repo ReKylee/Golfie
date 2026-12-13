@@ -14,99 +14,84 @@ MonoBehaviour:
   m_EditorClassIdentifier: Golfie.Editor::Golfie.UI.Editor.UiSurfaceBakeSettings
   outputFolder: {fileID: 102900000, guid: e40c62302dfc72d4eb859ae8ab34ee3b, type: 3}
   surfaces:
-  - Name: CourseGreen
-    Material: {fileID: 2100000, guid: 05d9ca9aa7b16c04b8aad23457d0f695, type: 2}
-    Tint: {r: 0.46666667, g: 0.73333335, b: 0.4, a: 1}
-    LogicalSize: {x: 250, y: 150}
-    PositionAsUv1: 1
+  - Name: CoursePlate
+    Layers:
+    - Material: {fileID: 2100000, guid: d53fba06c265bee4e98c7b0f242ab3fa, type: 2}
+      Tint: {r: 0, g: 0, b: 0, a: 0.3}
+      Offset: {x: 12, y: -29}
+      LogicalSize: {x: 272, y: 172}
+      PositionAsUv1: 0
+    - Material: {fileID: 2100000, guid: 847c2a0ad0670af41b5eb8f0530796bc, type: 2}
+      Tint: {r: 0.19607843, g: 0.34901962, b: 0.20392157, a: 1}
+      Offset: {x: 0, y: -15}
+      LogicalSize: {x: 250, y: 150}
+      PositionAsUv1: 0
+    - Material: {fileID: 2100000, guid: 05d9ca9aa7b16c04b8aad23457d0f695, type: 2}
+      Tint: {r: 0.46666667, g: 0.73333335, b: 0.4, a: 1}
+      Offset: {x: 0, y: 0}
+      LogicalSize: {x: 250, y: 150}
+      PositionAsUv1: 1
+    - Material: {fileID: 2100000, guid: c78ec014189beef4695643731047d3cd, type: 2}
+      Tint: {r: 0.08627451, g: 0.08235294, b: 0.05882353, a: 1}
+      Offset: {x: 0, y: 8}
+      LogicalSize: {x: 54, y: 34}
+      PositionAsUv1: 0
     Border: {x: 0, y: 0, z: 0, w: 0}
     Atlas: {fileID: 100100200, guid: 4a1a3282036021344be375bd1fc817d6, type: 3}
     Output: {fileID: 21300000, guid: fc75ad3052f52b245a7a344659057293, type: 3}
-  - Name: CourseEdge
-    Material: {fileID: 2100000, guid: 847c2a0ad0670af41b5eb8f0530796bc, type: 2}
-    Tint: {r: 0.19607843, g: 0.34901962, b: 0.20392157, a: 1}
-    LogicalSize: {x: 250, y: 150}
-    PositionAsUv1: 0
-    Border: {x: 0, y: 0, z: 0, w: 0}
-    Atlas: {fileID: 100100200, guid: 4a1a3282036021344be375bd1fc817d6, type: 3}
-    Output: {fileID: 21300000, guid: 5b74f7a8590089e499b4d46dae6f360e, type: 3}
-  - Name: CourseHole
-    Material: {fileID: 2100000, guid: c78ec014189beef4695643731047d3cd, type: 2}
-    Tint: {r: 0.08627451, g: 0.08235294, b: 0.05882353, a: 1}
-    LogicalSize: {x: 54, y: 34}
-    PositionAsUv1: 0
-    Border: {x: 0, y: 0, z: 0, w: 0}
-    Atlas: {fileID: 100100200, guid: 4a1a3282036021344be375bd1fc817d6, type: 3}
-    Output: {fileID: 21300000, guid: f85c5598238cffe4bb8930aad6fd332a, type: 3}
-  - Name: CourseShadow
-    Material: {fileID: 2100000, guid: d53fba06c265bee4e98c7b0f242ab3fa, type: 2}
-    Tint: {r: 1, g: 1, b: 1, a: 1}
-    LogicalSize: {x: 272, y: 172}
-    PositionAsUv1: 0
-    Border: {x: 0, y: 0, z: 0, w: 0}
-    Atlas: {fileID: 100100200, guid: 4a1a3282036021344be375bd1fc817d6, type: 3}
-    Output: {fileID: 21300000, guid: a100e22254391f343a2bbfd35a997711, type: 3}
   - Name: PathDot
-    Material: {fileID: 2100000, guid: 847c2a0ad0670af41b5eb8f0530796bc, type: 2}
-    Tint: {r: 1, g: 1, b: 1, a: 1}
-    LogicalSize: {x: 14, y: 14}
-    PositionAsUv1: 0
+    Layers:
+    - Material: {fileID: 2100000, guid: 847c2a0ad0670af41b5eb8f0530796bc, type: 2}
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Offset: {x: 0, y: 0}
+      LogicalSize: {x: 14, y: 14}
+      PositionAsUv1: 0
     Border: {x: 0, y: 0, z: 0, w: 0}
     Atlas: {fileID: 100100200, guid: 4a1a3282036021344be375bd1fc817d6, type: 3}
     Output: {fileID: 21300000, guid: 12ab5f2abad126a4a83b3782309c5d88, type: 3}
   - Name: CardShadow
-    Material: {fileID: 2100000, guid: f2052dec5bce3744fbdc870daf7d42f0, type: 2}
-    Tint: {r: 1, g: 1, b: 1, a: 1}
-    LogicalSize: {x: 248, y: 242}
-    PositionAsUv1: 0
+    Layers:
+    - Material: {fileID: 2100000, guid: f2052dec5bce3744fbdc870daf7d42f0, type: 2}
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Offset: {x: 0, y: 0}
+      LogicalSize: {x: 104, y: 106}
+      PositionAsUv1: 0
     Border: {x: 48, y: 48, z: 48, w: 48}
     Atlas: {fileID: 100100200, guid: 60bdfa443c593b8499af5b94018cc17f, type: 3}
     Output: {fileID: 21300000, guid: 82ca81d348258974a9b35763560a280d, type: 3}
   - Name: WalletShadow
-    Material: {fileID: 2100000, guid: 012584721c20801458e02651f915146b, type: 2}
-    Tint: {r: 1, g: 1, b: 1, a: 1}
-    LogicalSize: {x: 300, y: 120}
-    PositionAsUv1: 0
+    Layers:
+    - Material: {fileID: 2100000, guid: 012584721c20801458e02651f915146b, type: 2}
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Offset: {x: 0, y: 0}
+      LogicalSize: {x: 128, y: 120}
+      PositionAsUv1: 0
     Border: {x: 60, y: 60, z: 60, w: 60}
     Atlas: {fileID: 100100200, guid: 60bdfa443c593b8499af5b94018cc17f, type: 3}
     Output: {fileID: 21300000, guid: 296fe87ccee503848a3e55419c8440cf, type: 3}
   - Name: IconShadow
-    Material: {fileID: 2100000, guid: 012584721c20801458e02651f915146b, type: 2}
-    Tint: {r: 1, g: 1, b: 1, a: 1}
-    LogicalSize: {x: 110, y: 110}
-    PositionAsUv1: 0
+    Layers:
+    - Material: {fileID: 2100000, guid: 012584721c20801458e02651f915146b, type: 2}
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Offset: {x: 0, y: 0}
+      LogicalSize: {x: 110, y: 110}
+      PositionAsUv1: 0
     Border: {x: 0, y: 0, z: 0, w: 0}
     Atlas: {fileID: 100100200, guid: 60bdfa443c593b8499af5b94018cc17f, type: 3}
     Output: {fileID: 21300000, guid: e11f6e908261bae4b9e36255949292f4, type: 3}
   - Name: PillShadow84
-    Material: {fileID: 2100000, guid: 012584721c20801458e02651f915146b, type: 2}
-    Tint: {r: 1, g: 1, b: 1, a: 1}
-    LogicalSize: {x: 350, y: 84}
-    PositionAsUv1: 1
+    Layers:
+    - Material: {fileID: 2100000, guid: 012584721c20801458e02651f915146b, type: 2}
+      Tint: {r: 1, g: 1, b: 1, a: 1}
+      Offset: {x: 0, y: 0}
+      LogicalSize: {x: 94, y: 84}
+      PositionAsUv1: 1
     Border: {x: 42, y: 42, z: 42, w: 42}
     Atlas: {fileID: 100100200, guid: 60bdfa443c593b8499af5b94018cc17f, type: 3}
     Output: {fileID: 21300000, guid: b3b303ed23a869a4693e328c005c0ea8, type: 3}
-  - Name: PillShadow82
-    Material: {fileID: 2100000, guid: 012584721c20801458e02651f915146b, type: 2}
-    Tint: {r: 1, g: 1, b: 1, a: 1}
-    LogicalSize: {x: 350, y: 82}
-    PositionAsUv1: 1
-    Border: {x: 41, y: 41, z: 41, w: 41}
-    Atlas: {fileID: 100100200, guid: 60bdfa443c593b8499af5b94018cc17f, type: 3}
-    Output: {fileID: 21300000, guid: cd5250562fdefb24bb4ec7f8f0f6e83b, type: 3}
   background:
-    Source: {fileID: 5433112970876333515, guid: a7014ea6b9765d548a12eb0586080139, type: 3}
+    Map: {fileID: 1181936910977023649, guid: a7014ea6b9765d548a12eb0586080139, type: 3}
+    Below: {fileID: 8214379236114932247, guid: a7014ea6b9765d548a12eb0586080139, type: 3}
+    Above: {fileID: 7682220529159815450, guid: a7014ea6b9765d548a12eb0586080139, type: 3}
     Material: {fileID: 2100000, guid: adfcca1a384252b49aacdce38fba220b, type: 2}
     InputTexture: {fileID: 2800000, guid: deb93159bb8366b4294f17aaf3707d4a, type: 3}
-    Tint: {r: 1, g: 1, b: 1, a: 1}
-    PositionAsUv1: 1
-    Atlas: {fileID: 100100200, guid: d71d8e9577d474f4e85c23c6080177f1, type: 3}
-    Regions:
-    - Target: {fileID: 196953976233094761, guid: a7014ea6b9765d548a12eb0586080139, type: 3}
-      ResolutionScale: 1
-    - Target: {fileID: 5050777651355028184, guid: a7014ea6b9765d548a12eb0586080139, type: 3}
-      ResolutionScale: 1
-    - Target: {fileID: 6562420424109518662, guid: a7014ea6b9765d548a12eb0586080139, type: 3}
-      ResolutionScale: 1
-    - Target: {fileID: 6584145824028074650, guid: a7014ea6b9765d548a12eb0586080139, type: 3}
-      ResolutionScale: 1

@@ -32,7 +32,7 @@ namespace Golfie.UI.Tests
         }
 
         [Test]
-        public void RebakingUpdatesPixelsAndMovesTheSpriteWithoutChangingItsGuidOrBorder()
+        public void RebakingMovesTheSpriteToATightlyPackedAtlasOnlyAfterClearingItsBorder()
         {
             if (!SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.ARGBFloat))
                 Assert.Ignore("This test requires an Editor graphics device for the UI material bake.");
@@ -45,7 +45,7 @@ namespace Golfie.UI.Tests
                 var material = new Material(shader);
                 AssetDatabase.CreateAsset(material, folder + "/Surface.mat");
                 var firstAtlas = CreateAtlas(folder + "/First.spriteatlasv2");
-                var secondAtlas = CreateAtlas(folder + "/Second.spriteatlasv2");
+                var secondAtlas = CreateAtlas(folder + "/Second.spriteatlasv2", meshPacking: true);
                 var settings = ScriptableObject.CreateInstance<UiSurfaceBakeSettings>();
                 AssetDatabase.CreateAsset(settings, folder + "/Bakes.asset");
                 using (var serialized = new SerializedObject(settings))
@@ -55,9 +55,17 @@ namespace Golfie.UI.Tests
                     surfaces.arraySize = 1;
                     var surface = surfaces.GetArrayElementAtIndex(0);
                     surface.FindPropertyRelative("Name").stringValue = "Surface";
-                    surface.FindPropertyRelative("Material").objectReferenceValue = material;
-                    surface.FindPropertyRelative("Tint").colorValue = Color.red;
-                    surface.FindPropertyRelative("LogicalSize").vector2IntValue = new Vector2Int(32, 32);
+                    var layers = surface.FindPropertyRelative("Layers");
+                    layers.arraySize = 2;
+                    var back = layers.GetArrayElementAtIndex(0);
+                    back.FindPropertyRelative("Material").objectReferenceValue = material;
+                    back.FindPropertyRelative("Tint").colorValue = Color.red;
+                    back.FindPropertyRelative("LogicalSize").vector2IntValue = new Vector2Int(32, 32);
+                    var front = layers.GetArrayElementAtIndex(1);
+                    front.FindPropertyRelative("Material").objectReferenceValue = material;
+                    front.FindPropertyRelative("Tint").colorValue = Color.green;
+                    front.FindPropertyRelative("LogicalSize").vector2IntValue = new Vector2Int(16, 16);
+                    front.FindPropertyRelative("Offset").vector2IntValue = new Vector2Int(10, 0);
                     surface.FindPropertyRelative("Border").vector4Value = new Vector4(4, 4, 4, 4);
                     surface.FindPropertyRelative("Atlas").objectReferenceValue = firstAtlas;
                     serialized.ApplyModifiedPropertiesWithoutUndo();
@@ -67,6 +75,15 @@ namespace Golfie.UI.Tests
                 string path = folder + "/Surface.png";
                 string guid = AssetDatabase.AssetPathToGUID(path);
                 byte[] before = File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Application.dataPath), path));
+                var pixels = new Texture2D(2, 2);
+                try
+                {
+                    Assert.That(pixels.LoadImage(before), Is.True);
+                    Assert.That(pixels.width, Is.EqualTo(34), "Include the overhanging layer.");
+                    Assert.That(pixels.GetPixel(10, 16).r, Is.GreaterThan(0.5f));
+                    Assert.That(pixels.GetPixel(26, 16).g, Is.GreaterThan(0.5f), "The front layer covers the back.");
+                }
+                finally { Object.DestroyImmediate(pixels); }
                 var sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 Assert.That(sprite.border, Is.EqualTo(new Vector4(4, 4, 4, 4)));
                 Assert.That(AssetDatabase.LoadAssetAtPath<SpriteAtlas>(folder + "/First.spriteatlasv2").CanBindTo(sprite), Is.True);
@@ -74,8 +91,15 @@ namespace Golfie.UI.Tests
                 using (var serialized = new SerializedObject(settings))
                 {
                     var surface = serialized.FindProperty("surfaces").GetArrayElementAtIndex(0);
-                    surface.FindPropertyRelative("Tint").colorValue = Color.blue;
+                    var back = surface.FindPropertyRelative("Layers").GetArrayElementAtIndex(0);
+                    back.FindPropertyRelative("Tint").colorValue = Color.blue;
                     surface.FindPropertyRelative("Atlas").objectReferenceValue = secondAtlas;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+
+                    var error = Assert.Throws<InvalidOperationException>(() =>
+                        UiTextureBaker.Bake(EditorUserBuildSettings.activeBuildTarget, settings));
+                    Assert.That(error.Message, Does.Contain("nine-slice"));
+                    surface.FindPropertyRelative("Border").vector4Value = Vector4.zero;
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
                 UiTextureBaker.Bake(EditorUserBuildSettings.activeBuildTarget, settings);
@@ -84,7 +108,7 @@ namespace Golfie.UI.Tests
                 sprite = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 Assert.That(AssetDatabase.AssetPathToGUID(path), Is.EqualTo(guid));
                 Assert.That(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(Application.dataPath), path)), Is.Not.EqualTo(before));
-                Assert.That(sprite.border, Is.EqualTo(new Vector4(4, 4, 4, 4)));
+                Assert.That(sprite.border, Is.EqualTo(Vector4.zero));
                 Assert.That(AssetDatabase.LoadAssetAtPath<SpriteAtlas>(folder + "/First.spriteatlasv2").GetPackables(), Is.Empty);
                 var packed = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(folder + "/Second.spriteatlasv2");
                 Assert.That(packed.GetPackables(), Has.Length.EqualTo(1));
@@ -93,7 +117,7 @@ namespace Golfie.UI.Tests
             finally { AssetDatabase.DeleteAsset(folder); }
         }
 
-        private static SpriteAtlas CreateAtlas(string path)
+        private static SpriteAtlas CreateAtlas(string path, bool meshPacking = false)
         {
             var source = new SpriteAtlasAsset();
             try { SpriteAtlasAsset.Save(source, path); }
@@ -102,7 +126,7 @@ namespace Golfie.UI.Tests
             var importer = (SpriteAtlasImporter)AssetImporter.GetAtPath(path);
             importer.packingSettings = new SpriteAtlasPackingSettings
             {
-                enableRotation = false, enableTightPacking = false, padding = 4
+                enableRotation = meshPacking, enableTightPacking = meshPacking, padding = 4
             };
             importer.SetPlatformSettings(new TextureImporterPlatformSettings
             {

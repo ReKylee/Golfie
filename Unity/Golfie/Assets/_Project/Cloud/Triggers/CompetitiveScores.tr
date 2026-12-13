@@ -4,7 +4,7 @@
     {
       "Name": "competitive-scores",
       "EventType": "com.unity.services.cloud-save.key-saved.v1",
-      "Filter": "data['idType'] == 'player' && data['accessClass'] == 'protected' && data['valueIncluded'] && (data['key'] == 'online_xp' || data['key'] == 'online_stars' || data['key'] == 'online_stickers')",
+      "Filter": "data['idType'] == 'player' && data['accessClass'] == 'protected' && data['valueIncluded'] && (data['key'] == 'xp' || data['key'] == 'stars' || data['key'] == 'stickers')",
       "ActionUrn": "urn:ugs:cloud-code:GolfieEconomy/PublishScore",
       "ActionType": "cloud-code"
     }

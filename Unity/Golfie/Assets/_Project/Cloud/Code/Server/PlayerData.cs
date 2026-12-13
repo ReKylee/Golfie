@@ -56,7 +56,8 @@ namespace Golfie.Cloud
             return values;
         }
 
-        internal int Load(SaveKey<int> key) => Progress.GetValueOrDefault(key.Name, key.DefaultValue);
+        internal int Load(SaveKey<int> key) => LeaderboardIds.Contains(key.Name)
+            ? LoadRecord(key) : Progress.GetValueOrDefault(key.Name, key.DefaultValue);
         internal bool Spend(SaveKey<int> key, int amount)
         {
             int balance = Load(key);
@@ -72,13 +73,23 @@ namespace Golfie.Cloud
         }
 
         internal int Amount(string key) => Progress.GetValueOrDefault(key);
-        internal void Set(SaveKey<int> key, int value) => Set(key.Name, value);
+        internal void Set(SaveKey<int> key, int value)
+        {
+            if (!LeaderboardIds.Contains(key.Name))
+            {
+                Set(key.Name, value);
+                return;
+            }
+            // The native key-saved event carries this scalar without a second read.
+            SetRecord(key, value);
+            IntegerChanges()[key.Name] = value;
+        }
 
         internal void Set(string key, int value)
         {
             Progress[key] = value;
             _changes[SaveKeys.Progress.Name] = Progress;
-            (_delta ??= new Dictionary<string, int>(StringComparer.Ordinal))[key] = value;
+            IntegerChanges()[key] = value;
         }
 
         internal void SetRecord<T>(SaveKey<T> key, T value)
@@ -87,7 +98,7 @@ namespace Golfie.Cloud
             _changes[key.Name] = value;
         }
 
-        internal Dictionary<string, int> IntegerChanges() => _delta ?? new Dictionary<string, int>();
+        internal Dictionary<string, int> IntegerChanges() => _delta ??= new Dictionary<string, int>(StringComparer.Ordinal);
 
         internal static async Task<PlayerData> ReadAsync(IGameApiClient api, IExecutionContext context,
             string playerId, IEnumerable<string> keys)

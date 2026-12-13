@@ -28,9 +28,10 @@ namespace Golfie.Save
         public static readonly SaveKey<ProcessedBatch[]> Batches = new SaveKey<ProcessedBatch[]>("batches", Array.Empty<ProcessedBatch>());
         public static readonly SaveKey<int> Coins = new SaveKey<int>("coins");
         public static readonly SaveKey<int> Diamonds = new SaveKey<int>("diamonds");
-        public static readonly SaveKey<int> Experience = new SaveKey<int>("xp");
+        public static readonly SaveKey<int> Experience = new(LeaderboardIds.Xp);
+        public static readonly SaveKey<int> TotalStars = new(LeaderboardIds.Stars);
         public static readonly SaveKey<int> ClubTier = new SaveKey<int>("club_tier");
-        public static readonly SaveKey<int> Stickers = new SaveKey<int>("stickers");
+        public static readonly SaveKey<int> Stickers = new(LeaderboardIds.Stickers);
         public static readonly SaveKey<int> GiftDay = new SaveKey<int>("gift_day");
         public static readonly SaveKey<int> DailyRewardLastDay = new SaveKey<int>("gift_last_day", -1);
         public static readonly DateTimeOffset FirstWinEpoch = new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero);

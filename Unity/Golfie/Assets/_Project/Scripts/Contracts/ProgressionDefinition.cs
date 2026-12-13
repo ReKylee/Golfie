@@ -26,13 +26,43 @@ namespace Golfie.Contracts
         public int MaximumRequirement;
         public RankDefinition[] Ranks = Array.Empty<RankDefinition>();
 
+        [NonSerialized] private ushort[] _rankByLevel;
+
+        private long RisingLevels => (MaximumRequirement - (long)InitialRequirement + Growth - 1) / Growth;
+
+        /// <summary>
+        /// Returns the lifetime XP at the start of a level. Costs form an arithmetic series up to the cap.
+        /// </summary>
+        public long XpAtLevel(int level)
+        {
+            long completed = level - 1L;
+            long rising = Math.Min(completed, RisingLevels);
+            return CostThrough(rising) + (completed - rising) * MaximumRequirement;
+        }
+
+        /// <summary>
+        /// Builds the lookup once per immutable assignment. Editable drafts rebuild it after threshold edits.
+        /// The final rank covers every higher level, so the index ends at its first level.
+        /// </summary>
+        public void RebuildRankIndex()
+        {
+            var index = new ushort[Ranks[^1].MinimumLevel];
+            for (int i = 1; i < Ranks.Length; i++)
+            {
+                int first = Ranks[i].MinimumLevel - 1;
+                int end = i + 1 == Ranks.Length ? index.Length : Ranks[i + 1].MinimumLevel - 1;
+                Array.Fill(index, checked((ushort)i), first, end - first);
+            }
+            _rankByLevel = index;
+        }
+
         /// <summary>
         /// Invert the rising XP cost once. After the cap each level costs the same amount.
         /// </summary>
         public AccountProgress Evaluate(long totalXp)
         {
             long growth = Growth;
-            long risingLevels = (MaximumRequirement - InitialRequirement + growth - 1) / growth;
+            long risingLevels = RisingLevels;
             long atCap = CostThrough(risingLevels);
             if (totalXp >= atCap)
             {
@@ -61,15 +91,9 @@ namespace Golfie.Contracts
 
         private AccountProgress Progress(long level, int earned, int required)
         {
-            int low = 0;
-            int high = Ranks.Length;
-            while (low + 1 < high)
-            {
-                int middle = (low + high) >> 1;
-                if (Ranks[middle].MinimumLevel > level) high = middle;
-                else low = middle;
-            }
-            return new AccountProgress(level, earned, required, Ranks[low]);
+            if (_rankByLevel == null) RebuildRankIndex();
+            int index = _rankByLevel[(int)Math.Min(level, _rankByLevel.Length) - 1];
+            return new AccountProgress(level, earned, required, Ranks[index]);
         }
     }
 }

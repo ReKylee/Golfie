@@ -68,7 +68,9 @@ namespace Golfie.Cloud
             if (command.Kind != CommandKind.Win) yield break;
             yield return SaveKeys.Offline.Name;
             yield return AdvertisementLedger.Key.Name;
-            foreach (string key in CompetitiveProgress.Keys(command)) yield return key;
+            yield return SaveKeys.Experience.Name;
+            yield return SaveKeys.TotalStars.Name;
+            if (command.StickerBits != 0) yield return SaveKeys.Stickers.Name;
         }
 
         internal static CommandResult Reject(this GameCommand command, string reason) =>

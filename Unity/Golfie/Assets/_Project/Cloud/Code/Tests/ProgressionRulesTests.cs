@@ -18,6 +18,7 @@ namespace GolfieEconomy.Tests
             Assert.That(progress.Level, Is.EqualTo(level));
             Assert.That(progress.XpIntoLevel, Is.EqualTo(into));
             Assert.That(progress.XpForNextLevel, Is.EqualTo(next));
+            Assert.That(rules.XpAtLevel((int)level), Is.EqualTo(total - into));
         }
 
         [Test]

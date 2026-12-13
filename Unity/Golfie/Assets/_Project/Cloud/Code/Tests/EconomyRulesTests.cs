@@ -80,7 +80,10 @@ namespace Golfie.Cloud.Tests
             Assert.That(response.Status, Is.EqualTo(CommandStatus.Applied));
             Assert.That(response.Results.Single().Status, Is.EqualTo(eligible ? CommandStatus.Applied : CommandStatus.Rejected));
             Assert.That(data.Load(SaveKeys.Coins), Is.EqualTo(eligible ? 30 : 0));
-            Assert.That(data.Changes.ContainsKey(LeaderboardIds.Xp), Is.False);
+            Assert.That(data.Load(SaveKeys.Experience), Is.EqualTo(eligible ? 120 : 0));
+            Assert.That(data.Load(SaveKeys.TotalStars), Is.EqualTo(eligible ? 3 : 0));
+            Assert.That(data.Changes.ContainsKey(LeaderboardIds.Xp), Is.EqualTo(eligible));
+            Assert.That(data.Changes.ContainsKey(LeaderboardIds.Stars), Is.EqualTo(eligible));
             Assert.That(data.LoadRecord(SaveKeys.Offline).NextSlot, Is.EqualTo(1));
             Assert.That(EconomyBatch.Apply(data, new EconomyRules(current), request, "hash", Now, "", "").Status,
                 Is.EqualTo(CommandStatus.Rejected));

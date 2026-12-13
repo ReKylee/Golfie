@@ -1,6 +1,0 @@
-{
-  "$schema": "https://ugs-config-schemas.unity3d.com/v1/leaderboards.schema.json",
-  "Name": "Online XP",
-  "SortOrder": "desc",
-  "UpdateType": "keepBest"
-}

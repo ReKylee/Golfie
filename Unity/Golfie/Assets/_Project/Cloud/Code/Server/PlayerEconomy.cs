@@ -46,7 +46,11 @@ namespace Golfie.Cloud
                         request.HasMorePending), request.IntegrityToken)))
                 throw new UnauthorizedAccessException("Google Play integrity verification failed.");
 
-            var keys = new List<string> { SaveKeys.Attempt.Name, SaveKeys.Offline.Name, SaveKeys.Progress.Name };
+            var keys = new List<string>
+            {
+                SaveKeys.Attempt.Name, SaveKeys.Offline.Name, SaveKeys.Progress.Name,
+                SaveKeys.Experience.Name, SaveKeys.TotalStars.Name, SaveKeys.Stickers.Name
+            };
             if (pendingBatchId != null) keys.Add(SaveKeys.Batches.Name);
             bool resolveAds = request.AdTickets is { Count: > 0 };
             if (resolveAds)
@@ -109,7 +113,11 @@ namespace Golfie.Cloud
             session.RevisionAtOpen = revision;
             if (created || revision != request.KnownRevision)
             {
+                // After the final commit the session takes ownership of the decoded map.
                 session.Progress = data.Progress;
+                session.Progress[SaveKeys.Experience.Name] = data.LoadRecord(SaveKeys.Experience);
+                session.Progress[SaveKeys.TotalStars.Name] = data.LoadRecord(SaveKeys.TotalStars);
+                session.Progress[SaveKeys.Stickers.Name] = data.LoadRecord(SaveKeys.Stickers);
                 session.Attempt = attempt;
                 session.Offline = data.LoadRecord(SaveKeys.Offline);
             }

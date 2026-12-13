@@ -15,13 +15,15 @@ namespace Golfie.Leaderboards
         public readonly int Rank;
         public readonly string Name;
         public readonly int Score;
+        public readonly string Tier;
         public readonly bool IsPlayer;
 
-        public RankedPlayer(int rank, string name, int score, bool isPlayer)
+        public RankedPlayer(int rank, string name, int score, string tier, bool isPlayer)
         {
             Rank = rank;
             Name = name;
             Score = score;
+            Tier = tier;
             IsPlayer = isPlayer;
         }
     }

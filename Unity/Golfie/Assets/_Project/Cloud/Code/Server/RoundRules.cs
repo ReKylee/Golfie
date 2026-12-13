@@ -73,9 +73,9 @@ namespace Golfie.Cloud
 
             var starsKey = SaveKeys.BestStars(course.Id);
             int best = data.Load(starsKey);
-            int owned = data.Load(SaveKeys.Stickers);
+            int owned = command.StickerBits == 0 ? 0 : data.Load(SaveKeys.Stickers);
             int collected = command.StickerBits & ~owned;
-            int count = StickerCount(collected);
+            int count = WinDefinition.StickerCount(collected);
             int stars = continued ? 1 : command.RemainingMoves >= course.ThreeStarMoves ? 3 :
                 command.RemainingMoves >= course.TwoStarMoves ? 2 : 1;
             var payouts = rules.Wins;
@@ -89,7 +89,7 @@ namespace Golfie.Cloud
             {
                 if (payouts.StickerSlots < 32 && (uint)collected >> payouts.StickerSlots != 0)
                     return command.Reject("score_invalid");
-                int before = StickerCount(owned);
+                int before = WinDefinition.StickerCount(owned);
                 int pages = (before + count) / payouts.StickersPerPage - before / payouts.StickersPerPage;
                 result.DiamondsDelta = checked(payouts.DiamondsPerPage * pages);
                 data.Set(SaveKeys.Stickers, owned | collected);
@@ -97,22 +97,16 @@ namespace Golfie.Cloud
             data.Credit(SaveKeys.Coins, result.CoinsDelta);
             data.Credit(SaveKeys.Diamonds, result.DiamondsDelta);
             data.Credit(SaveKeys.Experience, result.Xp);
-            if (stars > best) data.Set(starsKey, stars);
+            if (stars > best)
+            {
+                data.Set(starsKey, stars);
+                data.Credit(SaveKeys.TotalStars, stars - best);
+            }
             if (result.FirstClear)
                 data.Set(SaveKeys.FirstWinTime(course.Id), checked((int)(now - SaveKeys.FirstWinEpoch.ToUnixTimeSeconds())));
             if (command.Kind == CommandKind.Win)
-            {
-                CompetitiveProgress.Record(data, course.Id, result);
                 data.SetRecord<AttemptData>(SaveKeys.Attempt, null);
-            }
             return result;
-        }
-
-        private static int StickerCount(int mask)
-        {
-            int count = 0;
-            for (uint bits = (uint)mask; bits != 0; bits &= bits - 1) count++;
-            return count;
         }
     }
 }

@@ -59,6 +59,16 @@ namespace Golfie.Contracts
         public int StickersPerPage;
         public int DiamondsPerPage;
 
+        /// <summary>
+        /// Counts the unique album slots represented by a signed 32-bit ownership mask.
+        /// </summary>
+        public static int StickerCount(int mask)
+        {
+            int count = 0;
+            for (uint bits = (uint)mask; bits != 0; bits &= bits - 1) count++;
+            return count;
+        }
+
         public int CoinsFor(int stars, int pickups)
         {
             if (stars < 1 || stars > 3) throw new ArgumentOutOfRangeException(nameof(stars));

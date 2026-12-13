@@ -23,6 +23,55 @@ namespace Golfie.Cloud.Tests
     [TestFixture, Category("Integration")]
     public sealed class PlayerDataSerializationTests
     {
+        [Test]
+        public async Task ReconnectingSettlesOneAbsoluteScorePerMetricAndReplaysTheReceipt()
+        {
+            var rules = EconomyRulesTests.Definition();
+            var permit = new OfflinePermit
+            {
+                Id = Guid.NewGuid().ToString("N"), EligibleCourses = new[] { "1" },
+                Capacity = 6, ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600,
+                RulesVersion = rules.RewardVersion, Deadlines = new Dictionary<string, long>()
+            };
+            using var handler = new CloudSaveHandler(new Dictionary<string, object>
+            {
+                [SaveKeys.Revision.Name] = 4L, [SaveKeys.Offline.Name] = permit,
+                [SaveKeys.Progress.Name] = new Dictionary<string, int> { [SaveKeys.BestStars("1").Name] = 1 },
+                [SaveKeys.Experience.Name] = 100, [SaveKeys.TotalStars.Name] = 4, [SaveKeys.Stickers.Name] = 2
+            });
+            using var http = new HttpClient(handler);
+            var api = CreateApi(http, new RulesResolverTests.SettingsApi());
+            var economy = new PlayerEconomy(api, new RulesResolver(api), null!);
+            var request = new SessionRequest
+            {
+                KnownRevision = 4, InstalledKeys = Array.Empty<string>(),
+                OfflineClaims = new ExecuteBatchRequest
+                {
+                    BatchId = Guid.NewGuid().ToString("N"), ExpectedRevision = 4,
+                    Commands = new[] { Claim(0, 1), Claim(1, 3) }
+                }
+            };
+            var settled = await economy.OpenSession(new Context(), request);
+            Assert.That(settled.Progress[SaveKeys.Experience.Name], Is.EqualTo(260));
+            Assert.That(settled.Progress[SaveKeys.TotalStars.Name], Is.EqualTo(6));
+            Assert.That(settled.Progress[SaveKeys.Stickers.Name], Is.EqualTo(3));
+            var retry = await economy.OpenSession(new Context(), request);
+            Assert.That(retry.Progress, Is.EquivalentTo(settled.Progress));
+            Assert.That(handler.Reads, Has.Count.EqualTo(2));
+            var written = ((JArray)handler.Writes.Single()["data"]!).ToDictionary(item => item.Value<string>("key")!);
+            foreach (var key in new[] { SaveKeys.Experience, SaveKeys.TotalStars, SaveKeys.Stickers })
+            {
+                Assert.That(written[key.Name]["value"]!.Value<int>(), Is.EqualTo(settled.Progress[key.Name]));
+                Assert.That(written[SaveKeys.Progress.Name]["value"]![key.Name], Is.Null);
+            }
+
+            GameCommand Claim(int slot, int moves) => new()
+            {
+                Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.OfflineWin, AttemptId = permit.Id,
+                OfflineSlot = slot, CourseId = "1", RemainingMoves = moves, StickerBits = 1, RulesVersion = rules.Version
+            };
+        }
+
         [TestCase(CommandKind.Win)]
         [TestCase(CommandKind.Abandon)]
         public async Task EndingAnAttemptCommitsJsonNullWithItsRevisionAndReceipt(CommandKind kind)
@@ -63,8 +112,16 @@ namespace Golfie.Cloud.Tests
                 Is.EqualTo(CloudSaveHandler.InitialLock));
             Assert.That(written.ContainsKey(SaveKeys.Batches.Name), Is.True);
             if (kind == CommandKind.Win)
+            {
                 Assert.That(written[SaveKeys.Progress.Name]["value"]![SaveKeys.Coins.Name]!.Value<int>(),
                     Is.EqualTo(50 + result.Results[0].CoinsDelta));
+                foreach (var key in new[] { SaveKeys.Experience, SaveKeys.TotalStars })
+                {
+                    Assert.That(handler.Reads[0], Does.Contain(key.Name));
+                    Assert.That(written[key.Name]["value"]!.Value<int>(), Is.EqualTo(result.Changes[key.Name]));
+                    Assert.That(written[SaveKeys.Progress.Name]["value"]![key.Name], Is.Null);
+                }
+            }
 
             var confirmed = await PlayerData.ReadAsync(api, context, context.PlayerId, CloudSaveHandler.ReadKeys);
             Assert.That(confirmed.LoadRecord(SaveKeys.Attempt), Is.Null);

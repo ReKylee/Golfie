@@ -23,6 +23,7 @@ namespace Golfie.Economy.Tests
         {
             var rules = Golfie.Editor.Economy.EconomyResources.LoadDefinition().Progression;
             var rank = rules.Evaluate(total);
+            Assert.That(rules.XpAtLevel(level), Is.EqualTo(total));
             Assert.That(rank.Rank.Title, Is.EqualTo(title));
             Assert.That(rank.Level, Is.EqualTo(level));
             Assert.That(rank.XpIntoLevel, Is.Zero);

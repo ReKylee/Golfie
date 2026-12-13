@@ -15,39 +15,33 @@ namespace Golfie.UI
 {
 	public enum ShopCategory { All, Skins, Packs }
 
-	public sealed partial class ShopPopup : MonoBehaviour
+	public sealed class ShopPopup : MonoBehaviour
 	{
 		[SerializeField, Required] private Popup popup;
-		[SerializeField, Required] private ShopOfferRow template;
 		[SerializeField, Required] private ShopCatalogSection sectionTemplate;
 		[SerializeField, Required] private ShopContentsPopup contentsPopup;
 		[SerializeField, Required] private ScrollRect offers;
 		[SerializeField, Required] private TMP_Text status;
 		[SerializeField, Required] private TMP_Text empty;
 		[SerializeField, RequiredListLength(3, 3)] private GameObject[] categoryMarkers;
-
 		[SerializeField, Required] private ParentalGate parentalGate;
-		[SerializeField, Required] private Button diamondAd;
+		[SerializeField, Required] private RewardedAdButton diamondOffer;
 		[SerializeField, Required] private TMP_Text diamondReward;
 
-		private IReadOnlyDictionary<string, Item> _presentations;
+		private Dictionary<ShopCatalogDefinition, ShopCatalogSection> _sections = new();
+		private ShopCatalogDefinition[] _catalogs;
 		private IShopContent _content;
-		private IAdDisplay _ads;
 		private IAdBanners _banners;
 		private IAnalyticsService _analytics;
-		private int _reward;
-
-		private readonly Dictionary<string, ShopOfferRow> _rows = new(StringComparer.Ordinal);
-		private readonly Dictionary<string, ShopCatalogSection> _sections = new(StringComparer.Ordinal);
-		private ShopCatalogDefinition[] _catalogs;
 		private ISaveService _save;
 		private IShopEconomy _economy;
 		private IIapService _iap;
+		private ShopCheckout _checkout;
 		private ShopCategory _category;
-		private int _loadGeneration;
-		private bool _buying, _loadingPrices, _wasOnline, _refreshRequested, _refreshPricesRequested;
+		private int _reward, _loadGeneration;
+		private bool _wasOnline, _refreshRequested, _refreshPricesRequested;
 		private bool _loadingItems, _openWhenReady;
-		private string _message, _shownBlockReason;
+		private string _shownBlockReason;
 
 		public void Open()
 		{
@@ -77,22 +71,16 @@ namespace Golfie.UI
 		private void OnEnable()
 		{
 			var save = ServiceProvider.Save;
-			var economy = ServiceProvider.Economy;
 			var iap = ServiceProvider.Iap;
-			// RefreshOffers checks the assignment. A replacement store also invalidates captured quotes.
-			if (!ReferenceEquals(_save, save) || !ReferenceEquals(_iap, iap)) ClearRows();
+			if (!ReferenceEquals(_save, save) || !ReferenceEquals(_iap, iap)) ClearSections();
 			_content = ServiceProvider.Content;
 			_analytics = ServiceProvider.Analytics;
-			var ads = ServiceProvider.Ads;
-			_ads = ads;
-			_banners = ads;
-			if (_ads != null) _ads.Changed += RefreshDiamondAd;
-			diamondAd.onClick.AddListener(WatchAd);
+			_banners = ServiceProvider.Ads;
 			_save = save;
-			_economy = economy;
+			_economy = ServiceProvider.Economy;
 			_iap = iap;
+			_checkout = new ShopCheckout(save, _economy, iap, ServiceProvider.Account?.LocalOnly == true);
 			_wasOnline = _save.IsOnline;
-			_message = null;
 			_save.ProgressChanged += RequestRefresh;
 			_save.SessionChanged += RequestRefresh;
 			_economy.SaleWindowChanged += RequestRefresh;
@@ -104,43 +92,17 @@ namespace Golfie.UI
 
 		private void OnDisable()
 		{
-			diamondAd.onClick.RemoveListener(WatchAd);
-			if (_ads != null)
-			{
-				_ads.Changed -= RefreshDiamondAd;
-				_banners.SetBanner(AdPlacement.ShopBanner, false);
-			}
+			_banners?.SetBanner(AdPlacement.ShopBanner, false);
 			_save.ProgressChanged -= RequestRefresh;
 			_save.SessionChanged -= RequestRefresh;
 			_economy.SaleWindowChanged -= RequestRefresh;
 			_save.StatusChanged -= SaveStatusChanged;
 			_iap.StatusChanged -= StoreStatusChanged;
-
+			_checkout.Invalidate();
 			if (contentsPopup) contentsPopup.Close();
 			CancelRefresh();
-			_openWhenReady = _loadingPrices = _loadingItems = _refreshPricesRequested = false;
+			_openWhenReady = _loadingItems = _refreshPricesRequested = false;
 			++_loadGeneration;
-		}
-
-		private void RefreshDiamondAd()
-		{
-			bool visible = _ads?.Available(AdPlacement.Shop) == true && _economy.CanSpend;
-			if (diamondAd.gameObject.activeSelf != visible) diamondAd.gameObject.SetActive(visible);
-			if (!visible) return;
-			diamondAd.interactable = !_ads.IsBusy && !_buying && !_iap.IsBusy;
-			int amount = _economy.Definition.Advertising.ShopDiamonds;
-			if (amount == _reward) return;
-			_reward = amount;
-			diamondReward.text = amount == 1 ? "Watch ad\n+1 Diamond" : $"Watch ad\n+{amount} Diamonds";
-		}
-
-		private async void WatchAd()
-		{
-			if (!diamondAd.interactable || !_economy.CanSpend) return;
-			diamondAd.interactable = false;
-			try { await _ads.ShowAsync(AdPlacement.Shop); }
-			catch (Exception) { _message = "Ad unavailable"; }
-			if (this && isActiveAndEnabled) RequestRefresh();
 		}
 
 		private void OnApplicationPause(bool paused)
@@ -160,9 +122,13 @@ namespace Golfie.UI
 			offers.verticalNormalizedPosition = 1;
 		}
 
-		private bool InCategory(bool skin) => _category == ShopCategory.All || (_category == ShopCategory.Skins) == skin;
+		public void ReportAd(bool displayed)
+		{
+			_checkout.ReportAd(displayed);
+			RefreshStatus();
+		}
 
-		// Coalesce the store and save notifications from one transaction before layout.
+		// Coalesce store and save notifications from a transaction before layout.
 		private void RequestRefresh()
 		{
 			if (_refreshRequested || !isActiveAndEnabled) return;
@@ -182,61 +148,170 @@ namespace Golfie.UI
 		private void SaveStatusChanged()
 		{
 			bool online = _save.IsOnline;
-			bool reconnected = online && !_wasOnline;
-			_wasOnline = online;
-			if (reconnected) RefreshOffers(loadPrices: true);
+			if (online != _wasOnline)
+			{
+				_wasOnline = online;
+				_checkout.Invalidate();
+				RefreshOffers(loadPrices: online);
+			}
 			else if (!_refreshRequested && !_loadingItems)
 			{
-				if (_shownBlockReason != PurchaseBlockReason(online)) RequestRefresh();
-				else RefreshStatus(online);
+				if (_shownBlockReason != _checkout.BlockReason) RequestRefresh();
+				else RefreshStatus();
 			}
 		}
 
 		private void StoreStatusChanged()
 		{
 			// A native price lookup can report a store change during RefreshOffers.
+			_checkout.StoreStatusChanged();
 			_refreshPricesRequested = true;
 			RequestRefresh();
+		}
+
+		private async void LoadPrices()
+		{
+			if (!await _checkout.LoadPricesAsync()) return;
+			_refreshPricesRequested = true;
+			RequestRefresh();
+		}
+
+		private async void LoadCatalogs(EconomyDefinition definition)
+		{
+			int generation = ++_loadGeneration;
+			_loadingItems = true;
+			_checkout.Invalidate();
+			LoadPrices();
+			try
+			{
+				var items = await _content.LoadShopAsync(definition);
+				if (!this || generation != _loadGeneration) return;
+				if (_catalogs != null) contentsPopup.Close();
+				var sections = new Dictionary<ShopCatalogDefinition, ShopCatalogSection>(definition.ShopCatalogs.Length);
+				foreach (var catalog in definition.ShopCatalogs)
+				{
+					if (!_sections.Remove(catalog, out var section))
+					{
+						section = Instantiate(sectionTemplate, offers.content);
+						section.Bind(catalog, contentsPopup, Buy);
+					}
+					section.Assign(definition, items);
+					sections.Add(catalog, section);
+				}
+				ClearSections();
+				_sections = sections;
+				_catalogs = definition.ShopCatalogs;
+			}
+			catch (Exception error)
+			{
+				if (!this || generation != _loadGeneration) return;
+				Debug.LogWarning($"Shop content unavailable: {error.Message}", this);
+				gameObject.SetActive(false);
+				return;
+			}
+			_loadingItems = false;
+			RefreshOffers(checkPrices: true);
+		}
+
+		private void ClearSections()
+		{
+			_catalogs = null;
+			foreach (var section in _sections.Values)
+			{
+				section.gameObject.SetActive(false);
+				Destroy(section.gameObject);
+			}
+			_sections.Clear();
+		}
+
+		private void RefreshOffers(bool checkPrices = false, bool loadPrices = false)
+		{
+			CancelRefresh();
+			if (!isActiveAndEnabled) return;
+			if (_save.ActiveAttempt != null)
+			{
+				gameObject.SetActive(false);
+				return;
+			}
+			if (_loadingItems)
+			{
+				// First sign-in may finish before the bundled cards have loaded.
+				if (loadPrices) LoadPrices();
+				return;
+			}
+			var definition = _economy.Definition;
+			if (!ReferenceEquals(_catalogs, definition.ShopCatalogs))
+			{
+				LoadCatalogs(definition);
+				return;
+			}
+			if (loadPrices)
+			{
+				LoadPrices();
+				CancelRefresh();
+			}
+			checkPrices |= _refreshPricesRequested;
+			_refreshPricesRequested = false;
+			var shop = _economy.Shop;
+			_shownBlockReason = _checkout.BlockReason;
+			int position = 0;
+			foreach (var catalog in _catalogs)
+			{
+				var section = _sections[catalog];
+				if (!section.Refresh(_category, shop, _checkout, _shownBlockReason, _wasOnline, checkPrices)) continue;
+				if (section.transform.GetSiblingIndex() != position) section.transform.SetSiblingIndex(position);
+				position++;
+			}
+
+			diamondOffer.SetAvailability(_economy.CanSpend, !_checkout.Busy);
+			int amount = definition.Advertising.ShopDiamonds;
+			if (amount != _reward)
+			{
+				_reward = amount;
+				diamondReward.text = amount == 1 ? "Watch ad\n+1 Diamond" : $"Watch ad\n+{amount} Diamonds";
+			}
+			RefreshEmptyState(position == 0);
+			RefreshStatus();
+			if (!_openWhenReady) return;
+			_openWhenReady = false;
+			ShowCatalog();
 		}
 
 		private void RefreshEmptyState(bool noOffers)
 		{
 			if (empty.gameObject.activeSelf != noOffers) empty.gameObject.SetActive(noOffers);
-			string emptyMessage = _category == ShopCategory.Packs ? "No packs are available." :
+			if (!noOffers) return;
+			string message = _category == ShopCategory.Packs ? "No packs are available." :
 				_category == ShopCategory.Skins ? "No skins are available." : "No offers are available.";
-			if (empty.text != emptyMessage) empty.text = emptyMessage;
+			if (empty.text != message) empty.text = message;
 		}
 
-		private void RefreshStatus(bool online)
+		private void RefreshStatus()
 		{
-			string message = !online ? "Reconnect to purchase." :
-				_save.NeedsReview || _save.IsSyncing || _save.PendingCount > 0 ? _save.SyncMessage :
-				_buying ? "Checking offer..." : !string.IsNullOrWhiteSpace(_iap.StatusMessage) ? _iap.StatusMessage :
-				_loadingPrices ? "Checking store prices..." : _message;
+			string message = _checkout.Status;
 			if (status.text != message) status.text = message;
 			bool hasMessage = !string.IsNullOrEmpty(message);
 			if (status.gameObject.activeSelf != hasMessage) status.gameObject.SetActive(hasMessage);
 		}
 
-		private string PurchaseBlockReason(bool online)
+		private async void Buy(ShopOfferRow row)
 		{
-			if (!online) return "Connect to purchase";
-			if (_save.Session == null) return "Sign in to purchase";
-			if (_save.NeedsReview) return "Sync progress first";
-			if (_save.IsSyncing || _save.PendingCount > 0) return "Syncing progress";
-			if (_save.ActiveAttempt != null) return "Finish your round first";
-			if (_buying || _iap.IsBusy) return "Checkout in progress";
-			return null;
-		}
-
-		private string UnavailableReason(ShopOfferRow row, OfferAvailability state, ShopEligibility shop)
-		{
-			if (state == OfferAvailability.Owned) return "Owned";
-			if (state == OfferAvailability.LimitReached) return "Item limit reached";
-			if (state == OfferAvailability.InsufficientFunds) return row.MissingBalanceReason(shop.Coins, shop.Diamonds);
-			if (row.Offer.Kind != PurchaseKind.Iap) return null;
-			if (_loadingPrices) return "Connecting to store";
-			return string.IsNullOrWhiteSpace(row.QuotedPrice) ? "Store item unavailable" : null;
+			var checkout = _checkout;
+			var offer = row.Offer;
+			if (checkout.Busy || !isActiveAndEnabled || string.IsNullOrWhiteSpace(row.QuotedPrice) ||
+				offer.Kind == PurchaseKind.Iap && checkout.LoadingPrices) return;
+			// Grants can change in another catalog before the queued layout refresh.
+			if (!_economy.CanSpend || _loadingItems || _catalogs != _economy.Definition.ShopCatalogs)
+			{
+				RefreshOffers();
+				return;
+			}
+			_analytics?.RecordOfferSelected(offer);
+			var purchase = checkout.BuyAsync(offer, row.QuotedPrice, parentalGate);
+			if (!purchase.IsCompleted) RefreshOffers();
+			await purchase;
+			if (this && isActiveAndEnabled && ReferenceEquals(checkout, _checkout))
+				RefreshOffers(checkPrices: offer.Kind == PurchaseKind.Iap);
 		}
 	}
 }

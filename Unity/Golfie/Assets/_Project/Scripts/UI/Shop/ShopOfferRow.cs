@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Golfie.Contracts;
@@ -6,7 +7,6 @@ using Golfie.Save;
 using Sirenix.OdinInspector;
 using TMPro;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace Golfie.UI
@@ -30,6 +30,7 @@ namespace Golfie.UI
 
 		private bool _layoutSet, _featured;
 		private ShopContentsPopup _contentsPopup;
+		private Action<ShopOfferRow> _purchase;
 		private long _missingCoins = -1, _missingDiamonds = -1;
 		private string _missingBalanceReason;
 
@@ -39,9 +40,10 @@ namespace Golfie.UI
 		internal bool IsSkin { get; private set; }
 
 		internal void Bind(Item presentation, ItemDefinition item, OfferDefinition offer, string amount,
-			IReadOnlyDictionary<string, Item> presentations, ShopContentsPopup contentsPopup, UnityAction purchase)
+			IReadOnlyDictionary<string, Item> presentations, ShopContentsPopup contentsPopup, Action<ShopOfferRow> purchase)
 		{
 			_contentsPopup = contentsPopup;
+			_purchase = purchase;
 			Offer = offer;
 			QuotedPrice = amount;
 			Item = item;
@@ -60,8 +62,13 @@ namespace Golfie.UI
 			preview.enabled = preview.sprite;
 			details.gameObject.SetActive(!IsSkin);
 			details.onClick.AddListener(ShowContents);
-			buy.onClick.AddListener(purchase);
+			buy.onClick.AddListener(Buy);
 			gameObject.SetActive(true);
+		}
+
+		private void Buy()
+		{
+			if (isActiveAndEnabled && buy.interactable) _purchase(this);
 		}
 
 		private void ShowContents()
@@ -70,7 +77,7 @@ namespace Golfie.UI
 				_contentsPopup.Open(title.text, quantity.text, description.text, preview.sprite);
 		}
 
-		public void SetFeatured(bool featured)
+		internal void SetFeatured(bool featured)
 		{
 			if (_layoutSet && _featured == featured) return;
 			_layoutSet = true;
@@ -82,19 +89,28 @@ namespace Golfie.UI
 			featuredLayout.gameObject.SetActive(featured);
 		}
 
-		internal void ShowEligibility(bool eligible, string reason, string unquotedPrice)
+		internal void ShowEligibility(OfferAvailability state, in ShopEligibility shop, string blockReason, bool loading)
 		{
 			bool quoted = !string.IsNullOrWhiteSpace(QuotedPrice);
-			string label = quoted ? QuotedPrice : unquotedPrice;
+			string label = quoted ? QuotedPrice : loading ? "Checking price" : "Price unavailable";
+			string reason = blockReason ?? (state switch
+			{
+				OfferAvailability.Owned => "Owned",
+				OfferAvailability.LimitReached => "Item limit reached",
+				OfferAvailability.InsufficientFunds => MissingBalanceReason(shop.Coins, shop.Diamonds),
+				_ when Offer.Kind == PurchaseKind.Iap && loading => "Connecting to store",
+				_ when !quoted => "Store item unavailable",
+				_ => null
+			});
 			if (price.text != label) price.text = label;
 			if (availability.text != reason) availability.text = reason;
 			bool hasReason = !string.IsNullOrEmpty(reason);
 			if (availability.gameObject.activeSelf != hasReason) availability.gameObject.SetActive(hasReason);
-			bool interactable = eligible && quoted;
+			bool interactable = reason == null && state == OfferAvailability.Purchasable && quoted;
 			if (buy.interactable != interactable) buy.interactable = interactable;
 		}
 
-		internal string MissingBalanceReason(int coins, int diamonds)
+		private string MissingBalanceReason(int coins, int diamonds)
 		{
 			long missingCoins = System.Math.Max(0, (long)Offer.CoinsPrice - coins);
 			long missingDiamonds = System.Math.Max(0, (long)Offer.DiamondsPrice - diamonds);

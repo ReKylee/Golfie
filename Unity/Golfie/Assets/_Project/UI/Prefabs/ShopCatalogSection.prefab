@@ -164,6 +164,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5ef1a204b75e01440a633868bbc0979a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Golfie.UI::Golfie.UI.ShopCatalogSection
+  template: {fileID: 6128042227485561794, guid: 9efd4978364224b40ae0f228eeebdeb6, type: 3}
   title: {fileID: 4517631862044699940}
   count: {fileID: 3155762592929212785}
   featured: {fileID: 820899835841434993}

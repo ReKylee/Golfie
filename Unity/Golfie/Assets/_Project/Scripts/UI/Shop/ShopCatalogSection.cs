@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
 using System.Globalization;
+using Golfie.Contracts;
+using Golfie.Economy;
 using Sirenix.OdinInspector;
 using TMPro;
 using UnityEngine;
@@ -9,6 +13,7 @@ namespace Golfie.UI
 	[RequireComponent(typeof(VerticalLayoutGroup))]
 	public sealed class ShopCatalogSection : MonoBehaviour
 	{
+		[SerializeField, Required] private ShopOfferRow template;
 		[SerializeField, Required] private TMP_Text title;
 		[SerializeField, Required] private TMP_Text count;
 		[SerializeField, Required] private RectTransform featured;
@@ -21,13 +26,77 @@ namespace Golfie.UI
 		private int _visibleCount = -1;
 		private int _wideColumns;
 
-		internal void Bind(string catalogId)
+		private ShopCatalogDefinition _catalog;
+		private EconomyDefinition _definition;
+		private ShopOfferRow[] _rows;
+		private IReadOnlyDictionary<string, Item> _presentations;
+		private ShopContentsPopup _contents;
+		private Action<ShopOfferRow> _buy;
+
+		internal void Bind(ShopCatalogDefinition catalog, ShopContentsPopup contents, Action<ShopOfferRow> buy)
 		{
-			title.text = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(catalogId.Replace('_', ' '));
-			ResizeGrid();
+			_catalog = catalog;
+			_rows = new ShopOfferRow[catalog.Offers.Length];
+			_contents = contents;
+			_buy = buy;
+			title.text = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(catalog.Id.Replace('_', ' '));
 		}
 
-		internal void Place(ShopOfferRow row, int position)
+		internal void Assign(EconomyDefinition definition, IReadOnlyDictionary<string, Item> presentations)
+		{
+			_definition = definition;
+			_presentations = presentations;
+		}
+
+		internal bool Refresh(ShopCategory category, in ShopEligibility shop, ShopCheckout checkout,
+			string blockReason, bool online, bool checkPrices)
+		{
+			int position = 0;
+			for (int i = 0; i < _rows.Length; i++)
+			{
+				var offer = _catalog.Offers[i];
+				var row = _rows[i];
+				var item = _presentations[offer.USku];
+				if (category != ShopCategory.All && (category == ShopCategory.Skins) != (item is Skin))
+				{
+					if (row && row.gameObject.activeSelf) row.gameObject.SetActive(false);
+					continue;
+				}
+				var state = shop.Availability(offer);
+				if (state == OfferAvailability.Closed)
+				{
+					if (row) Retire(i);
+					continue;
+				}
+				string quote = checkout.Price(offer, row, online, checkPrices);
+				var definition = _definition.Items[offer.USku];
+				if (row && (row.QuotedPrice != quote || row.Item != definition))
+				{
+					Retire(i);
+					row = null;
+				}
+				if (!row)
+				{
+					row = _rows[i] = Instantiate(template, transform);
+					row.Bind(item, definition, offer, quote, _presentations, _contents, _buy);
+				}
+				row.ShowEligibility(state, shop, blockReason, online && checkout.LoadingPrices);
+				Place(row, position++);
+			}
+			ShowCount(position);
+			return position > 0;
+		}
+
+		private void Retire(int index)
+		{
+			// Never let pointer up submit a different quote than the one pressed.
+			var row = _rows[index];
+			_rows[index] = null;
+			row.gameObject.SetActive(false);
+			Destroy(row.gameObject);
+		}
+
+		private void Place(ShopOfferRow row, int position)
 		{
 			bool isFeatured = featureFirst && position == 0;
 			var parent = isFeatured ? featured : (RectTransform)cards.transform;
@@ -38,7 +107,7 @@ namespace Golfie.UI
 			if (!row.gameObject.activeSelf) row.gameObject.SetActive(true);
 		}
 
-		internal void ShowCount(int visibleCount)
+		private void ShowCount(int visibleCount)
 		{
 			if (_visibleCount != visibleCount)
 			{

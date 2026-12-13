@@ -2,12 +2,14 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using Golfie.Advertisements;
 using Golfie.Contracts;
 using Golfie.Economy;
 using Golfie.Economy.Tests;
 using Golfie.Purchasing;
 using Golfie.Save;
 using Golfie.Services;
+using Golfie.UI.Rewards;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
@@ -67,6 +69,59 @@ namespace Golfie.UI.Tests
         }
 
         [UnityTest]
+        public IEnumerator SigningInDuringShopOpenLoadsQuotesAndARecoveredRoundClosesTheShop()
+        {
+            ConfigureShop();
+            var definition = Save.Session.Definition;
+            Save.UsePracticeMode();
+            yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
+            _shop = Object.FindAnyObjectByType<ShopPopup>(FindObjectsInactive.Include);
+            _shop.Open();
+            Assert.That(_store.Loads, Is.Zero);
+
+            // A first connection can keep every bundled shop catalog unchanged.
+            Save.Assign(definition);
+            Save.SetOnline(true);
+            yield return WaitForCoinPack(_shop);
+            Assert.That(_store.Loads, Is.EqualTo(1));
+            Assert.That(Field<Button>(CoinPack(_shop), "buy").IsInteractable(), Is.True);
+
+            Save.AssignAttempt(new AttemptData
+            {
+                Id = System.Guid.NewGuid().ToString("N"), CourseId = PlayerEconomy.Courses[0].Id, RulesVersion = definition.Version
+            });
+            Save.Confirm();
+            Canvas.ForceUpdateCanvases();
+            Assert.That(_shop.isActiveAndEnabled, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator UnavailableShopAdShowsFeedbackOverAnOldStoreMessage()
+        {
+            ConfigureShop();
+            _store.ReportStatus("Purchase delivered.");
+            var previousAds = ServiceProvider.Ads;
+            using var ads = new LevelPlayAds(new AdSettings(), ServiceProvider.Settings);
+            ServiceProvider.Ads = ads;
+            try
+            {
+                yield return OpenShop();
+                // Simulate an input already dispatched when the ad became unavailable.
+                Field<Button>(Field<RewardedAdButton>(_shop, "diamondOffer"), "button").onClick.Invoke();
+                var status = Field<TMP_Text>(_shop, "status");
+                Assert.That(status.isActiveAndEnabled, Is.True);
+                Assert.That(status.text, Does.Contain("Ad unavailable"));
+                _store.ReportStatus("Purchase pending.");
+                Canvas.ForceUpdateCanvases();
+                Assert.That(status.text, Is.EqualTo(_store.StatusMessage));
+            }
+            finally
+            {
+                ServiceProvider.Ads = previousAds;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RejectedCheckoutRetiresTheDisplayedQuoteAndItsButton()
         {
             ConfigureShop();
@@ -106,10 +161,13 @@ namespace Golfie.UI.Tests
             Save.Confirm((SaveKeys.Coins, 731));
             yield return null;
             Assert.That(buy.IsInteractable(), Is.True);
+            _store.ReportStatus("Purchase delivered.");
+            Save.SubmitStatus = CommandStatus.Pending;
             buy.onClick.Invoke();
             Assert.That(Save.LastCommand.Kind, Is.EqualTo(CommandKind.Buy));
             Assert.That(Save.LastCommand.CatalogListingId, Is.EqualTo(offer.CatalogListingId));
             Assert.That(Save.LastCommand.RulesVersion, Is.EqualTo(assigned.Version));
+            Assert.That(Field<TMP_Text>(_shop, "status").text, Is.EqualTo("Reconnect to check the purchase"));
         }
 
         [UnityTest]

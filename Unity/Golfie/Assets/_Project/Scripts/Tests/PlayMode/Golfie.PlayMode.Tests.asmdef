@@ -10,6 +10,7 @@
     "Golfie.Services",
     "Golfie.UI",
     "Golfie.Editor",
+    "LitMotion",
     "Unity.Addressables",
     "Unity.ResourceManager",
     "UnityEngine.UI",

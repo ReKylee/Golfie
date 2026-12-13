@@ -13,7 +13,7 @@ The map opens from the device. Unity Authentication signs in anonymously in the 
   [Remote Config], [Keep a version and optional deadline in each domain, ability, course area or shop. A Game Override replaces the value for an audience and time window.],
   [Cloud Code], [Resolve the player's assignment, check eligibility and calculate changes. Only the server can award progress or spend currency.],
   [Cloud Save], [Store protected balances, progress, attempts, authorizations and receipts. The owner can read these records. Trusted services write them.],
-  [Triggers], [Forward changed competitive totals to Leaderboards and flag private purchase reviews for operators.],
+  [Triggers], [Forward online scores to Leaderboards, flag private purchase reviews and call Cloud Code when a scheduled update starts.],
   [Unity IAP], [Fetch localized prices, open checkout and recover interrupted orders. Confirm delivery after the server records the grant.],
   [LevelPlay], [Request eligible placements. A verified server callback must precede any rewarded grant.],
   [Analytics], [With consent, record assignments and confirmed actions. Keep receipts, access tokens and credentials out of events.],
@@ -52,11 +52,11 @@ The game estimates deadlines using server time and elapsed time while running. A
 
 == Designer workflow
 
-Open *Services > Golfie*, choose the environment and compare local resources with deployed values. Change the version on the domain being edited. Preview payouts and check native assets and references. Retain earlier terms before activating new ones. Review incoming changes before replacing local files.
+In *Services > Golfie*, select the environment and compare local resources with deployed values. Increase the version of each changed domain. Preview payouts, check references and publish required assets first.
 
-Use #link("https://docs.unity.com/en-us/remote-config/templates")[Unity Remote Config Templates] for JSON values. The Editor checks references across resources. A #link("https://docs.unity.com/en-us/services/solutions/seasonal-events")[Game Override] can change the shop and win rewards together. Separate keys allow events to overlap. Unity resolves competing overrides for a key by priority.
+Use the signed-in Editor to create and bind #link("https://docs.unity.com/en-us/remote-config/templates")[Remote Config Templates] in *Schemas*. Publish base values in *Deployment* and scheduled #link("https://docs.unity.com/en-us/services/solutions/seasonal-events")[Game Overrides] in *Events*. An override can change the shop and win rewards together. Unity resolves overlapping overrides by priority for each key.
 
-Publish required assets first. Publish base values in *Deployment* and individual campaigns in *Events*. The Editor retains earlier terms before activation. Players receive changes on their next sync. An open game refreshes at a known expiry, on reconnect or after 30 minutes in the background. @installation shows how updates reach offline play.
+The Editor uses Unity Scheduler to send one event after publication or when an override starts. A Trigger calls Cloud Code to notify connected players. Each device requests its own assignment (@installation). The game also syncs on reconnect, at UTC midnight, when an assignment expires or on return after 30 minutes in the background.
 
 == Performance targets <budgets>
 

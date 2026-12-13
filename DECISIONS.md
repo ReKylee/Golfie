@@ -204,8 +204,8 @@ reply cannot pay twice. Spend only confirmed funds. Keep device settings in Play
 
 Use one active Remote Config JSON value per domain, ability, area and shop. Keep the version
 and any deadline with its data. Game Overrides replace that value for a chosen audience and time.
-Apply native Remote Config Templates to JSON values. Check cross-resource and asset
-references in the Editor before making a version available.
+Use the signed-in Unity Editor to create and bind Remote Config Templates. Check references
+between resources and verify the required assets before publishing.
 
 Ship the initial EconomyDefinition with the game. Save changed definitions once per project and
 environment. Commit each player's assigned versions only when all required files and assets are
@@ -223,8 +223,14 @@ Bootstrap wires dependencies. Use one ServiceProvider and narrow service interfa
 saving, content, the economy, purchases, advertising, rankings, analytics and settings. Give designers
 one Golfie window. Keep server, test and Editor dependencies out of player code.
 
-Apply confirmed results directly. Use native triggers for background work and known deadlines for
-scheduled changes. Avoid repeated reads and polling. Batch compatible commands and keep shots local.
+Apply confirmed results directly. Batch compatible commands and keep shots local. Use Cloud Save
+Triggers for online rankings and purchase reviews. After a verified ad reward or a refund,
+notify the affected player to refresh their progress.
+
+Use the assigned deadline to end an event on the device. For new events, use Unity Scheduler
+to trigger a Cloud Code project message once at the start of each Game Override or after a base
+publication. Each connected device requests the player's own assignment. A device that misses
+the message receives the change on its next sync.
 
 ### 2026-12-13 - Development and release
 

@@ -1,5 +1,36 @@
 # Android performance
 
+## Versioned economy on Pixel 6 Pro
+
+Measured 13 December 2026 on a Pixel 6 Pro, Android 17/API 37, 1440 × 3120, Unity 6000.7.0f1, ARM64 IL2CPP, Android Development. The measurement build used a temporary component in an isolated project copy. It recorded Unity's render and memory counters and timed 300 consecutive frames at a time. The component is absent from the project and the development APK left on the phone.
+
+### Cold start and offline use
+
+With no prior player and no network permission, Unity drew the first Game frame at 2.40 seconds and finished the iris reveal at 3.30 seconds on the player clock. The map offered practice. A simulated win gave no progress. With the same installation online, anonymous sign-in delivered the first 50-coin gift.
+
+A cold offline restart restored those 50 coins. An eligible first-hole result showed one pending claim. On reconnect the balance reached 200 coins, Hole 2 unlocked, and the competitive XP board stayed empty. A separate player-targeted Game Override changed the Clubhouse Ball from 400 to 325 coins. After another offline restart the shop kept 325 and disabled checkout. It returned to 400 after the override was removed and the player reconnected.
+
+The offline and online builds shared an isolated application ID, signing key and game data. Only their manifests differed. Removing the INTERNET permission simulated an unreachable service while leaving the rest of the phone connected. This exercise used the development Scorecard.
+
+### Render cost
+
+The comparison used the same anonymous player, shop visit and Hole 2 practice card. Once the iris closes, Golfie hides the map canvas and the two bars. It restores them before opening the iris. Each row reports a settled 300-frame sample. Times are in milliseconds. Unity memory is peak Total Used Memory in decimal MB.
+
+| View | FPS | Median | p95 | Draw calls | Unity MB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First offline map | 60.01 | 16.59 | 19.79 | 43 | 197.28 |
+| Online map, after gift | 60.01 | 16.69 | 19.58 | 41 | 207.31 |
+| Shop, nine listings | 60.05 | 16.50 | 20.56 | 65 | 215.61 |
+| Practice card, map rendering behind it | 59.98 | 16.67 | 20.45 | 51 | 215.15 |
+| Practice card, map canvas hidden | 60.08 | 16.73 | 20.74 | 42 | 214.77 |
+| Practice card, map and bars hidden | 60.03 | 16.67 | 20.30 | 13 | 214.60 |
+
+The covered menu accounted for **38 of 51 draw calls** on this card. In the final capture the first Game frame arrived 3.572 seconds after the Android cold launch command, and the iris finished opening at 4.483 seconds. The phone clock supplied both timestamps. The controls returned on leaving the card.
+
+Android reported **557,076 KiB PSS** on that card, including 195,592 KiB in the graphics category. This exceeds the 350 MB process budget even though Unity's own allocation counter was lower. The first online gift window averaged 56.88 FPS. Short settled samples near 60 FPS cannot establish sustained thermal performance. Release memory, a 3 GB phone, playable course draw calls and level-to-level timing still need measurement on their respective builds and hardware.
+
+## Earlier shop profiling
+
 The first Shop opening fell from **148.637 ms to 73.464 ms** on the Pixel 6 Pro, a 50.6% reduction. Creating the Unity IAP controller during that interaction cost 94.761 ms. The controller now initializes once when the authenticated account is bound; pending purchases recover after save synchronization. Shop metadata still loads on demand.
 
 ## Capture conditions

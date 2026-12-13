@@ -137,6 +137,6 @@ After the last gift or a missed day, the next claim starts at day 1. Doubling re
 
 == Leaderboard <leaderboards>
 
-Each tab shows the global top 100 and the ranks around the player. Only online wins count. The boards track XP earned,
-the sum of each course's best online stars, and unique stickers earned online. The design gives the earlier score the tie.
-Offline wins can advance the account without moving any ranking.
+Tap the membership card for the global top 100 or select *Near me* for nearby ranks. The boards track XP, the sum
+of each course's best stars and unique stickers. Only online wins count. The earlier Cloud Save timestamp breaks
+ties. Offline wins can advance the account without moving any ranking.

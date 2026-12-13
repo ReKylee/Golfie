@@ -3,7 +3,8 @@
 = Economy <economy>
 
 The #economy-sheet models the default rewards and spending per win, including replays. Each win counts as one session.
-Remote Config can change a domain independently. Compare promotions against this baseline using only confirmed results.
+Compare confirmed payouts with the sheet using the win reward version assigned to the round. A shop discount
+changes spending without changing the Coins earned on a win (@catalog).
 
 == Currencies
 

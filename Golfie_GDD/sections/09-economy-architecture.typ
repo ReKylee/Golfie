@@ -215,8 +215,8 @@ Offline rewards and paid orders have separate proofs and retry records. A local 
     [Show the localized price. Google Play records the account and flow IDs. Keep the original pending order recoverable.])
   #down(117, 228, 18, c: gold)
   #down(368, 228, 18, c: coral)
-  #card(0, 246, 235, 98, gold, "After reconnecting", "ExecuteBatch",
-    [Check expiry and unspent slots. Compare the course area, rewards, progression and relevant events with current rules.])
+  #card(0, 246, 235, 98, gold, "After reconnecting", "OpenSession",
+    [Send compatible wins together. Check each claim against the permit, unused slots and current rules for that course.])
   #card(251, 246, 235, 98, coral, "On Cloud Code", "RedeemPurchase",
     [Verify the account, product and paid creation time. A pending token bound during authorization may complete later.])
   #down(117, 344, 18, c: gold)
@@ -240,10 +240,10 @@ A paid order that cannot be fulfilled stays unconfirmed. The server records the 
 The save service keeps immutable versions once per project and environment. Each account selects its own versions. Someone else using the same device can reuse installed content without inheriting another player's event.
 
 #diagram(448)[
-  #card(0, 0, 235, 84, blue, "On the device", "Current installation",
-    [Read the last committed assignment. Include available version keys when opening the session.])
+  #card(0, 0, 235, 84, blue, "On sign-in or refresh", "OpenSession",
+    [Send installed version keys, the known progress revision and one eligible batch of offline claims, if available.])
   #card(251, 0, 235, 84, lilac, "Cloud Code", "Resolve the assignment",
-    [Read active JSON domains together. The response to the device includes only the versions it needs.])
+    [Check claims against the assigned rules. Return the selected versions and only the missing definitions.])
   #rightward(235, 42, 16, c: lilac)
   #down(368, 84, 17, c: lilac)
   #pill(0, 101, 486, 34, gold, "Have any selected versions changed?")

@@ -4,11 +4,10 @@
   "references": [
     "Golfie.Contracts",
     "Golfie.Services.Economy",
+    "Golfie.Services.Integrity",
     "Golfie.Save",
     "Unity.Purchasing",
     "Unity.Services.Core",
-    "Unity.Services.Authentication",
-    "Google.Play.Integrity",
-    "Google.Play.Common"
+    "Unity.Services.Authentication"
   ]
 }

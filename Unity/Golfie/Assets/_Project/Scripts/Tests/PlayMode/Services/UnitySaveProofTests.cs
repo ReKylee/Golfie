@@ -6,7 +6,6 @@ using System.Linq;
 using System.Net;
 using System.Threading.Tasks;
 using Golfie.Contracts;
-using Golfie.Purchasing;
 using Golfie.Save;
 using Golfie.Services;
 using NUnit.Framework;

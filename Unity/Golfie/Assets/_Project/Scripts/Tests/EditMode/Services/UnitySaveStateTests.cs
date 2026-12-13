@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Golfie.Contracts;
-using Golfie.Purchasing;
 using Golfie.Services;
 using NUnit.Framework;
 

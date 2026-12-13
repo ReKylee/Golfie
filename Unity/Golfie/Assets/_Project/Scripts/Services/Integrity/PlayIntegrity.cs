@@ -1,16 +1,15 @@
 using System;
-using System.Threading;
 using System.Threading.Tasks;
-using Golfie.Save;
 #if UNITY_ANDROID && !UNITY_EDITOR
+using System.Threading;
 using Google.Play.Common;
 using Google.Play.Integrity;
 #endif
 
-namespace Golfie.Purchasing
+namespace Golfie.Services
 {
     /// <summary>
-    /// Shares a prepared Standard Integrity provider across the account and purchase services.
+    /// Shares a prepared Standard Integrity provider across the save and purchase services.
     /// Proofs are single-request values and never enter the save or the retry queue.
     /// </summary>
     public sealed class PlayIntegrity : IIntegrityService

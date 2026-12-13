@@ -26,6 +26,7 @@
     "Golfie.Bootstrap",
     "Golfie.Services.Content",
     "Golfie.Services.Economy",
+    "Golfie.Services.Integrity",
     "Golfie.Services.Analytics",
     "Golfie.Services.Accounts",
     "Golfie.Services.Settings",

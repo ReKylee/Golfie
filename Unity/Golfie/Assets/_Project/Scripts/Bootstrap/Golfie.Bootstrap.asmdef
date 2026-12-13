@@ -11,6 +11,7 @@
     "Golfie.Services.Analytics",
     "Golfie.Services.Content",
     "Golfie.Services.Economy",
+    "Golfie.Services.Integrity",
     "Golfie.Services.Leaderboards",
     "Golfie.Services.Advertisements",
     "Golfie.Save",

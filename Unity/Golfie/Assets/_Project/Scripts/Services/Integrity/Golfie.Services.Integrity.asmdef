@@ -1,0 +1,8 @@
+{
+  "name": "Golfie.Services.Integrity",
+  "rootNamespace": "Golfie.Services",
+  "references": [
+    "Google.Play.Integrity",
+    "Google.Play.Common"
+  ]
+}

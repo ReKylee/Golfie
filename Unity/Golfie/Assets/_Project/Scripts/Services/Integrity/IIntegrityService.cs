@@ -1,6 +1,6 @@
 using System.Threading.Tasks;
 
-namespace Golfie.Save
+namespace Golfie.Services
 {
     /// <summary>
     /// Issues a fresh integrity proof for a single authenticated save or purchase request.

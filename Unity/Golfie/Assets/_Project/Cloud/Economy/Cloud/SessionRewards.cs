@@ -33,13 +33,13 @@ namespace Golfie.Cloud
                 AdvertisementLedger.RecordGift(data, session.Gift);
             }
 
-            var permit = data.Load(SaveKeys.Offline);
+            var permit = data.LoadRecord(SaveKeys.Offline);
             bool renew = permit == null || permit.ExpiresAt <= now;
             if (!renew && EconomyResources.SamePermit(rules, session.Deadlines, permit))
                 return;
 
             // A new selection may change course eligibility, never the remaining weekly allowance.
-            data.Set(SaveKeys.Offline, new OfflinePermit
+            data.SetRecord(SaveKeys.Offline, new OfflinePermit
             {
                 Id = renew ? Guid.NewGuid().ToString("N") : permit.Id,
                 Capacity = EconomyLimits.OfflineClaims,
@@ -55,10 +55,10 @@ namespace Golfie.Cloud
 
         internal static void UpdateUnlocks(PlayerData data, EconomyDefinition rules)
         {
-            var permit = data.Load(SaveKeys.Offline);
+            var permit = data.LoadRecord(SaveKeys.Offline);
             if (permit == null || permit.RulesVersion != rules.RewardVersion || permit.NextSlot >= permit.Capacity) return;
             permit.EligibleCourses = EligibleCourses(data, rules);
-            data.Set(SaveKeys.Offline, permit);
+            data.SetRecord(SaveKeys.Offline, permit);
         }
 
         private static string[] EligibleCourses(PlayerData data, EconomyDefinition rules)

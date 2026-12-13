@@ -45,13 +45,15 @@ namespace Golfie.Economy.Tests
         protected static EconomyDefinition ShippedConfig =>
             Golfie.Editor.Economy.EconomyResources.LoadDefinition();
         protected SnapshotSave Save { get; private set; }
+        internal static IPlayerEconomy PlayerEconomy => (IPlayerEconomy)ServiceProvider.Economy;
 
         protected CourseCatalog Configure(EconomyDefinition config, CourseCatalog courses = null)
         {
             if (!courses)
                 courses = AssetDatabase.LoadAssetAtPath<CourseCatalog>("Assets/_Project/Data/Config/CourseCatalog.asset");
             Save = new SnapshotSave(config);
-            ServiceProvider.Content = new AddressableContent(config, courses.Id);
+            ServiceProvider.Content?.Dispose();
+            ServiceProvider.Content = new AddressableContent<Golfie.UI.CourseMap>(config, courses.Id);
             ServiceProvider.Save = Save;
             ServiceProvider.Settings = new FixtureSettings();
             ServiceProvider.Economy = new EconomyService(config, courses, Save);
@@ -90,9 +92,8 @@ namespace Golfie.Economy.Tests
         {
             if (SceneManager.GetSceneByName("Game").isLoaded)
                 yield return SceneManager.UnloadSceneAsync("Game");
-            ServiceProvider.Economy?.Dispose();
+            PlayerEconomy?.Dispose();
             ServiceProvider.Save?.Dispose();
-            ServiceProvider.Iap?.Dispose();
             ServiceProvider.Save = null;
             ServiceProvider.Settings = null;
             ServiceProvider.Economy = null;
@@ -106,6 +107,8 @@ namespace Golfie.Economy.Tests
             public AgeGroup Age { get; set; } = AgeGroup.Adult;
             public event Action AgeChanged { add { } remove { } }
             public string ActivePlayer { get; set; }
+            public bool AdsAllowed { get; set; }
+            public bool DoNotSell { get; set; } = true;
             public void RestoreVolumes(UnityEngine.Audio.AudioMixer mixer) { }
             public float GetVolume(UnityEngine.Audio.AudioMixerGroup group) => 1f;
             public void SetVolume(UnityEngine.Audio.AudioMixerGroup group, float volume) { }
@@ -124,7 +127,7 @@ namespace Golfie.Economy.Tests
             internal void AdvanceTime(long seconds)
             {
                 EstimatedServerUnixTime += seconds;
-                ((EconomyService)ServiceProvider.Economy).NotifySaleWindowChanged();
+                PlayerEconomy.NotifyWindowChanged();
             }
             public string PlayerId => Session?.AccountId;
             public AttemptData ActiveAttempt { get; private set; }

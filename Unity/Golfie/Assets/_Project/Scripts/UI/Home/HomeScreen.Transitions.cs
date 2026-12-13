@@ -23,7 +23,7 @@ namespace Golfie.UI
         private void RefreshHome()
         {
             if (_refreshMapPending) RefreshMap();
-            RefreshSync();
+            ShowPendingGift();
             _ads?.SetBanner(AdPlacement.MapBanner, true);
             ShowRewardCoins();
         }
@@ -54,11 +54,20 @@ namespace Golfie.UI
                 Show();
                 yield break;
             }
+            SetMapVisible(false);
             levelChosen.Invoke(courses[index]);
 #if !UNITY_EDITOR && !UNITY_INCLUDE_INSTRUMENTATION
             // A release build has no manual scorecard to reopen the map.
             if (!_transitioning) Show();
 #endif
+        }
+
+        // The closed iris covers the entire menu. Culling it keeps the map and bar layouts intact.
+        private void SetMapVisible(bool visible)
+        {
+            mapCanvas.enabled = visible;
+            bars.alpha = visible ? 1f : 0f;
+            bars.blocksRaycasts = visible;
         }
 
         private IEnumerator Play(MotionHandle motion)
@@ -70,8 +79,8 @@ namespace Golfie.UI
         private MotionSequenceBuilder SlideBars(bool show, float duration)
         {
             return LSequence.Create()
-                .Append(Slide(topBar, _topRest, topBar.rect.height + 250f))
-                .Join(Slide(bottomBar, _bottomRest, -(bottomBar.rect.height + 250f)));
+                .Append(Slide(topBar, _topRest, topBar.rect.height + barClearance))
+                .Join(Slide(bottomBar, _bottomRest, -(bottomBar.rect.height + barClearance)));
 
             MotionHandle Slide(RectTransform bar, float rest, float offset)
             {

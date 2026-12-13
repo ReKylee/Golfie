@@ -19,14 +19,13 @@ namespace Golfie.Purchasing
         private string _purchaseProfile, _statusProfile;
         public string StatusMessage { get; private set; }
         public event Action StatusChanged;
-        public event Action PurchaseDelivered;
-        public event Action<string> Fulfilled;
+        public event Action<PurchaseResult> Fulfilled;
         public bool IsBusy => _starting || _purchaseProfile != null || _deliveries.Count != 0;
 
         private async void Received(Order order)
         {
             var google = order.Info.Google;
-            if (google == null || !Guid.TryParseExact(google.ObfuscatedProfileId, "N", out _) ||
+            if (google == null || !PurchaseCheckout.ValidId(google.ObfuscatedProfileId) ||
                 string.IsNullOrEmpty(google.PurchaseToken)) return;
             if (!IsCurrentPlayer || google.ObfuscatedAccountId != _save.Session.AccountId)
             {
@@ -95,7 +94,7 @@ namespace Golfie.Purchasing
                     SetStatus(flow, "Waiting for payment approval.");
                     return;
                 case PurchaseStatus.Granted:
-                    Fulfilled?.Invoke(result.USku);
+                    Fulfilled?.Invoke(result);
                     break;
                 case PurchaseStatus.AlreadyGranted:
                     break;
@@ -124,7 +123,6 @@ namespace Golfie.Purchasing
             await StoreCatalog.AwaitNative(delivery.Confirmation.Task);
             if (!IsCurrentPlayer) return;
             SetStatus(flow, "Purchase delivered.");
-            PurchaseDelivered?.Invoke();
         }
 
         private static bool KnownProduct(Order order)

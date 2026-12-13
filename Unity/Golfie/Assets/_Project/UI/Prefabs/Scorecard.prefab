@@ -863,7 +863,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: PRACTICE
+  m_text: SCORECARD
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d39f87786d7b22547a690c17c0c4e2fb, type: 2}
   m_sharedMaterial: {fileID: 3125118422750680710, guid: d39f87786d7b22547a690c17c0c4e2fb, type: 2}
@@ -1190,6 +1190,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Golfie.UI::Golfie.UI.Scorecard
   group: {fileID: 9050914672616535552}
+  fitPadding: {x: 100, y: 320}
   card: {fileID: 4471013142645647569}
   shadow: {fileID: 4228455262889652682}
   badge: {fileID: 6700135634090671813}

@@ -14,7 +14,7 @@ namespace Golfie.Cloud
         {
             if (!rules.Courses.TryGetValue(command.CourseId, out var course) || !SessionRewards.Available(data, course))
                 return command.Reject("course_unavailable");
-            data.Set(SaveKeys.Attempt, new AttemptData
+            data.SetRecord(SaveKeys.Attempt, new AttemptData
             {
                 Id = Guid.NewGuid().ToString("N"), CourseId = course.Id,
                 RulesVersion = rules.Version, StartedAt = now,
@@ -30,7 +30,7 @@ namespace Golfie.Cloud
             int price = rules.DiamondPrices[attempt.Continues];
             if (price <= 0 || !data.Spend(SaveKeys.Diamonds, price)) return command.Reject("continue_unavailable");
             attempt.Continues++;
-            data.Set(SaveKeys.Attempt, attempt);
+            data.SetRecord(SaveKeys.Attempt, attempt);
             return new CommandResult { Id = command.Id, DiamondsDelta = -price, ExtraMoves = rules.ExtraMoves };
         }
 
@@ -58,7 +58,7 @@ namespace Golfie.Cloud
                 if (!data.Spend(SaveKeys.Coins, price)) return command.Reject("insufficient_funds");
             }
             attempt.AbilityUses[ability.Id] = checked(uses + 1);
-            data.Set(SaveKeys.Attempt, attempt);
+            data.SetRecord(SaveKeys.Attempt, attempt);
             return new CommandResult { Id = command.Id, CoinsDelta = -price };
         }
 
@@ -103,7 +103,7 @@ namespace Golfie.Cloud
             if (command.Kind == CommandKind.Win)
             {
                 CompetitiveProgress.Record(data, course.Id, result);
-                data.Set<AttemptData>(SaveKeys.Attempt, null);
+                data.SetRecord<AttemptData>(SaveKeys.Attempt, null);
             }
             return result;
         }

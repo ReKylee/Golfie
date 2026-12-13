@@ -5,7 +5,7 @@ using Golfie.Contracts;
 
 namespace Golfie.Save
 {
-    public sealed partial class UnitySaveService
+    internal sealed partial class UnitySaveService
     {
         public async Task<CommandResult> SubmitAsync(GameCommand command)
         {
@@ -57,7 +57,7 @@ namespace Golfie.Save
             await _gate.WaitAsync();
             try
             {
-                if (!IsOnline) return;
+                if (!IsOnline || _data.UnavailableOfflineRound) return;
                 if (NeedsReview) await CommitAsync(next =>
                 {
                     if (next.Conflict != null) next.Conflict = null;
@@ -106,7 +106,7 @@ namespace Golfie.Save
                 }
                 if (_installation.RequiresIntegrity)
                 {
-                    try { request.IntegrityToken = await _integrity(_data.InFlight.Fingerprint); }
+                    try { request.IntegrityToken = await _integrity.RequestAsync(_data.InFlight.Fingerprint); }
                     catch
                     {
                         // An earlier send may already have committed. Only a new, unsent action is reversible.

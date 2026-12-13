@@ -26,17 +26,9 @@ namespace Golfie.Cloud
         internal string RevisionLock { get; private set; }
         internal Dictionary<string, int> Progress => _progress ??= LoadMap(SaveKeys.Progress);
 
-        internal PlayerData(IReadOnlyDictionary<string, object> values = null)
-        {
-            _values = values switch
-            {
-                Dictionary<string, object> map => map,
-                null => new Dictionary<string, object>(StringComparer.Ordinal),
-                _ => new Dictionary<string, object>(values, StringComparer.Ordinal)
-            };
-        }
+        internal PlayerData(Dictionary<string, object> values) => _values = values;
 
-        internal T Load<T>(SaveKey<T> key)
+        internal T LoadRecord<T>(SaveKey<T> key)
         {
             if (!_values.TryGetValue(key.Name, out var value)) return key.DefaultValue;
             if (value == null) return default;
@@ -49,7 +41,7 @@ namespace Golfie.Cloud
         internal ProcessedBatch FindBatch(string id)
         {
             // One lookup per invocation. A retry is usually the most recent of at most 32 batches.
-            var batches = Load(SaveKeys.Batches);
+            var batches = LoadRecord(SaveKeys.Batches);
             for (int i = batches.Length - 1; i >= 0; i--)
                 if (batches[i].Id == id) return batches[i];
             return null;
@@ -57,7 +49,7 @@ namespace Golfie.Cloud
 
         internal Dictionary<string, T> LoadMap<T>(SaveKey<Dictionary<string, T>> key)
         {
-            var values = Load(key);
+            var values = LoadRecord(key);
             if (values != null) return values;
             values = new Dictionary<string, T>(StringComparer.Ordinal);
             _values[key.Name] = values;
@@ -89,7 +81,7 @@ namespace Golfie.Cloud
             (_delta ??= new Dictionary<string, int>(StringComparer.Ordinal))[key] = value;
         }
 
-        internal void Set<T>(SaveKey<T> key, T value)
+        internal void SetRecord<T>(SaveKey<T> key, T value)
         {
             _values[key.Name] = value;
             _changes[key.Name] = value;

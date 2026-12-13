@@ -10,6 +10,7 @@ using Unity.Services.Core.Environments;
 using UnityEngine;
 
 [assembly: InternalsVisibleTo("Golfie.Bootstrap")]
+[assembly: InternalsVisibleTo("Golfie.Services")]
 [assembly: InternalsVisibleTo("Golfie.EditMode.Tests")]
 
 namespace Golfie.Services
@@ -17,52 +18,49 @@ namespace Golfie.Services
     /// <summary>
     /// Owns the UGS profile, anonymous sign-in and Unity Player Account browser flow.
     /// </summary>
-    internal sealed class UnityAccount : IAccountService, IDisposable
+    internal sealed class UnityAccount : IAccountSession
     {
         private readonly ISettingsService _settings;
         private readonly string _environment, _profile;
-        private readonly Func<bool> _canSwitch;
-        private readonly Action _prepareSwitch;
-        private readonly Func<Task> _sync;
+        private IAccountWorkflow _session;
         private IAuthenticationService _auth;
         private CancellationTokenSource _browser;
         private Task _nameRequest = Task.CompletedTask;
         private Task _connection = Task.CompletedTask;
         private bool _changing, _disposed, _resumeRequested;
 
-        internal UnityAccount(ISettingsService settings, string environment, string environmentId,
-            Func<bool> canSwitch, Action prepareSwitch, Func<Task> sync)
+        internal UnityAccount(ISettingsService settings, string environment, string environmentId)
         {
             _settings = settings;
             _environment = environment;
             // Authentication accepts 30 URL-safe characters. Preserve the entire environment GUID.
             _profile = Convert.ToBase64String(Guid.Parse(environmentId).ToByteArray())
                 .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-            _canSwitch = canSwitch;
-            _prepareSwitch = prepareSwitch;
-            _sync = sync;
         }
+
+        public void Bind(IAccountWorkflow session) => _session = session;
+        public event Action PlayerReplaced;
 
         public string PlayerId => _settings.ActivePlayer;
         public string Username => _auth?.PlayerName;
         public bool IsLinked => !string.IsNullOrEmpty(_auth?.PlayerInfo?.GetUnityId());
         public bool RequiresSignIn => _auth != null && !_auth.IsAuthorized &&
             !string.IsNullOrEmpty(PlayerId) && (!_auth.SessionTokenExists || _auth.PlayerId != PlayerId);
-        public bool CanSwitchAccount => !_changing && Allowed && _canSwitch();
+        public bool CanSwitchAccount => !_changing && Allowed && _session.CanSwitch();
         public event Action IdentityChanged;
-        internal event Action<string> Authenticated;
-        internal event Action Linked;
-        internal event Action AuthorizationLost;
+        public event Action<string> Authenticated;
+        public event Action Linked;
+        public event Action AuthorizationLost;
         private bool Allowed => !_disposed && _settings.Age is AgeGroup.Adult or AgeGroup.Teen;
 
         public Task SyncAsync()
         {
             // Android can resume while the account browser is still returning credentials.
             if (_changing) _resumeRequested = true;
-            return Allowed && !_changing ? _sync() : Task.CompletedTask;
+            return Allowed && !_changing ? _session.SynchronizeAsync() : Task.CompletedTask;
         }
 
-        internal Task ConnectAsync()
+        public Task ConnectAsync()
         {
             if (_connection.IsCompleted) _connection = AuthenticateAsync();
             return _connection;
@@ -107,7 +105,9 @@ namespace Golfie.Services
 
         private void SignedIn()
         {
+            bool replacing = !string.IsNullOrEmpty(PlayerId) && PlayerId != _auth.PlayerId;
             _settings.ActivePlayer = _auth.PlayerId;
+            if (replacing) PlayerReplaced?.Invoke();
             Authenticated?.Invoke(PlayerId);
             if (string.IsNullOrEmpty(_auth.PlayerName)) _nameRequest = LoadNameAsync();
             if (_changing) _resumeRequested = true;
@@ -144,7 +144,7 @@ namespace Golfie.Services
         {
             if (_changing || !Allowed) throw new InvalidOperationException("Authentication is unavailable.");
             if (link && IsLinked) return;
-            if (!link && !_canSwitch()) throw new InvalidOperationException("Finish the current player operation first.");
+            if (!link && !_session.CanSwitch()) throw new InvalidOperationException("Finish the current player operation first.");
             _changing = true;
             using var browser = new CancellationTokenSource();
             _browser = browser;
@@ -165,8 +165,8 @@ namespace Golfie.Services
                 // The previous player can still finish an operation while the browser is open.
                 await _nameRequest;
                 browser.Token.ThrowIfCancellationRequested();
-                if (!_canSwitch()) throw new InvalidOperationException("Progress is still syncing.");
-                _prepareSwitch();
+                if (!_session.CanSwitch()) throw new InvalidOperationException("Progress is still syncing.");
+                _session.PrepareSwitch();
                 _resumeRequested = true;
                 _auth.SignOut();
                 await _auth.SignInWithUnityAsync(token, new SignInOptions { CreateAccount = false });

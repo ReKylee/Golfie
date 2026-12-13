@@ -4,6 +4,7 @@
   "references": [
     "Golfie.Contracts",
     "Golfie.Cloud.Client",
+    "Golfie.Services.Content",
     "Unity.Services.CloudCode",
     "Unity.Services.Authentication",
     "Unity.Services.Core",

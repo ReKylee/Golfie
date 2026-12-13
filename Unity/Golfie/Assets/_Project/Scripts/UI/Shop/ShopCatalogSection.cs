@@ -13,11 +13,13 @@ namespace Golfie.UI
 		[SerializeField, Required] private TMP_Text count;
 		[SerializeField, Required] private RectTransform featured;
 		[SerializeField, Required] private GridLayoutGroup cards;
-		[SerializeField, Min(1)] private float singleColumnBelow = 884f;
+		[SerializeField, Min(1)] private float singleColumnBelow;
+		[SerializeField] private bool featureFirst;
 
 		private RectTransform _rect;
 		private VerticalLayoutGroup _layout;
 		private int _visibleCount = -1;
+		private int _wideColumns;
 
 		internal void Bind(string catalogId)
 		{
@@ -27,11 +29,11 @@ namespace Golfie.UI
 
 		internal void Place(ShopOfferRow row, int position)
 		{
-			bool isFeatured = position == 0;
+			bool isFeatured = featureFirst && position == 0;
 			var parent = isFeatured ? featured : (RectTransform)cards.transform;
 			if (row.transform.parent != parent) row.transform.SetParent(parent, false);
 			row.SetFeatured(isFeatured);
-			int sibling = isFeatured ? 0 : position - 1;
+			int sibling = featureFirst && !isFeatured ? position - 1 : position;
 			if (row.transform.GetSiblingIndex() != sibling) row.transform.SetSiblingIndex(sibling);
 			if (!row.gameObject.activeSelf) row.gameObject.SetActive(true);
 		}
@@ -42,7 +44,8 @@ namespace Golfie.UI
 			{
 				_visibleCount = visibleCount;
 				count.text = visibleCount == 1 ? "1 item" : $"{visibleCount} items";
-				cards.gameObject.SetActive(visibleCount > 1);
+				featured.gameObject.SetActive(featureFirst && visibleCount > 0);
+				cards.gameObject.SetActive(visibleCount > (featureFirst ? 1 : 0));
 			}
 			if (gameObject.activeSelf != (visibleCount > 0)) gameObject.SetActive(visibleCount > 0);
 		}
@@ -56,9 +59,8 @@ namespace Golfie.UI
 			if (!_rect) _rect = (RectTransform)transform;
 			if (!_layout) _layout = GetComponent<VerticalLayoutGroup>();
 			float width = Mathf.Max(0, _rect.rect.width - _layout.padding.horizontal - cards.padding.horizontal);
-			int columns = width < singleColumnBelow ? 1 : 2;
-			if (cards.constraint != GridLayoutGroup.Constraint.FixedColumnCount)
-				cards.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+			if (_wideColumns == 0) _wideColumns = cards.constraintCount;
+			int columns = width < singleColumnBelow ? 1 : _wideColumns;
 			if (cards.constraintCount != columns) cards.constraintCount = columns;
 			var size = new Vector2(Mathf.Max(0, (width - cards.spacing.x * (columns - 1)) / columns), cards.cellSize.y);
 			if (cards.cellSize != size) cards.cellSize = size;

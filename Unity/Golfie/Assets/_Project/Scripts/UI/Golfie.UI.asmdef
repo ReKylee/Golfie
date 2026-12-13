@@ -16,7 +16,6 @@
     "UnityEngine.UI",
     "Unity.Addressables",
     "Unity.ResourceManager",
-    "Golfie.Bootstrap",
     "Golfie.Services.Content",
     "Golfie.Services.Economy",
     "Golfie.Services.Analytics",

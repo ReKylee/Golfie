@@ -4,7 +4,7 @@ using Golfie.Contracts;
 
 namespace Golfie.Purchasing
 {
-    public interface IIapService : IDisposable
+    public interface IIapService
     {
         bool IsBusy { get; }
         string StatusMessage { get; }
@@ -16,7 +16,7 @@ namespace Golfie.Purchasing
         Task<int> LoadAsync();
 
         /// <summary>
-        /// Returns the selected Google Play listing's current price, or null when unavailable.
+        /// Returns the selected store listing's current price, or null when unavailable.
         /// </summary>
         string LocalizedPrice(OfferDefinition offer);
 
@@ -25,20 +25,22 @@ namespace Golfie.Purchasing
         /// A true result means checkout started. It does not mean payment succeeded.
         /// </summary>
         Task<bool> StartPurchaseAsync(OfferDefinition offer, string displayedPrice, string displayedRulesVersion);
-
-        /// <summary>
-        /// Raised after durable save adoption and successful native confirmation.
-        /// </summary>
-        event Action PurchaseDelivered;
     }
 
     /// <summary>
     /// Lifecycle operations owned by the authenticated session.
     /// </summary>
-    internal interface IPlayerStore : IIapService
+    internal interface IPlayerStore : IIapService, IDisposable
     {
-        event Action<string> Fulfilled;
-        Task RestoreAsync();
         void Invalidate();
+    }
+
+    /// <summary>
+    /// Restores paid orders for the signed-in player. Only newly committed grants emit Fulfilled.
+    /// </summary>
+    internal interface IOrderRecovery
+    {
+        event Action<PurchaseResult> Fulfilled;
+        Task RestoreAsync();
     }
 }

@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using Golfie.Editor;
 using Golfie.UI.Editor;
 using NUnit.Framework;
 using UnityEditor;
@@ -17,7 +16,7 @@ namespace Golfie.UI.Tests
         [Test]
         public void PlayerPreprocessingRunsBeforeAddressablesContentBuild()
         {
-            var processor = new BuildPreprocessor();
+            var processor = new UiBakeProcessor();
             Assert.That(processor.callbackOrder, Is.LessThan(new AddressablesPlayerBuildProcessor().callbackOrder));
         }
 

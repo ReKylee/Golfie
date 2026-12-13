@@ -17,6 +17,7 @@ namespace Golfie.UI
 		private static readonly int Feather = Shader.PropertyToID("_Feather");
 		private static readonly int Circle = Shader.PropertyToID("_Circle");
 		private readonly Image _image;
+		private readonly Color _tint;
 		private readonly Material _material;
 		private readonly Material _original;
 		private bool _opening;
@@ -24,6 +25,7 @@ namespace Golfie.UI
 		public IrisTransition(Image image)
 		{
 			_image = image;
+			_tint = image.color;
 			_original = image.material;
 			_material = new Material(_original);
 			image.material = _material;
@@ -41,7 +43,7 @@ namespace Golfie.UI
 			_opening = opening;
 			_image.transform.SetAsLastSibling();
 			_material.SetFloat(Radius, 0f);
-			_image.color = opening ? Color.black : Color.clear;
+			_image.color = opening ? _tint : Color.clear;
 			_image.gameObject.SetActive(true);
 		}
 
@@ -53,7 +55,7 @@ namespace Golfie.UI
 			float feather = Mathf.Max(0f, _original.GetFloat(Feather));
 			_material.SetFloat(Feather, feather);
 			float radius = 1.05f * rect.size.magnitude + feather;
-			_image.color = Color.black;
+			_image.color = _tint;
 			MotionBuilder<float, NoOptions, FloatMotionAdapter> motion =
 				_opening ? LMotion.Create(0f, radius, duration) : LMotion.Create(radius, 0f, duration);
 			return motion.WithEase(Ease.InCubic)

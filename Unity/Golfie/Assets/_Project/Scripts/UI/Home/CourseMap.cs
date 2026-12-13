@@ -64,7 +64,7 @@ namespace Golfie.UI
             HideBall();
         }
 
-        internal int Refresh(IEconomyService economy, float revealDuration)
+        internal int Refresh(ICourseEconomy economy, float revealDuration)
         {
             var courses = economy.Courses;
             int count = Math.Min(levels.Length, courses.Count);

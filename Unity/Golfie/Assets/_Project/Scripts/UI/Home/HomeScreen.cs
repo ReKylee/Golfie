@@ -21,14 +21,18 @@ namespace Golfie.UI
     {
         [Header("Map")]
         [SerializeField, Required]
+        private Canvas mapCanvas;
+        [SerializeField, Required]
         [ValidateInput("@$value == null || $value.viewport != null", "Assign the map's viewport on its Scroll Rect.")]
         private ScrollRect map;
         [Tooltip("Where the map puts the hole in play, as a fraction of the viewport's height from the bottom.")]
         [SerializeField, PropertyRange(0f, 1f)] private float focusHeight = 0.42f;
 
         [Header("Screen")]
+        [SerializeField, Required] private CanvasGroup bars;
         [SerializeField, Required] private RectTransform topBar;
         [SerializeField, Required] private RectTransform bottomBar;
+        [SerializeField, Min(0f)] private float barClearance;
         [Tooltip("Full-screen, sprite-free image using the Iris material.")]
         [SerializeField, Required] private Image iris;
         [SerializeField, Required] private TMP_Text playLabel;
@@ -44,10 +48,10 @@ namespace Golfie.UI
         private float _topRest, _bottomRest;
         private bool _transitioning;
         private MotionHandle _motion;
-        private IAdsService _ads;
+        private IAdBanners _ads;
         private ISaveService _save;
-        private IEconomyService _economy;
-        private SyncNotice _sync;
+        private IAccountService _account;
+        private ICourseEconomy _economy;
 
         internal bool IsReady => isActiveAndEnabled && _iris != null && _courseMap && !_transitioning &&
             !_pendingMap.IsValid() && ReferenceEquals(_save, ServiceProvider.Save);
@@ -62,15 +66,24 @@ namespace Golfie.UI
             }
             _ads = ServiceProvider.Ads;
             _save = ServiceProvider.Save;
+            _account = ServiceProvider.Account;
+            if (_account != null) _account.PlayerReplaced += ClosePlayer;
             _economy = ServiceProvider.Economy;
             _iris = new IrisTransition(iris);
             _topRest = topBar.anchoredPosition.y;
             _bottomRest = bottomBar.anchoredPosition.y;
-            _sync = new SyncNotice(topBar, playLabel.font, _save);
+        }
+
+        private void ClosePlayer()
+        {
+            // Retire the previous account before its name can be shown with a different wallet.
+            enabled = false;
+            _iris.Prepare(opening: true);
         }
 
         private void OnDestroy()
         {
+            if (_account != null) _account.PlayerReplaced -= ClosePlayer;
             ReleaseMap();
             _iris?.Dispose();
         }
@@ -84,26 +97,21 @@ namespace Golfie.UI
                 ReleaseMap();
                 return;
             }
-            _save.StatusChanged += RefreshSync;
+            _economy.Courses.AreasChanged += RefreshAreas;
+            _save.StatusChanged += ShowPendingGift;
             _save.SessionChanged += RefreshSession;
             _save.ProgressChanged += RefreshProgress;
             _save.CommandsApplied += OnCommandsApplied;
             RefreshGiftDefinitions();
-            _sync.Refresh();
+            RefreshAreaButton();
             Show();
-        }
-
-        private void RefreshSync()
-        {
-            _sync.Refresh();
-            ShowPendingGift();
         }
 
         private void OnDisable()
         {
             if (_save != null)
             {
-                _save.StatusChanged -= RefreshSync;
+                _save.StatusChanged -= ShowPendingGift;
                 _save.SessionChanged -= RefreshSession;
                 _save.ProgressChanged -= RefreshProgress;
                 _save.CommandsApplied -= OnCommandsApplied;
@@ -115,7 +123,11 @@ namespace Golfie.UI
             if (_courseMap) _courseMap.HideBall();
             if (map) map.StopMovement();
             _transitioning = false;
-            if (_economy != null) _economy.PracticingRound = false;
+            if (_economy != null)
+            {
+                _economy.Courses.AreasChanged -= RefreshAreas;
+                _economy.PracticingRound = false;
+            }
             _rewardCoinCount = 0;
             if (coinRewards) coinRewards.Clear();
             if (iris)
@@ -132,6 +144,7 @@ namespace Golfie.UI
             if (_scorecard) _scorecard.gameObject.SetActive(false);
 #endif
             _economy.PracticingRound = false;
+            SetMapVisible(true);
             if (!EnsureMap()) return;
 
             _transitioning = true;

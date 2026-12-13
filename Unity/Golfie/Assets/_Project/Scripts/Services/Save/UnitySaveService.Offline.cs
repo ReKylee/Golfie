@@ -4,7 +4,7 @@ using Golfie.Contracts;
 
 namespace Golfie.Save
 {
-    public sealed partial class UnitySaveService
+    internal sealed partial class UnitySaveService
     {
         private bool HasPendingWin => PendingCount > 0 && _data.Pending[0].Kind == CommandKind.Win &&
             _data.Pending[0].AttemptId == _data.Attempt?.Id;
@@ -54,6 +54,7 @@ namespace Golfie.Save
                         AssignmentId = permit.AssignmentId, ConfigAssignmentHash = permit.ConfigAssignmentHash
                     };
                 });
+                OfflineRoundChanged?.Invoke(_data.LocalAttempt, CommandKind.Begin);
                 ProgressChanged?.Invoke();
                 return Result(id, CommandStatus.Applied);
             }
@@ -69,7 +70,7 @@ namespace Golfie.Save
             try
             {
                 var attempt = _data.LocalAttempt;
-                if (attempt == null || attempt.CourseId != command.CourseId || attempt.Id != command.AttemptId ||
+                if (attempt == null || _data.UnavailableOfflineRound || attempt.CourseId != command.CourseId || attempt.Id != command.AttemptId ||
                     _data.Pending.Exists(pending => pending.Id == command.Id))
                     return Result(command.Id, CommandStatus.Rejected, "This offline round is not active.");
                 command.Kind = CommandKind.OfflineWin;
@@ -97,13 +98,19 @@ namespace Golfie.Save
             try
             {
                 if (!HasOfflineAttempt) return Result(null, CommandStatus.Rejected, "There is no offline round.");
-                string id = _data.LocalAttempt.Id;
-                await CommitAsync(next => next.EndOfflineRound());
-                ProgressChanged?.Invoke();
+                var attempt = _data.LocalAttempt;
+                await EndLocalAttemptAsync(attempt);
                 await RefreshAfterSettlementAsync();
-                return Result(id, CommandStatus.Applied);
+                return Result(attempt.Id, CommandStatus.Applied);
             }
             finally { ReleaseGate(); }
+        }
+
+        private async Task EndLocalAttemptAsync(AttemptData attempt)
+        {
+            await CommitAsync(next => next.EndOfflineRound(), prune: true);
+            OfflineRoundChanged?.Invoke(attempt, CommandKind.Abandon);
+            ProgressChanged?.Invoke();
         }
 
         public async Task DiscardPendingAsync()
@@ -111,6 +118,11 @@ namespace Golfie.Save
             await _gate.WaitAsync();
             try
             {
+                if (_data.UnavailableOfflineRound)
+                {
+                    await EndLocalAttemptAsync(_data.LocalAttempt);
+                    return;
+                }
                 // Only the definitively rejected prefix is eligible. Newer claims remain queued.
                 if (!CanDiscardPending) return;
                 await CommitAsync(next => next.RemoveBatch());

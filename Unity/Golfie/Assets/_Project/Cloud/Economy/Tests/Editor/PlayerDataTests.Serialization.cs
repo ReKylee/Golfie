@@ -52,6 +52,7 @@ namespace Golfie.Cloud.Tests
             Assert.That(result.Attempt, Is.Null);
             Assert.That(settings.Requests.Count, Is.EqualTo(kind == CommandKind.Abandon ? 0 : 1));
             Assert.That(handler.Reads, Has.Count.EqualTo(1));
+            Assert.That(handler.Reads[0], Does.Not.Contain(LeaderboardIds.Stickers));
             Assert.That(handler.Writes, Has.Count.EqualTo(1));
             var written = ((JArray)handler.Writes.Single()["data"]!).ToDictionary(
                 item => item.Value<string>("key")!, StringComparer.Ordinal);
@@ -66,8 +67,8 @@ namespace Golfie.Cloud.Tests
                     Is.EqualTo(50 + result.Results[0].CoinsDelta));
 
             var confirmed = await PlayerData.ReadAsync(api, context, context.PlayerId, CloudSaveHandler.ReadKeys);
-            Assert.That(confirmed.Load(SaveKeys.Attempt), Is.Null);
-            Assert.That(confirmed.Load(SaveKeys.Revision), Is.EqualTo(result.Revision));
+            Assert.That(confirmed.LoadRecord(SaveKeys.Attempt), Is.Null);
+            Assert.That(confirmed.LoadRecord(SaveKeys.Revision), Is.EqualTo(result.Revision));
             Assert.That(confirmed.FindBatch(request.BatchId)!.Result.Status, Is.EqualTo(CommandStatus.Applied));
             Assert.That(confirmed.Load(SaveKeys.Coins), Is.EqualTo(50 + result.Results[0].CoinsDelta));
             var replay = await economy.ExecuteBatch(context, request);
@@ -109,9 +110,9 @@ namespace Golfie.Cloud.Tests
             }));
             Assert.That(handler.Writes, Has.Count.EqualTo(1));
             var confirmed = await PlayerData.ReadAsync(api, context, context.PlayerId, CloudSaveHandler.ReadKeys);
-            Assert.That(confirmed.Load(SaveKeys.Revision), Is.EqualTo(5));
+            Assert.That(confirmed.LoadRecord(SaveKeys.Revision), Is.EqualTo(5));
             Assert.That(confirmed.Load(SaveKeys.Coins), Is.EqualTo(adminWrite ? 75 : 50));
-            Assert.That(confirmed.Load(SaveKeys.Attempt) != null, Is.EqualTo(!adminWrite));
+            Assert.That(confirmed.LoadRecord(SaveKeys.Attempt) != null, Is.EqualTo(!adminWrite));
             Assert.That(confirmed.FindBatch(request.BatchId) != null, Is.EqualTo(!adminWrite),
                 "A rejected batch must leave neither progress nor a replay receipt behind.");
         }

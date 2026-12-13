@@ -1,4 +1,7 @@
 using System;
+using System.Threading.Tasks;
+using Golfie.Advertisements;
+using Golfie.Contracts;
 using Golfie.Services;
 using NUnit.Framework;
 using TMPro;
@@ -20,18 +23,22 @@ namespace Golfie.UI.Tests
         private FakeAnalytics _analytics;
         private IAccountService _previousAccount;
         private IAnalyticsService _previousAnalytics;
-        private TMP_Text _consent, _message;
-        private Button _allow, _off, _request;
+        private IAdsService _previousAds;
+        private IAdPrivacy _ads;
+        private TMP_Text _consent, _message, _adLabel;
+        private Button _allow, _off, _request, _adConsent, _doNotSell;
 
         [SetUp]
         public void OpenPrivacy()
         {
             _previousAccount = ServiceProvider.Account;
             _previousAnalytics = ServiceProvider.Analytics;
+            _previousAds = ServiceProvider.Ads;
             _account = new FakeAccount();
             _analytics = new FakeAnalytics();
             ServiceProvider.Account = _account;
             ServiceProvider.Analytics = _analytics;
+            _ads = ServiceProvider.Ads = new FakeAds();
 
             _root = new GameObject("PrivacySettingsTest", typeof(RectTransform));
             _root.SetActive(false);
@@ -49,6 +56,12 @@ namespace Golfie.UI.Tests
             Set("allow", _allow);
             Set("off", _off);
             Set("request", _request);
+            Set("adConsent", _adConsent = Control<Button>("AdConsent"));
+            Set("adPrivacy", Control<Button>("AdPrivacy"));
+            Set("doNotSell", _doNotSell = Control<Button>("DoNotSell"));
+            Set("adConsentLabel", _adLabel = Control<TextMeshProUGUI>("AdConsentLabel"));
+            Set("doNotSellLabel", Control<TextMeshProUGUI>("DoNotSellLabel"));
+            Set("adMessage", Control<TextMeshProUGUI>("AdMessage"));
             serialized.ApplyModifiedPropertiesWithoutUndo();
             _root.SetActive(true);
 
@@ -61,6 +74,24 @@ namespace Golfie.UI.Tests
             if (_root) Object.DestroyImmediate(_root);
             ServiceProvider.Account = _previousAccount;
             ServiceProvider.Analytics = _previousAnalytics;
+            ServiceProvider.Ads = _previousAds;
+        }
+
+        [Test]
+        public void AdvertisingWithdrawalDoesNotChangeAnalyticsOrSharingPreferences()
+        {
+            _allow.onClick.Invoke();
+            Assert.That(_ads.Privacy, Is.EqualTo(AdPrivacy.Off));
+            _adConsent.onClick.Invoke();
+            Assert.That(_ads.Privacy, Is.EqualTo(AdPrivacy.Allowed));
+            Assert.That(_adLabel.text, Is.EqualTo("Turn ads off"));
+            _doNotSell.onClick.Invoke();
+            _adConsent.onClick.Invoke();
+            Assert.That(_ads.Privacy, Is.EqualTo(AdPrivacy.Off));
+            Assert.That(_adLabel.text, Is.EqualTo("Allow ads"));
+            Assert.That(_ads.DoNotSell, Is.False);
+            Assert.That(_analytics.Changes, Is.EqualTo(1));
+            Assert.That(_analytics.Enabled, Is.True);
         }
 
         [Test]
@@ -132,6 +163,30 @@ namespace Golfie.UI.Tests
             var child = new GameObject(name, typeof(RectTransform));
             child.transform.SetParent(_root.transform, false);
             return child.AddComponent<T>();
+        }
+
+        private sealed class FakeAds : IAdsService
+        {
+            public event Action Changed
+            {
+                add => throw new NotSupportedException();
+                remove => throw new NotSupportedException();
+            }
+            public event Action PrivacyChanged;
+            public AdPrivacy Privacy { get; private set; } = AdPrivacy.Off;
+            public bool DoNotSell { get; set; } = true;
+            public bool CanReviewPrivacy => false;
+            public bool IsBusy => false;
+            public void SetAdsAllowed(bool allowed)
+            {
+                Privacy = allowed ? AdPrivacy.Allowed : AdPrivacy.Off;
+                PrivacyChanged?.Invoke();
+            }
+            public void ReviewPrivacy() => throw new NotSupportedException();
+            public bool Available(AdPlacement placement) => false;
+            public Task<bool> ShowAsync(AdPlacement placement) => throw new NotSupportedException();
+            public void SetBanner(AdPlacement placement, bool visible) => throw new NotSupportedException();
+            public void SetBlockingPopup(bool opened) => throw new NotSupportedException();
         }
 
         private sealed class FakeAnalytics : IAnalyticsService

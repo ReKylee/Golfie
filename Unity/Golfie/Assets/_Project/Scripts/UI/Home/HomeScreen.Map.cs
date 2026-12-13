@@ -2,9 +2,11 @@ using System;
 using Golfie.Contracts;
 using Golfie.Services;
 using Sirenix.OdinInspector;
+using TMPro;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using UnityEngine.UI;
 
 namespace Golfie.UI
 {
@@ -12,6 +14,8 @@ namespace Golfie.UI
     {
         [Tooltip("The CoreMap instance already placed under this screen's map viewport. It represents the bundled course catalog.")]
         [SerializeField, SceneObjectsOnly] private CourseMap defaultMap;
+        [SerializeField, Required] private Button areaButton;
+        [SerializeField, Required] private TMP_Text areaLabel;
 
         private AsyncOperationHandle<GameObject> _mapInstance, _pendingMap;
         private (CourseCatalogDefinition Area, bool Practice) _requestedMap;
@@ -50,13 +54,29 @@ namespace Golfie.UI
             if (playLabel.text != label) playLabel.text = label;
         }
 
-        private (CourseCatalogDefinition Area, bool Practice) AssignedMap
+        private (CourseCatalogDefinition Area, bool Practice) AssignedMap =>
+            (_economy.Courses.Area, _economy.IsPractice);
+
+        private void RefreshAreas()
         {
-            get
-            {
-                _economy.Definition.Areas.TryGetValue(_economy.Courses.Id, out var area);
-                return (area, _economy.IsPractice);
-            }
+            RefreshAreaButton();
+            RefreshProgress();
+        }
+
+        private void RefreshAreaButton()
+        {
+            var next = _economy.Courses.NextArea;
+            if (next != null)
+                areaLabel.text = System.Globalization.CultureInfo.InvariantCulture.TextInfo
+                    .ToTitleCase(next.Id.Replace('_', ' '));
+            areaButton.gameObject.SetActive(next != null);
+        }
+
+        public void SwitchArea()
+        {
+            if (!IsReady) return;
+            _economy.SwitchArea();
+            Show();
         }
 
         private bool MapChanged => _requestedMap.Area?.MapPrefabAddress != AssignedMap.Area?.MapPrefabAddress;

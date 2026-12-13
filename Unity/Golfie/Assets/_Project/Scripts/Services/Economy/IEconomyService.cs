@@ -7,33 +7,53 @@ namespace Golfie.Economy
 {
     public enum OfferAvailability { Closed, BrowseOnly, Owned, LimitReached, InsufficientFunds, Purchasable }
 
-    /// <summary>
-    /// Presents the player's installed rules and submits actions against the terms accepted for each round.
-    /// </summary>
-    public interface IEconomyService : IDisposable
+    public interface IEconomyAssignment
     {
         EconomyDefinition Definition { get; }
+        bool CanSpend { get; }
+    }
+
+    public interface ICourseEconomy : IEconomyAssignment
+    {
         CourseCatalog Courses { get; }
         string BundledMapAddress { get; }
+        void SwitchArea();
         bool IsPractice { get; }
         bool PracticingRound { get; set; }
-        bool CanSpend { get; }
-
         bool ShouldPractice(CourseDefinition course);
-        EconomyDefinition RoundRules(AttemptData attempt);
-        int? AbilityPrice(AbilityDefinition ability, int uses);
         (int BestStars, bool Unlocked) GetCourseProgress(CourseDefinition course,
             (string Id, int Stars) previous = default);
+    }
 
+    public interface IShopEconomy : IEconomyAssignment
+    {
+        event Action SaleWindowChanged;
+        ShopEligibility Shop { get; }
+        Task<CommandResult> BuyAsync(OfferDefinition offer);
+    }
+
+    /// <summary>
+    /// Submits player actions against the terms accepted for the active round.
+    /// </summary>
+    public interface IEconomyService : ICourseEconomy, IShopEconomy
+    {
+        EconomyDefinition RoundRules(AttemptData attempt);
+        int? AbilityPrice(AbilityDefinition ability, int uses);
         Task<CommandResult> BeginAsync(string courseId);
         Task<CommandResult> UseAbilityAsync(string abilityId);
         Task<CommandResult> ContinueAsync();
         Task<CommandResult> CompleteAsync(int remainingMoves, int coinPickups, int stickerBits);
         Task<CommandResult> AbandonAsync();
         Task<CommandResult> UpgradeClubAsync(int tier);
+    }
 
-        event Action SaleWindowChanged;
-        ShopEligibility Shop { get; }
-        Task<CommandResult> BuyAsync(OfferDefinition offer);
+    /// <summary>
+    /// The player session owns the installation lifetime and its next local availability change.
+    /// </summary>
+    internal interface IPlayerEconomy : IEconomyService, IDisposable
+    {
+        Task PracticeEnded { get; }
+        long NextContentBoundary(long now);
+        void NotifyWindowChanged();
     }
 }

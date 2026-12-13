@@ -16,8 +16,8 @@ namespace Golfie.Cloud
         {
             var (player, profile) = Player(context);
             if (request == null || request.ExpectedRulesVersion is not { Length: > 0 and <= 257 } ||
-                !Guid.TryParseExact(request.RequestId, "N", out _) || !EconomyDefinition.ValidId(request.CatalogListingId) ||
-                !EconomyDefinition.ValidSku(request.USku))
+                request.RequestId is not { Length: 32 } || !Guid.TryParseExact(request.RequestId, "N", out _) ||
+                !EconomyDefinition.ValidId(request.CatalogListingId) || !EconomyDefinition.ValidSku(request.USku))
                 throw new ArgumentException("Invalid purchase request.");
             if (!await VerifyRequestAsync(RequestFingerprint.RequiresIntegrity(context.EnvironmentId), request.IntegrityToken,
                 async () => await (await _google.GetAsync(context)).VerifyIntegrityAsync(
@@ -39,7 +39,7 @@ namespace Golfie.Cloud
             var active = await _rules.ActiveAsync(context);
             long deadline = EconomyResources.OfferDeadline(active.Rules.Definition, active.Deadlines, request.CatalogListingId);
             var checkout = Prepare(data, active.Rules, request, DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                accountId, deadline);
+                accountId, deadline, active.Assignment.AssignmentId, active.Assignment.ConfigAssignmentHash);
             if (checkout.Status != CheckoutStatus.Authorized) return checkout;
             if (!await data.CommitAsync(_api, context, player))
                 throw new InvalidOperationException("The account changed. Retry the same purchase request.");
@@ -51,10 +51,10 @@ namespace Golfie.Cloud
             RedeemPurchaseRequest request)
         {
             var (player, profile) = Player(context);
-            if (request == null || !Guid.TryParseExact(request.ProfileId, "N", out _) ||
+            if (request == null || !PurchaseCheckout.ValidId(request.ProfileId) ||
                 !GooglePlayVerification.IsToken(request.PurchaseToken))
                 return Reject("request_invalid");
-            string flow = request.ProfileId;
+            string flow = PurchaseCheckout.RequestId(request.ProfileId);
             string hash = RequestFingerprint.PurchaseToken(request.PurchaseToken);
             var authorizationKey = SaveKeys.PurchaseAuthorizations(flow);
             var data = await PlayerData.ReadAsync(_api, context, player, new[]
@@ -73,8 +73,8 @@ namespace Golfie.Cloud
                 return Reject("integrity_rejected");
 
             var purchase = await verification.ReadPurchaseAsync(request.PurchaseToken);
-            data.LoadMap(authorizationKey).TryGetValue(flow, out var terms);
-            var state = verification.Evaluate(purchase, RequestFingerprint.AccountId(profile), flow, terms?.USku);
+            var terms = FindAuthorization(data.LoadMap(authorizationKey), flow, request.ProfileId);
+            var state = verification.Evaluate(purchase, RequestFingerprint.AccountId(profile), request.ProfileId, terms?.USku);
             if (state == GoogleOrderState.Invalid) return Reject("purchase_unverified");
             if (state == GoogleOrderState.Review)
                 return await Review(terms == null ? "authorization_missing" : "purchase_product_or_state_mismatch");

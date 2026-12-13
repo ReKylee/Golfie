@@ -26,7 +26,7 @@ namespace Golfie.Save.Tests
                 Definition = new EconomyDefinition { Version = command.RulesVersion },
                 Offline = new OfflinePermit
                 {
-                    Id = command.AttemptId, RulesVersion = command.RulesVersion, Capacity = 6, NextSlot = used
+                    Id = command.AttemptId, RulesVersion = command.RulesVersion, Capacity = 6, NextSlot = used, ExpiresAt = 100
                 }
             });
 
@@ -58,12 +58,25 @@ namespace Golfie.Save.Tests
         }
 
         [Test]
-        public void MixedOfflineReceiptSettlesEligibleWinsAndRecordsTheRejection()
+        public void NewerRevisionStillLetsTheServerSettleEachOfflineCourse()
         {
             var save = new PlayerSave { Session = new SessionInfo { ProfileKey = "project/environment/player" } };
             save.Pending.Add(Claim(0));
             save.Pending.Add(Claim(1));
-            var request = save.PrepareBatch();
+            var stale = save.PrepareBatch();
+            save.AcceptSession(new SessionInfo
+            {
+                ProfileKey = save.Session.ProfileKey, RevisionAtOpen = 1, Progress = new Dictionary<string, int>(),
+                Definition = new EconomyDefinition { Version = "event_area_updated" },
+                Offline = new OfflinePermit
+                {
+                    Id = stale.Commands[0].AttemptId, RulesVersion = "original", Capacity = 6, ExpiresAt = 100
+                }
+            });
+
+            var request = save.Request();
+            Assert.That(request.BatchId, Is.Not.EqualTo(stale.BatchId));
+            Assert.That(request.Commands, Is.EqualTo(stale.Commands));
             var result = Receipt(request);
             result.Results[0].Status = CommandStatus.Rejected;
             result.Results[0].Reason = "rules_changed";
@@ -94,6 +107,7 @@ namespace Golfie.Save.Tests
         private static GameCommand Claim(int slot) => new()
         {
             Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.OfflineWin,
+            CourseId = slot == 0 ? "event" : "core", RulesVersion = "original",
             AttemptId = "b5caab5efec544bf8be73a188c715ab6", OfflineSlot = slot
         };
 

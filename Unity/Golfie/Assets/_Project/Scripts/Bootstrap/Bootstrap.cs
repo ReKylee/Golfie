@@ -1,7 +1,9 @@
-using System;
 using Golfie.Advertisements;
 using Golfie.Contracts;
 using Golfie.Courses;
+using Golfie.Economy;
+using Golfie.Save;
+using Golfie.UI;
 using Golfie.Leaderboards;
 using Golfie.Purchasing;
 using Sirenix.OdinInspector;
@@ -14,6 +16,7 @@ namespace Golfie.Services
     /// <summary>
     /// Wires application services and opens the game after its local player is ready.
     /// </summary>
+    [RequireComponent(typeof(SaveRecoveryScreen))]
     public sealed class Bootstrap : MonoBehaviour
     {
         [SerializeField, ReadOnly] private EconomyDefinition bundled;
@@ -27,53 +30,97 @@ namespace Golfie.Services
         private long playProjectNumber;
         [SerializeField] private AdSettings ads = new();
 
-        private PlayerSession _session;
-
-        public string StartupError => _session?.StartupError;
-        public event Action StartupErrorChanged;
+        private IAccountSession _account;
+        private IPlayerAnalytics _analytics;
+        private IPlayerAds _ads;
+        private IIntegrityService _integrity;
+        private IContentService _content;
+        private ISettingsService _settings;
+        private IPlayerSession _session;
+        private IPlayerSave _save;
+        private IPlayerEconomy _economy;
+        private IPlayerStore _store;
+        private SaveRecoveryScreen _recovery;
 
         private void Awake()
         {
             Application.targetFrameRate = 60;
             DontDestroyOnLoad(gameObject);
-            var settings = new SettingsService(environmentId);
-            var content = new AddressableContent(bundled, courses.Id);
-            var analytics = new PlayerAnalytics(settings);
-            var integrity = new PlayIntegrity(playProjectNumber);
-            _session = new PlayerSession(this, settings, environment, environmentId,
-                bundled, courses, content, integrity, ads, analytics);
-            _session.StartupErrorChanged += NotifyStartup;
-            _session.PlayerReady += OpenGame;
-            ServiceProvider.Settings = settings;
-            ServiceProvider.Content = content;
-            ServiceProvider.Account = _session.Account;
-            ServiceProvider.Analytics = analytics;
+            _recovery = GetComponent<SaveRecoveryScreen>();
+            _settings = new SettingsService(environmentId);
+            _content = new AddressableContent<CourseMap>(bundled, courses.Id);
+            _analytics = new PlayerAnalytics(_settings);
+            _integrity = new PlayIntegrity(playProjectNumber);
+            _account = new UnityAccount(_settings, environment, environmentId);
+            _account.PlayerReplaced += StartPlayer;
+#if UNITY_EDITOR
+            _ads = ads.Preview ? LevelPlayAds.Preview(_settings) : new LevelPlayAds(ads, _settings);
+#else
+            _ads = new LevelPlayAds(ads, _settings);
+#endif
+            ServiceProvider.Settings = _settings;
+            ServiceProvider.Content = _content;
+            ServiceProvider.Account = _account;
+            ServiceProvider.Ads = _ads;
+            ServiceProvider.Analytics = _analytics;
             ServiceProvider.Leaderboards = new UnityLeaderboardService();
         }
 
         private void Start()
         {
-            ServiceProvider.Settings.RestoreVolumes(mixer);
+            _settings.RestoreVolumes(mixer);
+            StartPlayer();
+        }
+
+        private void StartPlayer()
+        {
+            ReleasePlayer();
+            _save = new UnitySaveService(Application.persistentDataPath, environmentId, Application.cloudProjectId,
+                bundled, _integrity, _content);
+            _economy = new EconomyService(bundled, courses, _save);
+#if UNITY_EDITOR
+            _store = new EditorIapService(_economy);
+#else
+            _store = new UnityIapService(_save, _economy, _integrity);
+#endif
+            ServiceProvider.Save = _save;
+            ServiceProvider.Economy = _economy;
+            ServiceProvider.Iap = _store;
+            _ads.Attach(_save);
+            _session = new PlayerSession(this, _settings, _account, _ads, _analytics, _save, _economy, _store);
+            _account.Bind(_session);
+            _recovery.Bind(_session);
+            _session.PlayerReady += OpenGame;
             _ = _session.StartAsync();
         }
 
-        public void RetryStartup()
-        {
-            if (StartupError != null) _ = _session.StartAsync();
-        }
-
-        private void NotifyStartup() => StartupErrorChanged?.Invoke();
         private static void OpenGame() => SceneManager.LoadSceneAsync("Game");
+
         private void OnApplicationPause(bool paused) => _session?.SetPaused(paused);
-        private void OnApplicationQuit() => ServiceProvider.Settings?.Flush();
+        private void OnApplicationQuit() => _settings.Flush();
+
+        private void ReleasePlayer()
+        {
+            if (_session == null) return;
+            _session.PlayerReady -= OpenGame;
+            _session.Dispose();
+            _store.Dispose();
+            _economy.Dispose();
+            _save.Dispose();
+        }
 
         private void OnDestroy()
         {
-            if (_session == null) return;
-            _session.StartupErrorChanged -= NotifyStartup;
-            _session.PlayerReady -= OpenGame;
-            _session.Dispose();
-            ServiceProvider.Content.Dispose();
+            ReleasePlayer();
+            _account.PlayerReplaced -= StartPlayer;
+            _account.Dispose();
+            _ads.Dispose();
+            _analytics.Dispose();
+            _content.Dispose();
+            ServiceProvider.Ads = null;
+            ServiceProvider.Save = null;
+            ServiceProvider.Economy = null;
+            ServiceProvider.Iap = null;
             ServiceProvider.Settings = null;
             ServiceProvider.Content = null;
             ServiceProvider.Analytics = null;

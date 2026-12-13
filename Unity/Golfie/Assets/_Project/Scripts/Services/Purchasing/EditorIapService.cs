@@ -14,7 +14,7 @@ namespace Golfie.Purchasing
     /// </summary>
     internal sealed class EditorIapService : IPlayerStore
     {
-        private readonly IEconomyService _economy;
+        private readonly IShopEconomy _economy;
         private StoreCatalog _store;
         private Task<int> _loading;
         private bool _disposed;
@@ -22,19 +22,16 @@ namespace Golfie.Purchasing
         public bool IsBusy { get; private set; }
         public string StatusMessage { get; private set; }
         public event Action StatusChanged;
-        public event Action PurchaseDelivered { add { } remove { } }
-        public event Action<string> Fulfilled { add { } remove { } }
 
-        internal EditorIapService(IEconomyService economy) => _economy = economy;
-
-        public Task RestoreAsync() => Task.CompletedTask;
+        internal EditorIapService(IShopEconomy economy) => _economy = economy;
 
         public Task<int> LoadAsync()
         {
             if (_disposed) throw new ObjectDisposedException(nameof(EditorIapService));
             if (_loading is { IsCompleted: false }) return _loading;
             var definition = _economy.Definition;
-            if (_store?.Catalogs == definition.ShopCatalogs) return Task.FromResult(_store.Count);
+            if (_loading is { IsCompletedSuccessfully: true } && _store.Catalogs == definition.ShopCatalogs)
+                return _loading;
 
             var products = new List<ProductDefinition>();
             foreach (var row in definition.Offers.Values)
@@ -70,10 +67,18 @@ namespace Golfie.Purchasing
                 _economy.Shop.Availability(offer) != OfferAvailability.Purchasable)
                 return Task.FromResult(false);
             IsBusy = true;
-            StatusMessage = "Waiting for the Fake Store.";
-            StatusChanged?.Invoke();
-            _store.Controller.PurchaseProduct(listing.id);
-            return Task.FromResult(true);
+            try
+            {
+                StatusMessage = "Waiting for the Fake Store.";
+                StatusChanged?.Invoke();
+                _store.Controller.PurchaseProduct(listing.id);
+                return Task.FromResult(true);
+            }
+            catch
+            {
+                Finish("Could not start the Fake Store preview.");
+                throw;
+            }
         }
 
         private void Invalidated() => Finish(null);

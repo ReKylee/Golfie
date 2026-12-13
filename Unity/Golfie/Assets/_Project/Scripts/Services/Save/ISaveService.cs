@@ -37,6 +37,23 @@ namespace Golfie.Save
         Task DiscardPendingAsync();
     }
 
+    /// <summary>
+    /// Private to player composition and synchronization. Views cannot attach identities,
+    /// suspend writes or initiate a second synchronization outside the session.
+    /// </summary>
+    internal interface IPlayerSave : IPurchaseSave, IAdSave
+    {
+        event Action RefreshRequested;
+        event Action<OfflinePermit> OfflineClaimsBlocked;
+        event Action<AttemptData, CommandKind> OfflineRoundChanged;
+        event Action<CommandResult> GiftConfirmed;
+        event Action<SessionInfo> AssignmentConfirmed;
+        Task AttachPlayerAsync(string playerId);
+        Task OpenSessionAsync();
+        void Disconnect();
+        void SetSuspended(bool suspended);
+    }
+
     public interface IAdSave : ISaveService
     {
         Task<string> PrepareAdAsync(AdPlacement placement);

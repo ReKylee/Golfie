@@ -178,6 +178,8 @@ namespace Golfie.UI.Tests
             Save.Confirm((SaveKeys.Coins, 50));
             Save.SetPending(0);
             Assert.That(reads, Is.Zero, "Save notifications should share the next UI refresh.");
+            long expiry = PlayerEconomy.NextContentBoundary(Save.EstimatedServerUnixTime);
+            Assert.That(PlayerEconomy.NextContentBoundary(Save.EstimatedServerUnixTime), Is.EqualTo(expiry));
             yield return null;
 
             Assert.That(reads, Is.EqualTo(1), "Visibility and eligibility should share one sale-window evaluation.");
@@ -192,8 +194,11 @@ namespace Golfie.UI.Tests
             yield return OpenShop();
             var starter = ServiceProvider.Economy.Definition.Offers["starter_pack"].Offer;
             Assert.That(_shop.GetComponentsInChildren<ShopOfferRow>().Any(row => row.Offer == starter), Is.False);
-            int firstWinTime = checked((int)(Save.EstimatedServerUnixTime - SaveKeys.FirstWinEpoch.ToUnixTimeSeconds()));
+            long now = Save.EstimatedServerUnixTime;
+            long previous = PlayerEconomy.NextContentBoundary(now);
+            int firstWinTime = checked((int)(now - SaveKeys.FirstWinEpoch.ToUnixTimeSeconds()));
             Save.Confirm((SaveKeys.FirstWinTime(starter.Window.FirstWinCourseId), firstWinTime));
+            Assert.That(PlayerEconomy.NextContentBoundary(now), Is.EqualTo(System.Math.Min(previous, now + starter.Window.DurationSeconds)));
             yield return null;
 
             var rows = _shop.GetComponentsInChildren<ShopOfferRow>();
@@ -432,8 +437,6 @@ namespace Golfie.UI.Tests
             public Task<int> Loading;
             public int PriceReads, Loads;
             public (string, string, string) Submitted;
-            public event System.Action PurchaseDelivered { add { } remove { } }
-            public void Dispose() { }
             public void ReportStatus(string message)
             {
                 StatusMessage = message;

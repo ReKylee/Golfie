@@ -25,6 +25,15 @@ namespace Golfie.Cloud
 
         internal static AdvertisementLedger Initialize(long now) => new() { FirstSeen = now };
 
+        internal static IEnumerable<string> Keys(AdPlacement placement, bool reserving)
+        {
+            yield return Key.Name;
+            if (reserving || placement is AdPlacement.Continue or AdPlacement.Undo)
+                yield return SaveKeys.Attempt.Name;
+            if (placement != AdPlacement.Continue)
+                yield return SaveKeys.Progress.Name;
+        }
+
         internal static void Record(PlayerData data, CommandKind kind, CommandResult result, long now)
         {
             if (kind == CommandKind.Begin)
@@ -33,10 +42,10 @@ namespace Golfie.Cloud
                 return;
             }
             if (kind != CommandKind.Win) return;
-            var ledger = data.Load(Key) ?? Initialize(now);
+            var ledger = data.LoadRecord(Key) ?? Initialize(now);
             ledger.Wins = checked(ledger.Wins + 1);
             data.Set(AdProgress.WinCoins, result.CoinsDelta);
-            data.Set(Key, ledger);
+            data.SetRecord(Key, ledger);
         }
 
         internal static void RecordGift(PlayerData data, CommandResult result)
@@ -47,9 +56,9 @@ namespace Golfie.Cloud
 
         internal static void RecordPurchase(PlayerData data, long now)
         {
-            var ledger = data.Load(Key) ?? Initialize(now);
+            var ledger = data.LoadRecord(Key) ?? Initialize(now);
             ledger.Purchased = now;
-            data.Set(Key, ledger);
+            data.SetRecord(Key, ledger);
         }
 
         internal sealed class Ticket
@@ -66,7 +75,7 @@ namespace Golfie.Cloud
         internal string Prepare(PlayerData data, AdvertisingDefinition ads, EconomyDefinition round,
             AdPlacement placement, long now, long deadline)
         {
-            var attempt = data.Load(SaveKeys.Attempt);
+            var attempt = data.LoadRecord(SaveKeys.Attempt);
             if (deadline > 0 && deadline <= now ||
                 !ads.Allows(placement, attempt, now, data.Load) ||
                 attempt != null && now - attempt.StartedAt >= EconomyLimits.OfflineLifetimeSeconds)
@@ -128,10 +137,14 @@ namespace Golfie.Cloud
                     return null;
             }
 
-            // A native close can precede the provider event. A retry reuses its exact quote.
-            if (Pending.TryGetValue(placement, out var prior) && prior.ExpiresAt > now)
-                return prior.AttemptId == ticket.AttemptId && prior.Win == ticket.Win &&
-                    prior.PriorUses == ticket.PriorUses ? prior.Id : null;
+            // Preserve a payable quote across native close. A different attempt or spent Undo
+            // invalidates the old ticket, so it must not block a new round for fifteen minutes.
+            if (Pending.TryGetValue(placement, out var prior) && prior.ExpiresAt > now &&
+                prior.AttemptId == ticket.AttemptId)
+            {
+                if (prior.Win != ticket.Win || prior.AbilityId != ticket.AbilityId) return null;
+                if (prior.PriorUses == ticket.PriorUses) return prior.Id;
+            }
             ticket.Id = Guid.NewGuid().ToString("N");
             Pending[placement] = ticket;
             Reserve(data);
@@ -149,9 +162,9 @@ namespace Golfie.Cloud
 
         private void Reserve(PlayerData data)
         {
-            data.Set(Key, this);
+            data.SetRecord(Key, this);
             // Include the player's lock in this batch without changing the visible economy revision.
-            data.Set(SaveKeys.Revision, data.Load(SaveKeys.Revision));
+            data.SetRecord(SaveKeys.Revision, data.LoadRecord(SaveKeys.Revision));
         }
 
         internal bool Confirm(PlayerData data, AdPlacement placement, string ticketId, string eventId, long now)
@@ -162,7 +175,7 @@ namespace Golfie.Cloud
 
             if (ticket.AttemptId != null)
             {
-                var attempt = data.Load(SaveKeys.Attempt);
+                var attempt = data.LoadRecord(SaveKeys.Attempt);
                 if (attempt?.Id != ticket.AttemptId || now - attempt.StartedAt >= EconomyLimits.OfflineLifetimeSeconds)
                     return false;
                 if (placement == AdPlacement.Continue)
@@ -175,7 +188,7 @@ namespace Golfie.Cloud
                     if (attempt.AbilityUses.GetValueOrDefault(ticket.AbilityId) != ticket.PriorUses) return false;
                     attempt.AbilityUses[ticket.AbilityId] = checked(ticket.PriorUses + 1);
                 }
-                data.Set(SaveKeys.Attempt, attempt);
+                data.SetRecord(SaveKeys.Attempt, attempt);
             }
             else
             {
@@ -203,8 +216,8 @@ namespace Golfie.Cloud
             Received.Add(eventId, now);
             LastAd = now;
             WinsAtLastAd = Wins;
-            data.Set(Key, this);
-            data.Set(SaveKeys.Revision, checked(data.Load(SaveKeys.Revision) + 1));
+            data.SetRecord(Key, this);
+            data.SetRecord(SaveKeys.Revision, checked(data.LoadRecord(SaveKeys.Revision) + 1));
             return true;
         }
     }

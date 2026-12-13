@@ -44,7 +44,7 @@ namespace Golfie.UI.Tests
                 Assert.That(scroll.vertical, Is.True);
                 Assert.That(scroll.content.anchoredPosition.y, Is.GreaterThan(0f));
                 var summary = Field<TMP_Text>(daily, "summaryLabel");
-                Assert.That(summary.text, Does.Contain($"Swipe to see all {count} days"));
+                Assert.That(Field<TMP_Text>(daily, "swipeHint").text, Does.Contain($"Swipe to see all {count} days"));
                 summary.ForceMeshUpdate();
                 Assert.That(summary.isTextOverflowing, Is.False);
                 yield return new WaitForSeconds(0.65f);
@@ -94,7 +94,8 @@ namespace Golfie.UI.Tests
             var daily = Field<DailyRewardPopup>(home, "dailyRewardPopup");
             long revision = Save.Load(SaveKeys.Revision);
             daily.Open(7);
-            Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain("+1 diamond").And.Contain("Day 1 tomorrow"));
+            Assert.That(Field<TMP_Text>(daily, "summaryLabel").text, Does.Contain("+1 diamond"));
+            Assert.That(Field<TMP_Text>(daily, "nextLabel").text, Does.Contain("Day 1 tomorrow"));
             Assert.That(Save.Load(SaveKeys.Revision), Is.EqualTo(revision));
             Assert.That(Save.Load(SaveKeys.GiftDay), Is.EqualTo(1));
         }

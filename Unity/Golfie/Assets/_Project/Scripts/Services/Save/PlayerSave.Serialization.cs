@@ -20,23 +20,35 @@ namespace Golfie.Save
 
         internal static PlayerSave Read(string path, string profile, string accountId)
         {
-            PlayerSave saved;
-            try
-            {
-                saved = JsonConvert.DeserializeObject<PlayerSave>(ReadFile(path), JsonSettings)
-                    ?? throw new InvalidDataException("The player checkpoint is empty.");
-            }
+            string staged;
+            try { return ReadCheckpoint(path); }
             catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
             {
-                // A missing primary can only be treated as new when there is no transaction evidence.
-                if (File.Exists(path + ".tmp"))
-                    throw new InvalidDataException("An incomplete checkpoint needs recovery.", error);
+                staged = path + ".tmp";
+                if (!File.Exists(staged)) return new PlayerSave();
+            }
+
+            // A committed checkpoint always wins. Only a first save can stop between flush and rename.
+            PlayerSave recovered;
+            try { recovered = ReadCheckpoint(staged); }
+            catch (Exception error) when (error is JsonException or InvalidDataException or ArgumentException)
+            {
+                // Preserve the original bytes outside the path reused by the next atomic write.
+                File.Move(staged, path + ".incomplete-" + Guid.NewGuid().ToString("N"));
                 return new PlayerSave();
             }
-            if (saved.Session?.ProfileKey != profile || saved.Session.AccountId != accountId)
-                throw new InvalidDataException("The checkpoint belongs to a different player.");
-            saved.ValidateCache();
-            return saved;
+            File.Move(staged, path);
+            return recovered;
+
+            PlayerSave ReadCheckpoint(string file)
+            {
+                var saved = JsonConvert.DeserializeObject<PlayerSave>(ReadFile(file), JsonSettings)
+                    ?? throw new InvalidDataException("The player checkpoint is empty.");
+                if (saved.Session?.ProfileKey != profile || saved.Session.AccountId != accountId)
+                    throw new InvalidDataException("The checkpoint belongs to a different player.");
+                saved.ValidateCache();
+                return saved;
+            }
         }
 
         private void ValidateCache()

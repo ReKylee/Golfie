@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Threading.Tasks;
 using Unity.Services.CloudCode;
 using Unity.Services.CloudCode.Subscriptions;
@@ -7,59 +8,89 @@ using UnityEngine;
 namespace Golfie.Save
 {
     /// <summary>
-    /// A provider push requests an authoritative refresh. The payload never grants value.
+    /// Player progress and project assignment messages request an authoritative session refresh.
     /// </summary>
     internal sealed class ProgressNotifications
     {
+        private readonly string _environmentId;
         private readonly Action _refresh;
-        private SubscriptionEventCallbacks _callbacks;
-        private ISubscriptionEvents _subscription;
+        private Action _stopPlayer, _stopProject;
+        private long _lastBoundary;
 
-        internal ProgressNotifications(Action refresh) => _refresh = refresh;
-
-        internal async void Connect()
+        internal ProgressNotifications(string environmentId, Action refresh)
         {
-            if (_callbacks != null) return;
-            var callbacks = new SubscriptionEventCallbacks();
-            _callbacks = callbacks;
-            callbacks.MessageReceived += OnMessage;
-            callbacks.Kicked += Disconnect;
-            callbacks.ConnectionStateChanged += ConnectionChanged;
-            try
-            {
-                var subscription = await CloudCodeService.Instance.SubscribeToPlayerMessagesAsync(callbacks);
-                if (_callbacks == callbacks) _subscription = subscription;
-                else await UnsubscribeAsync(subscription);
-            }
-            catch (Exception error)
-            {
-                if (_callbacks != callbacks) return;
-                Disconnect();
-                Debug.LogWarning($"Progress notifications unavailable ({error.GetType().Name}).");
-            }
+            _environmentId = environmentId;
+            _refresh = refresh;
         }
 
-        private void OnMessage(IMessageReceivedEvent message)
+        internal void Connect()
         {
-            if (message.MessageType == SaveKeys.ProgressChanged) _refresh();
-        }
-
-        private void ConnectionChanged(EventConnectionState state)
-        {
-            if (state == EventConnectionState.Error) Disconnect();
+            if (_stopPlayer == null) Subscribe(project: false);
+            if (_stopProject == null) Subscribe(project: true);
         }
 
         internal void Disconnect()
         {
-            if (_callbacks == null) return;
-            _callbacks.MessageReceived -= OnMessage;
-            _callbacks.Kicked -= Disconnect;
-            _callbacks.ConnectionStateChanged -= ConnectionChanged;
-            _callbacks = null;
-            if (_subscription == null) return;
-            var subscription = _subscription;
-            _subscription = null;
-            _ = UnsubscribeAsync(subscription);
+            _stopPlayer?.Invoke();
+            _stopProject?.Invoke();
+        }
+
+        private async void Subscribe(bool project)
+        {
+            var callbacks = new SubscriptionEventCallbacks();
+            ISubscriptionEvents subscription = null;
+            bool stopped = false;
+            if (project) _stopProject = Stop;
+            else _stopPlayer = Stop;
+            callbacks.MessageReceived += Received;
+            callbacks.Kicked += Stop;
+            callbacks.ConnectionStateChanged += ConnectionChanged;
+            try
+            {
+                var cloud = CloudCodeService.Instance;
+                subscription = project
+                    ? await cloud.SubscribeToProjectMessagesAsync(callbacks)
+                    : await cloud.SubscribeToPlayerMessagesAsync(callbacks);
+                // A player switch can finish before the native subscription opens.
+                if (stopped) await UnsubscribeAsync(subscription);
+            }
+            catch (Exception error)
+            {
+                if (stopped) return;
+                Stop();
+                Debug.LogWarning($"Cloud Code notifications unavailable ({error.GetType().Name}).");
+            }
+
+            void Received(IMessageReceivedEvent message)
+            {
+                if (message.EnvironmentId != _environmentId) return;
+                if (project)
+                {
+                    if (message.MessageType != SaveKeys.AssignmentChanged ||
+                        !long.TryParse(message.Message, NumberStyles.None, CultureInfo.InvariantCulture, out long boundary) ||
+                        boundary <= _lastBoundary) return;
+                    _lastBoundary = boundary;
+                }
+                else if (message.MessageType != SaveKeys.ProgressChanged) return;
+                _refresh();
+            }
+
+            void ConnectionChanged(EventConnectionState state)
+            {
+                if (state == EventConnectionState.Error) Stop();
+            }
+
+            void Stop()
+            {
+                if (stopped) return;
+                stopped = true;
+                callbacks.MessageReceived -= Received;
+                callbacks.Kicked -= Stop;
+                callbacks.ConnectionStateChanged -= ConnectionChanged;
+                if (project) _stopProject = null;
+                else _stopPlayer = null;
+                if (subscription != null) _ = UnsubscribeAsync(subscription);
+            }
         }
 
         private static async Task UnsubscribeAsync(ISubscriptionEvents subscription)
@@ -67,7 +98,7 @@ namespace Golfie.Save
             try { await subscription.UnsubscribeAsync(); }
             catch (CloudCodeException error)
             {
-                Debug.LogWarning($"Could not disconnect progress notifications ({error.ErrorCode}).");
+                Debug.LogWarning($"Could not disconnect Cloud Code notifications ({error.ErrorCode}).");
             }
         }
     }

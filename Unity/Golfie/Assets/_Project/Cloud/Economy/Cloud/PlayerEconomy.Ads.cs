@@ -10,9 +10,6 @@ namespace Golfie.Cloud
 {
     public sealed partial class PlayerEconomy
     {
-        internal static readonly string[] AdKeys =
-            { AdvertisementLedger.Key.Name, SaveKeys.Attempt.Name, SaveKeys.Progress.Name };
-
         /// <summary>
         /// Reserves a placement against the current protected player and the active round's accepted rules.
         /// </summary>
@@ -21,11 +18,12 @@ namespace Golfie.Cloud
         {
             var (player, _) = Player(context);
             if ((uint)placement > (uint)AdPlacement.Interstitial) return string.Empty;
-            var data = await PlayerData.ReadAsync(_api, context, player, AdKeys);
-            if (data.RevisionLock == null || data.Load(AdvertisementLedger.Key) is not { } ledger) return string.Empty;
+            var data = await PlayerData.ReadAsync(_api, context, player,
+                AdvertisementLedger.Keys(placement, reserving: true));
+            if (data.RevisionLock == null || data.LoadRecord(AdvertisementLedger.Key) is not { } ledger) return string.Empty;
 
             string attempt = placement is AdPlacement.Undo or AdPlacement.Continue
-                ? data.Load(SaveKeys.Attempt)?.RulesVersion : null;
+                ? data.LoadRecord(SaveKeys.Attempt)?.RulesVersion : null;
             var (active, _, deadlines, round) = await _rules.ActiveAsync(context, attempt);
             string ticket = ledger.Prepare(data, active.Definition.Advertising, round.Definition, placement,
                 DateTimeOffset.UtcNow.ToUnixTimeSeconds(), deadlines.GetValueOrDefault("advertising"));
@@ -55,11 +53,13 @@ namespace Golfie.Cloud
         {
             if (!string.IsNullOrEmpty(context.PlayerId) || string.IsNullOrEmpty(context.ServiceToken))
                 throw new UnauthorizedAccessException("The reward callback requires a service identity.");
-            if (string.IsNullOrWhiteSpace(playerId) || playerId.Length > 128 ||
+            if ((uint)placement >= (uint)AdPlacement.Interstitial ||
+                string.IsNullOrWhiteSpace(playerId) || playerId.Length > 128 ||
                 eventId is not { Length: > 0 and <= 128 } || !Guid.TryParseExact(ticketId, "N", out _))
                 return false;
-            var data = await PlayerData.ReadAsync(_api, context, playerId, PlayerEconomy.AdKeys);
-            var ledger = data.Load(AdvertisementLedger.Key);
+            var data = await PlayerData.ReadAsync(_api, context, playerId,
+                AdvertisementLedger.Keys(placement, reserving: false));
+            var ledger = data.LoadRecord(AdvertisementLedger.Key);
             if (ledger == null || data.RevisionLock == null || !ledger.Confirm(data, placement, ticketId,
                 eventId, DateTimeOffset.UtcNow.ToUnixTimeSeconds())) return false;
             if (data.Changes.Count == 0) return true;

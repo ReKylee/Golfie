@@ -1566,7 +1566,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b3c915036e0c4712833be415f2e0f2f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Golfie.UI::Golfie.UI.SaveRecoveryScreen
-  bootstrap: {fileID: 342707145}
   overlay: {fileID: 200000000}
   recoveryInput: {fileID: 200000080}
   error: {fileID: 200000053}

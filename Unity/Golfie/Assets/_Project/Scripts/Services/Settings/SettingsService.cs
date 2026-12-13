@@ -53,15 +53,29 @@ namespace Golfie.Services
             }
         }
 
-        public bool GetAnalyticsConsent(string playerId) => PlayerPrefs.GetInt(ConsentKey(playerId)) == 1;
-
-        public void SetAnalyticsConsent(string playerId, bool enabled)
+        public bool AdsAllowed
         {
-            PlayerPrefs.SetInt(ConsentKey(playerId), enabled ? 1 : 0);
-            Commit();
+            get => PlayerPrefs.GetInt(ChoiceKey(_activePlayer, "ads")) == 1;
+            set => SaveChoice(ChoiceKey(_activePlayer, "ads"), value);
         }
 
-        private string ConsentKey(string playerId) => $"{_scope}.{playerId}.analytics";
+        public bool DoNotSell
+        {
+            get => PlayerPrefs.GetInt(ChoiceKey(_activePlayer, "doNotSell"), 1) != 0;
+            set => SaveChoice(ChoiceKey(_activePlayer, "doNotSell"), value);
+        }
+
+        private string ChoiceKey(string player, string setting) => $"{_scope}.{player}.{setting}";
+
+        public bool GetAnalyticsConsent(string playerId) => PlayerPrefs.GetInt(ChoiceKey(playerId, "analytics")) == 1;
+
+        public void SetAnalyticsConsent(string playerId, bool enabled) => SaveChoice(ChoiceKey(playerId, "analytics"), enabled);
+
+        private void SaveChoice(string key, bool enabled)
+        {
+            PlayerPrefs.SetInt(key, enabled ? 1 : 0);
+            Commit();
+        }
 
         public void RestoreVolumes(AudioMixer mixer)
         {

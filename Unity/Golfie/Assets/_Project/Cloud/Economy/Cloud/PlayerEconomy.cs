@@ -33,8 +33,7 @@ namespace Golfie.Cloud
                 throw new ArgumentException("Invalid session request.");
 
             var claims = request.OfflineClaims;
-            if (claims != null && (request.ReceiptId != null || !EconomyBatch.Valid(claims) ||
-                claims.Commands[0].Kind != CommandKind.OfflineWin) ||
+            if (claims != null && (request.ReceiptId != null || EconomyBatch.Classify(claims) != CommandAuthority.OfflinePermit) ||
                 request.ReceiptId != null && !Guid.TryParseExact(request.ReceiptId, "N", out _))
                 throw new ArgumentException("Invalid pending request.");
 
@@ -50,7 +49,7 @@ namespace Golfie.Cloud
             var keys = new List<string> { SaveKeys.Attempt.Name, SaveKeys.Offline.Name, SaveKeys.Progress.Name };
             if (pendingBatchId != null) keys.Add(SaveKeys.Batches.Name);
             var data = await PlayerData.ReadAsync(_api, context, player, keys);
-            var attempt = data.Load(SaveKeys.Attempt);
+            var attempt = data.LoadRecord(SaveKeys.Attempt);
             var (session, rules) = await _rules.SessionAsync(context, request.InstalledKeys, attempt?.RulesVersion);
             session.ServerUnixTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             session.AccountId = RequestFingerprint.AccountId(profile);
@@ -60,10 +59,10 @@ namespace Golfie.Cloud
             bool created = data.RevisionLock == null;
             if (created)
             {
-                data.Set(SaveKeys.AccountId, session.AccountId);
-                data.Set(AdvertisementLedger.Key, AdvertisementLedger.Initialize(session.ServerUnixTime));
+                data.SetRecord(SaveKeys.AccountId, session.AccountId);
+                data.SetRecord(AdvertisementLedger.Key, AdvertisementLedger.Initialize(session.ServerUnixTime));
             }
-            long revision = data.Load(SaveKeys.Revision);
+            long revision = data.LoadRecord(SaveKeys.Revision);
             if (pendingBatchId != null)
             {
                 session.ConfirmedBatch = data.FindBatch(pendingBatchId);
@@ -74,11 +73,11 @@ namespace Golfie.Cloud
                 // the current checkpoint and can rebase claims whose slots are still unconsumed.
                 if (!created && session.ConfirmedBatch == null && claims?.ExpectedRevision == revision)
                 {
-                    var permit = data.Load(SaveKeys.Offline);
+                    var permit = data.LoadRecord(SaveKeys.Offline);
                     var result = EconomyBatch.Apply(data, rules, claims, hash, session.ServerUnixTime,
                         permit?.AssignmentId, permit?.ConfigAssignmentHash, session.Deadlines);
                     if (result.Status == CommandStatus.Applied)
-                        session.ConfirmedBatch = data.Load(SaveKeys.Batches)[^1];
+                        session.ConfirmedBatch = data.LoadRecord(SaveKeys.Batches)[^1];
                     else if (result.Reason == "offline_claim_invalid")
                         session.ClaimRejected = true;
                     else
@@ -91,8 +90,8 @@ namespace Golfie.Cloud
             if (data.Changes.Count > 0)
             {
                 if (!data.Changes.ContainsKey(SaveKeys.Revision.Name))
-                    data.Set(SaveKeys.Revision, created ? revision : checked(revision + 1));
-                revision = data.Load(SaveKeys.Revision);
+                    data.SetRecord(SaveKeys.Revision, created ? revision : checked(revision + 1));
+                revision = data.LoadRecord(SaveKeys.Revision);
                 if (!await data.CommitAsync(_api, context, player))
                     throw new InvalidOperationException("Concurrent account change. Reopen the session.");
             }
@@ -102,7 +101,7 @@ namespace Golfie.Cloud
             {
                 session.Progress = data.Progress;
                 session.Attempt = attempt;
-                session.Offline = data.Load(SaveKeys.Offline);
+                session.Offline = data.LoadRecord(SaveKeys.Offline);
             }
             return session;
         }
@@ -111,7 +110,8 @@ namespace Golfie.Cloud
         public async Task<BatchResult> ExecuteBatch([CloudCodeService] IExecutionContext context, ExecuteBatchRequest request)
         {
             var (player, profile) = Player(context);
-            if (!EconomyBatch.Valid(request) || request.Commands[0].Kind == CommandKind.OfflineWin)
+            var authority = EconomyBatch.Classify(request);
+            if (authority is CommandAuthority.Invalid or CommandAuthority.OfflinePermit)
                 return Failure("request_invalid");
             var command = request.Commands[0];
             var data = await PlayerData.ReadAsync(_api, context, player, EconomyBatch.Keys(command));
@@ -119,7 +119,7 @@ namespace Golfie.Cloud
             string hash = RequestFingerprint.Batch(profile, request);
             var recorded = data.FindBatch(request.BatchId);
             if (recorded != null) return recorded.Hash == hash ? recorded.Result : Failure("request_id_reused");
-            if (request.ExpectedRevision != data.Load(SaveKeys.Revision))
+            if (request.ExpectedRevision != data.LoadRecord(SaveKeys.Revision))
                 return Failure("revision_changed", CommandStatus.Conflict);
             if (!await VerifyRequestAsync(RequestFingerprint.RequiresIntegrity(context.EnvironmentId), request.IntegrityToken,
                 async () => await (await _google.GetAsync(context)).VerifyIntegrityAsync(hash, request.IntegrityToken)))
@@ -127,15 +127,17 @@ namespace Golfie.Cloud
 
             EconomyRules rules;
             string assignment, assignmentHash;
-            if (command.Kind is CommandKind.Win or CommandKind.UseAbility or CommandKind.Continue or CommandKind.Abandon)
+            long now;
+            if (authority == CommandAuthority.Attempt)
             {
-                var attempt = data.Load(SaveKeys.Attempt);
+                var attempt = data.LoadRecord(SaveKeys.Attempt);
                 if (attempt == null || command.AttemptId != attempt.Id || command.CourseId != attempt.CourseId)
                     return Failure("attempt_changed");
                 // An owner can close the round even if the accepted content has since been retired.
                 if (command.RulesVersion != attempt.RulesVersion)
                     return Failure("rules_changed", CommandStatus.RulesChanged);
                 rules = command.Kind == CommandKind.Abandon ? null : await _rules.VersionAsync(context, attempt.RulesVersion);
+                now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
                 assignment = attempt.AssignmentId;
                 assignmentHash = attempt.ConfigAssignmentHash;
             }
@@ -143,20 +145,13 @@ namespace Golfie.Cloud
             {
                 var active = await _rules.ActiveAsync(context);
                 rules = active.Rules;
-                long deadline = command.Kind switch
-                {
-                    CommandKind.Begin => EconomyResources.RewardDeadline(rules.Definition, active.Deadlines, command.CourseId),
-                    CommandKind.Buy => EconomyResources.OfferDeadline(rules.Definition, active.Deadlines, command.CatalogListingId),
-                    CommandKind.Upgrade => active.Deadlines.GetValueOrDefault("club"),
-                    _ => 0
-                };
-                if (deadline > 0 && deadline <= DateTimeOffset.UtcNow.ToUnixTimeSeconds())
+                now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                if (!EconomyBatch.ActiveTermsMatch(authority, command, rules.Definition, active.Deadlines, now))
                     return Failure("rules_changed", CommandStatus.RulesChanged);
                 assignment = active.Assignment.AssignmentId;
                 assignmentHash = active.Assignment.ConfigAssignmentHash;
             }
-            var result = EconomyBatch.Apply(data, rules, request, hash, DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                assignment, assignmentHash);
+            var result = EconomyBatch.Apply(data, rules, request, hash, now, assignment, assignmentHash);
             if (result.Status != CommandStatus.Applied) return result;
             return await data.CommitAsync(_api, context, player) ? result : Failure("revision_changed", CommandStatus.Conflict);
 

@@ -18,7 +18,7 @@ namespace Golfie.UI
 		[SerializeField] private Vector2 visualOverflow = new(120f, 200f);
 		[SerializeField] private bool blocksBanners = true;
 
-		private IAdsService _ads;
+		private IAdBanners _ads;
 
 		private CanvasGroup _group;
 		private MotionHandle _motion;

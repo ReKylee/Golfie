@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Golfie.Contracts;
 using Golfie.Save;
+using Golfie.Services;
 using Unity.Services.LevelPlay;
 using UnityEngine;
 
@@ -10,10 +11,10 @@ namespace Golfie.Advertisements
     /// <summary>
     /// Account-bound ad presentation. The server callback alone can change protected progress.
     /// </summary>
-    public sealed class LevelPlayAds : IAdsService
+    public sealed partial class LevelPlayAds : IPlayerAds
     {
-        private readonly IAdSave _save;
-        private readonly Func<SaveKey<int>, int> _read;
+        private IAdSave _save;
+        private Func<SaveKey<int>, int> _read;
         private readonly AdSettings _settings;
         private LevelPlayRewardedAd _rewarded;
         private LevelPlayInterstitialAd _interstitial;
@@ -24,68 +25,74 @@ namespace Golfie.Advertisements
         private int _blockingPopups;
         private AdPlacement _placement;
         private TaskCompletionSource<bool> _presentation;
-        private bool _disposed, _enabled, _started, _ready, _displayed;
+        private bool _disposed, _started, _ready, _displayed;
+        private string _sdkPlayer;
 
         public event Action Changed;
         public event Action<AdPlacement> Displayed;
-        public bool IsBusy => _presentation != null;
+        public bool IsBusy => _presentation != null || Privacy == AdPrivacy.Checking;
+        private bool Enabled => Privacy is AdPrivacy.Allowed or AdPrivacy.Preview;
 
 #if UNITY_EDITOR
         /// <summary>
         /// Uses LevelPlay's own mock ad prefabs. The editor never requests a protected ad reservation.
         /// </summary>
-        public static IAdsService Preview(IAdSave save)
+        public static IPlayerAds Preview(ISettingsService preferences)
         {
-            var ads = new LevelPlayAds(save, new AdSettings
+            return new LevelPlayAds(new AdSettings
             {
                 Preview = true, AndroidAppKey = "preview", RewardedUnit = "rewarded",
                 InterstitialUnit = "interstitial", BannerUnit = "banner"
-            });
-            ads.Refresh();
-            return ads;
+            }, preferences);
         }
 #endif
 
-        public LevelPlayAds(IAdSave save, AdSettings settings)
+        public LevelPlayAds(AdSettings settings, ISettingsService preferences)
         {
+            _settings = settings;
+            _preferences = preferences;
+        }
+
+        /// <summary>
+        /// Changes the player without reinitializing LevelPlay or carrying over another player's ads.
+        /// </summary>
+        public void Attach(IAdSave save)
+        {
+            if (_save != null) Detach();
             _save = save;
             _read = save.Load;
-            _settings = settings;
-#if UNITY_EDITOR && (UNITY_ANDROID || UNITY_IOS)
-            _enabled = settings.Preview;
-#endif
             save.SessionChanged += Refresh;
             save.StatusChanged += Refresh;
             save.ProgressChanged += Refresh;
+            Refresh();
         }
 
-        public void SetConsent(bool ageEligible, bool consent, bool doNotSell)
+        private void Detach()
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
-            if (_disposed || string.IsNullOrWhiteSpace(_settings?.AndroidAppKey)) return;
-            _enabled = ageEligible && consent;
-            if (!_enabled && !_started) return;
-            LevelPlayPrivacySettings.SetCOPPA(!ageEligible);
-            LevelPlayPrivacySettings.SetCCPA(doNotSell);
-            LevelPlayPrivacySettings.SetGDPRConsent(_enabled);
-            if (!_enabled) ReleaseUnits();
-            Refresh();
-#endif
+            _save.SessionChanged -= Refresh;
+            _save.StatusChanged -= Refresh;
+            _save.ProgressChanged -= Refresh;
+            ReleaseUnits();
+            _privacyPlayer = null;
+            Privacy = AdPrivacy.Unavailable;
+            _showMap = _showShop = false;
         }
 
         private void Refresh()
         {
             if (_disposed) return;
-            if (_enabled && _save.IsOnline && !_started)
+            RefreshPrivacy();
+            NotifyPrivacyChanged();
+            if (Enabled && _save.IsOnline && !_started)
             {
+                _sdkPlayer = _save.PlayerId;
                 _started = true;
                 LevelPlay.OnInitSuccess += Initialized;
                 LevelPlay.OnInitFailed += Failed;
                 LevelPlay.SetPauseGame(true);
-                LevelPlay.Init(_settings.AndroidAppKey, _save.PlayerId);
-                return;
+                LevelPlay.Init(_settings.AndroidAppKey, _sdkPlayer);
             }
-            if (_ready && _enabled && _save.IsOnline)
+            if (_ready && Enabled && _save.IsOnline)
             {
                 if (_rewarded == null && !string.IsNullOrWhiteSpace(_settings.RewardedUnit))
                 {
@@ -116,7 +123,7 @@ namespace Golfie.Advertisements
 
         public bool Available(AdPlacement placement)
         {
-            if (IsBusy || !_ready || !_enabled || _disposed || !_save.IsOnline ||
+            if (IsBusy || !_ready || !Enabled || _disposed || !_save.IsOnline ||
                 _save.HasOfflineAttempt || _save.NeedsReview || _save.PendingCount != 0) return false;
             var rules = _save.Session?.Definition?.Advertising;
             if (rules == null || !rules.Allows(placement, _save.ActiveAttempt, _save.EstimatedServerUnixTime, _read))
@@ -143,7 +150,7 @@ namespace Golfie.Advertisements
             {
 #if !UNITY_EDITOR
                 string ticket = await _save.PrepareAdAsync(placement);
-                if (string.IsNullOrEmpty(ticket) || !_save.IsOnline || !_enabled || _presentation != pending)
+                if (string.IsNullOrEmpty(ticket) || !_save.IsOnline || !Enabled || _presentation != pending)
                     return false;
 #endif
                 if (placement == AdPlacement.Interstitial)
@@ -169,7 +176,7 @@ namespace Golfie.Advertisements
             finally
             {
                 _presentation = null;
-                if (!_disposed && _enabled)
+                if (!_disposed && Enabled)
                 {
                     if (_displayed && placement == AdPlacement.Interstitial) _interstitial?.LoadAd();
                     else if (_displayed) _rewarded?.LoadAd();
@@ -237,7 +244,12 @@ namespace Golfie.Advertisements
             if (!_bannerVisible) _banner?.PauseAutoRefresh();
         }
 
-        private void BannerShown(LevelPlayAdInfo info) => Displayed?.Invoke(_bannerPlacement);
+        private void BannerShown(LevelPlayAdInfo info) => ReportDisplay(_bannerPlacement);
+
+        private void ReportDisplay(AdPlacement placement)
+        {
+            if (Privacy == AdPrivacy.Allowed) Displayed?.Invoke(placement);
+        }
 
         private void BannerFailed(LevelPlayAdError error) => ReleaseBanner();
 
@@ -288,7 +300,7 @@ namespace Golfie.Advertisements
         private void Shown(LevelPlayAdInfo info)
         {
             _displayed = true;
-            Displayed?.Invoke(_placement);
+            ReportDisplay(_placement);
         }
 
         private void Closed(LevelPlayAdInfo info) => _presentation?.TrySetResult(_displayed);
@@ -340,11 +352,8 @@ namespace Golfie.Advertisements
         {
             if (_disposed) return;
             _disposed = true;
-            _save.SessionChanged -= Refresh;
-            _save.StatusChanged -= Refresh;
-            _save.ProgressChanged -= Refresh;
+            if (_save != null) Detach();
             if (_started) StopListening();
-            ReleaseUnits();
         }
     }
 }

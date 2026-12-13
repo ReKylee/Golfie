@@ -2,6 +2,7 @@
 using System;
 using System.Threading.Tasks;
 using Google.Apis.AndroidPublisher.v3.Data;
+using Golfie.Contracts;
 
 namespace Golfie.Cloud
 {
@@ -11,6 +12,15 @@ namespace Golfie.Cloud
     {
         internal Task<ProductPurchaseV2?> ReadPurchaseAsync(string purchaseToken) =>
             ExecuteAsync(_publisher.Purchases.Productsv2.Getproductpurchasev2(_policy.PackageName, purchaseToken));
+
+        internal bool IsCancelled(ProductPurchaseV2? purchase) =>
+            purchase?.PurchaseStateContext?.PurchaseState == "CANCELLED" &&
+            (purchase.TestPurchaseContext == null || _policy.AcceptTestPurchases) &&
+            purchase.ProductLineItem is { Count: 1 } &&
+            purchase.ProductLineItem[0]?.ProductOfferDetails?.Quantity == 1 &&
+            !string.IsNullOrEmpty(purchase.ProductLineItem[0].ProductId) &&
+            PurchaseCheckout.ValidId(purchase.ObfuscatedExternalProfileId) &&
+            !string.IsNullOrEmpty(purchase.ObfuscatedExternalAccountId);
 
         internal GoogleOrderState Evaluate(ProductPurchaseV2? purchase, string accountId, string profileId, string? sku) =>
             Evaluate(purchase, accountId, profileId, sku, _policy.AcceptTestPurchases);

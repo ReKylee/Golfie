@@ -36,8 +36,8 @@ namespace Golfie.Cloud
             if (points is < 1 or > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(points));
             // The integer part is always the total. Earlier commits win ties even if their Trigger
             // arrives later. The fractional part spans the unsigned Unix seconds range (until 2106).
-            const double milliseconds = 4294967296d * 1000;
-            return points + Math.Clamp(1 - achieved.ToUnixTimeMilliseconds() / milliseconds, 0, 0.75);
+            const double seconds = 4_294_967_296d;
+            return points + Math.Clamp(1 - (achieved - DateTimeOffset.UnixEpoch).TotalSeconds / seconds, 0, 0.75);
         }
     }
 }

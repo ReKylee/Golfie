@@ -17,7 +17,7 @@ namespace Golfie.Cloud.Tests.Purchasing
     public sealed class GoogleSdkSerializationTests
     {
         private const string Hash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-        private const string Profile = "f344eb7df0ad4b2699e32a7def39e0c6";
+        private const string Profile = "f344eb7df0ad4b2699e32a7def39e0c62e776f109a724f23a3345642a6ebbc9a";
         private static readonly GooglePlayPolicy Policy = new("com.theclub.golfie", Hash, new[] { 1L }, false);
         private const string PurchaseJson = @"{
                 ""orderId"": ""GPA.1234-5678-9012-34567"",
@@ -25,7 +25,7 @@ namespace Golfie.Cloud.Tests.Purchasing
                 ""purchaseCompletionTime"": ""2026-12-09T00:00:00Z"",
                 ""acknowledgementState"": ""ACKNOWLEDGEMENT_STATE_PENDING"",
                 ""obfuscatedExternalAccountId"": ""account"",
-                ""obfuscatedExternalProfileId"": ""f344eb7df0ad4b2699e32a7def39e0c6"",
+                ""obfuscatedExternalProfileId"": ""f344eb7df0ad4b2699e32a7def39e0c62e776f109a724f23a3345642a6ebbc9a"",
                 ""productLineItem"": [{
                     ""productId"": ""com.theclub.golfie.coins.small"",
                     ""productOfferDetails"": { ""quantity"": 1, ""refundableQuantity"": 1,
@@ -42,6 +42,18 @@ namespace Golfie.Cloud.Tests.Purchasing
             Assert.That(verification.Evaluate(purchase!, "account", Profile, "com.theclub.golfie.coins.small"), Is.EqualTo(GoogleOrderState.Payable));
             Assert.That(purchase!.PurchaseCompletionTimeDateTimeOffset,
                 Is.EqualTo(new DateTimeOffset(2026, 12, 9, 0, 0, 0, TimeSpan.Zero)));
+        }
+
+        [Test]
+        public async Task CancellationRequiresTheProviderStateAndTrustedEnvironment()
+        {
+            using var verification = Verification();
+            var purchase = await verification.ReadPurchaseAsync("purchase-token");
+            Assert.That(verification.IsCancelled(purchase), Is.False);
+            purchase!.PurchaseStateContext.PurchaseState = "CANCELLED";
+            Assert.That(verification.IsCancelled(purchase), Is.True);
+            purchase.TestPurchaseContext = new Google.Apis.AndroidPublisher.v3.Data.TestPurchaseContext { FopType = "TEST" };
+            Assert.That(verification.IsCancelled(purchase), Is.False);
         }
 
         [Test]

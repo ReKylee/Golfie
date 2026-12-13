@@ -1,18 +1,26 @@
 using System;
 using Golfie.Services;
-using Golfie.UI.Editor;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+#if UNITY_ANDROID
+using System.IO;
+using System.Linq;
+using System.Xml.Linq;
+using UnityEditor.Android;
+#endif
 
 namespace Golfie.Editor
 {
     internal sealed class BuildPreprocessor : BuildPlayerProcessor, IProcessSceneWithReport
+#if UNITY_ANDROID
+        , IPostGenerateGradleAndroidProject
+#endif
     {
         private const string ProductionId = "ec4c7b1e-cd6c-4c48-8c53-0f1309bfa6af";
+        private const string UmpAppId = "GOLFIE_UMP_APP_ID";
 
-        // Addressables 5 builds player content in PrepareForBuild at order 1.
-        public override int callbackOrder => 0;
+        public override int callbackOrder => -1;
 
         public override void PrepareForBuild(BuildPlayerContext context)
         {
@@ -22,13 +30,6 @@ namespace Golfie.Editor
                 (PlayerSettings.GetManagedCodeVariant(NamedBuildTarget.Android) != ManagedCodeVariant.Release ||
                  (options.options & BuildOptions.AllowDebugging) != 0))
                 throw new BuildFailedException("Android release builds require the Release managed code variant.");
-
-            var guids = AssetDatabase.FindAssets("t:UiSurfaceBakeSettings");
-            var settings = new UiSurfaceBakeSettings[guids.Length];
-            for (var i = 0; i < guids.Length; i++)
-                settings[i] = AssetDatabase.LoadAssetAtPath<UiSurfaceBakeSettings>(AssetDatabase.GUIDToAssetPath(guids[i]));
-            try { UiTextureBaker.Bake(options.target, settings); }
-            catch (Exception error) { throw new BuildFailedException("UI baking failed: " + error.Message); }
         }
 
         public void OnProcessScene(UnityEngine.SceneManagement.Scene scene, BuildReport report)
@@ -76,8 +77,33 @@ namespace Golfie.Editor
                 if (!development && project.longValue <= 0)
                     throw new BuildFailedException("Set GOLFIE_PLAY_PROJECT_NUMBER before building production.");
 
+                string adKey = settings.FindProperty("ads").FindPropertyRelative("AndroidAppKey").stringValue;
+                if (!string.IsNullOrWhiteSpace(adKey) && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(UmpAppId)))
+                    throw new BuildFailedException($"Set {UmpAppId} before enabling LevelPlay ads.");
                 settings.ApplyModifiedPropertiesWithoutUndo();
             }
         }
+
+#if UNITY_ANDROID
+        public void OnPostGenerateGradleAndroidProject(string path)
+        {
+            // Edit only the generated launcher. Reconcile the previous value on incremental builds.
+            const string key = "com.google.android.gms.ads.APPLICATION_ID";
+            XNamespace android = "http://schemas.android.com/apk/res/android";
+            string file = Path.Combine(path, "..", "launcher", "src", "main", "AndroidManifest.xml");
+            var document = XDocument.Load(file);
+            var application = document.Root.Element("application");
+            var previous = application.Elements("meta-data").FirstOrDefault(element =>
+                (string)element.Attribute(android + "name") == key);
+            string value = Environment.GetEnvironmentVariable(UmpAppId)?.Trim();
+            if (string.IsNullOrEmpty(value)) value = null;
+            if ((string)previous?.Attribute(android + "value") == value) return;
+            previous?.Remove();
+            if (value != null)
+                application.Add(new XElement("meta-data", new XAttribute(android + "name", key),
+                    new XAttribute(android + "value", value)));
+            document.Save(file);
+        }
+#endif
     }
 }

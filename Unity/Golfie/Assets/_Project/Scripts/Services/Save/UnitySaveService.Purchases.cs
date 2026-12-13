@@ -5,7 +5,7 @@ using Golfie.Contracts;
 
 namespace Golfie.Save
 {
-    public sealed partial class UnitySaveService
+    internal sealed partial class UnitySaveService
     {
         public Task<PurchaseCheckout> PreparePurchaseAsync(PreparePurchaseRequest request) =>
             AuthorizeAsync(async () =>
@@ -56,6 +56,12 @@ namespace Golfie.Save
                 {
                     await CommitAsync(next => next.ApplyChanges(result.Revision, result.Changes));
                     CheckIdentity();
+                    // A delayed payment can grant a skin after its original sale has ended.
+                    if (result.ConfigAssignmentHash != Session.ConfigAssignmentHash)
+                    {
+                        await _content.PrepareAsync(Session.Definition, _data.Values, allowDownload: true);
+                        CheckIdentity();
+                    }
                     ProgressChanged?.Invoke();
                 }
                 return result;

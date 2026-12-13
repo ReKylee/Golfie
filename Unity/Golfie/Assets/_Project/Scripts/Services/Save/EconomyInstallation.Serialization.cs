@@ -58,16 +58,42 @@ namespace Golfie.Save
             var player = PlayerSave.Read(_path, Profile, _accountId);
             if (player.Session != null)
             {
-                try { Resolve(player.Session, null); }
-                catch (Exception error) when (error is IOException or JsonException or InvalidDataException or ArgumentException)
+                // A completed local round may have left a retained selection behind. Only live
+                // attempts need definitions in memory. Pending results already pin their own keys.
+                string active = player.Attempt?.RulesVersion;
+                player.Session.RetainedSelections = active != null && active != player.Session.Selection
+                    ? new[] { active } : Array.Empty<string>();
+                try { Resolve(player.Session, player); }
+                catch (Exception error) when (Unavailable(error))
                 {
                     // A retired bundle may no longer contain the assigned version. Keep pending evidence
                     // and withhold the incomplete assignment until the next authoritative response.
                     player.Session.Definition = null;
+                    CheckRemainingFiles(player.Session.Selection);
+                    foreach (string retained in player.Session.RetainedSelections) CheckRemainingFiles(retained);
                 }
             }
             if (_bundleReplacesFiles) Prune(player);
             return player;
+        }
+
+        private static bool Unavailable(Exception error) =>
+            error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException;
+
+        // Resolution stops at the first missing resource. On that failure alone, exclude any
+        // other damaged files from the next delta request while keeping readable siblings.
+        private void CheckRemainingFiles(string selection)
+        {
+            foreach (string key in selection.Split(','))
+            {
+                if (!_installed.TryGetValue(key, out var value) || value != null) continue;
+                try { LoadDomain(key, EconomyResources.TypeOf(key)); }
+                catch (Exception error) when (Unavailable(error))
+                {
+                    _installed.Remove(key);
+                    _keys = null;
+                }
+            }
         }
 
         // Called on the save worker. Stage only new resources until presentation is ready on the main thread.
@@ -79,18 +105,28 @@ namespace Golfie.Save
 
             Dictionary<string, object> staged = null;
             var prior = previous?.Session;
+            string diskKey = null;
             var current = Select(incoming.Selection, prior?.Definition ?? _bundled);
             int count = incoming.RetainedSelections.Length;
             var retained = count == 0 ? Array.Empty<EconomyDefinition>() : new EconomyDefinition[count];
             for (int i = 0; i < count; i++) retained[i] = Select(incoming.RetainedSelections[i], current);
 
             // A device can be mid-round when a different permit is issued on another device.
-            string playing = prior?.Definition != null ? previous.LocalAttempt?.RulesVersion : null;
+            string playing = previous?.LocalAttempt?.RulesVersion;
             if (playing != null && playing != current.Version && Array.IndexOf(incoming.RetainedSelections, playing) < 0)
             {
-                Array.Resize(ref retained, retained.Length + 1);
-                retained[retained.Length - 1] = Select(playing, current);
-                incoming.RetainedSelections = Array.ConvertAll(retained, definition => definition.Version);
+                try
+                {
+                    var original = Select(playing, current);
+                    Array.Resize(ref retained, retained.Length + 1);
+                    retained[retained.Length - 1] = original;
+                    incoming.RetainedSelections = Array.ConvertAll(retained, definition => definition.Version);
+                }
+                catch (Exception error) when (Unavailable(error))
+                {
+                    // The new build may lack a formerly bundled version. Keep the round for
+                    // explicit review without replacing its rules or withholding the current map.
+                }
             }
             incoming.Definition = current;
             incoming.RetainedDefinitions = retained;
@@ -101,25 +137,30 @@ namespace Golfie.Save
                 if (basis.Version == selection) return basis;
                 if (_bundled.Version == selection) return _bundled;
                 if (prior?.Definition?.Version == selection && selection != null) return prior.Definition;
-                if (prior != null)
+                // A completed round can leave a managed reference after its files are pruned.
+                // Only a live attempt still pins that selection on disk.
+                if (prior != null && (previous.Attempt?.RulesVersion == selection ||
+                                      previous.LocalAttempt?.RulesVersion == selection))
                     foreach (var saved in prior.RetainedDefinitions)
                         if (saved.Version == selection) return saved;
-                return EconomyResources.Resolve(selection, Read, basis);
+                diskKey = null;
+                try { return EconomyResources.Resolve(selection, Read, basis); }
+                catch (Exception error) when (diskKey != null && Unavailable(error))
+                {
+                    // A parseable resource can still have the wrong domain identity.
+                    _installed.Remove(diskKey);
+                    _keys = null;
+                    throw;
+                }
             }
 
             object Read(string key, Type type)
             {
+                diskKey = null;
                 if (_installed.TryGetValue(key, out object value))
                 {
-                    if (value != null) return value;
-                    try { return _installed[key] = Decode(PlayerSave.ReadFile(ResourceFile(key)), type); }
-                    catch
-                    {
-                        // The next session must ask the server for this resource.
-                        _installed.Remove(key);
-                        _keys = null;
-                        throw;
-                    }
+                    diskKey = key;
+                    return value ?? LoadDomain(key, type);
                 }
                 if (staged != null && staged.TryGetValue(key, out value)) return value;
                 if (incoming.Resources == null || !incoming.Resources.TryGetValue(key, out string json))
@@ -132,6 +173,9 @@ namespace Golfie.Save
         private static object Decode(string json, Type type) =>
             JsonConvert.DeserializeObject(json, type, PlayerSave.JsonSettings) ??
                 throw new InvalidDataException("An economy resource is empty.");
+
+        private object LoadDomain(string key, Type type) =>
+            _installed[key] = Decode(PlayerSave.ReadFile(ResourceFile(key)), type);
 
         private string ResourceFile(string key) => Path.Combine(_directory, key + ".json");
 
@@ -160,9 +204,12 @@ namespace Golfie.Save
                 if (files.Length == 0) return;
                 var required = new HashSet<string>(StringComparer.Ordinal);
                 Include(current);
-                foreach (string file in Directory.EnumerateFiles(_directory, "player_*.json"))
+                foreach (string file in Directory.EnumerateFiles(_directory, "player_*.json*"))
                 {
                     if (file == _path) continue;
+                    // Another account may have flushed its first checkpoint without renaming it.
+                    if (!file.EndsWith(".json", StringComparison.Ordinal) &&
+                        (!file.EndsWith(".json.tmp", StringComparison.Ordinal) || File.Exists(file[..^4]))) continue;
                     var other = JsonConvert.DeserializeObject<PlayerSave>(PlayerSave.ReadFile(file), PlayerSave.JsonSettings);
                     if (other?.Session == null || other.Pending == null) return;
                     Include(other);
@@ -183,7 +230,7 @@ namespace Golfie.Save
                 {
                     if (player.Session == null) return;
                     Keep(player.Session.Selection);
-                    foreach (string version in player.Session.RetainedSelections) Keep(version);
+                    Keep(player.Attempt?.RulesVersion);
                     Keep(player.LocalAttempt?.RulesVersion);
                     foreach (var command in player.Pending) Keep(command?.RulesVersion);
                 }

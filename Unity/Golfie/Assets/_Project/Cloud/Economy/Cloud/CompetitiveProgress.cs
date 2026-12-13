@@ -15,25 +15,25 @@ namespace Golfie.Cloud
         private static readonly SaveKey<long> Stickers = new(LeaderboardIds.Stickers);
         private static SaveKey<long> CourseBest(string id) => new("online_best_" + id);
 
-        internal static IEnumerable<string> Keys(string courseId)
+        internal static IEnumerable<string> Keys(GameCommand win)
         {
             yield return Xp.Name;
             yield return Stars.Name;
-            yield return Stickers.Name;
-            yield return CourseBest(courseId).Name;
+            if (win.StickerBits != 0) yield return Stickers.Name;
+            yield return CourseBest(win.CourseId).Name;
         }
 
         internal static void Record(PlayerData data, string courseId, CommandResult win)
         {
-            if (win.Xp > 0) data.Set(Xp, checked(data.Load(Xp) + win.Xp));
+            if (win.Xp > 0) data.SetRecord(Xp, checked(data.LoadRecord(Xp) + win.Xp));
             // The album has already excluded duplicate and previously owned stickers.
-            if (win.NewStickers > 0) data.Set(Stickers, checked(data.Load(Stickers) + win.NewStickers));
+            if (win.NewStickers > 0) data.SetRecord(Stickers, checked(data.LoadRecord(Stickers) + win.NewStickers));
 
             var key = CourseBest(courseId);
-            long previous = data.Load(key);
+            long previous = data.LoadRecord(key);
             if (win.Stars <= previous) return;
-            data.Set(key, (long)win.Stars);
-            data.Set(Stars, checked(data.Load(Stars) + win.Stars - previous));
+            data.SetRecord(key, (long)win.Stars);
+            data.SetRecord(Stars, checked(data.LoadRecord(Stars) + win.Stars - previous));
         }
     }
 }

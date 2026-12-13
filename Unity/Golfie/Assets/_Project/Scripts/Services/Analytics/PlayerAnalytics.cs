@@ -9,6 +9,7 @@ using UnityEngine.Identifiers;
 using UnityEngine.UnityConsent;
 
 [assembly: InternalsVisibleTo("Golfie.Bootstrap")]
+[assembly: InternalsVisibleTo("Golfie.Services")]
 [assembly: InternalsVisibleTo("Golfie.EditMode.Tests")]
 
 namespace Golfie.Services
@@ -16,7 +17,7 @@ namespace Golfie.Services
     /// <summary>
     /// Binds device-wide Unity consent to the current authenticated player before emitting telemetry.
     /// </summary>
-    internal sealed class PlayerAnalytics : IAnalyticsService, IDisposable
+    internal sealed class PlayerAnalytics : IPlayerAnalytics
     {
         private readonly ISettingsService _settings;
         private string _playerId;
@@ -44,9 +45,10 @@ namespace Golfie.Services
             EndUserConsent.SetConsentState(state);
         }
 
-        internal void Bind(string player)
+        public void Bind(string player)
         {
             if (_playerId == player) return;
+            if (_playerId != null) Suspend();
             _playerId = player;
             if (!_settings.GetAnalyticsConsent(player)) return;
             try { Grant(); }
@@ -72,7 +74,7 @@ namespace Golfie.Services
             Enabled = true;
         }
 
-        internal void Suspend()
+        public void Suspend()
         {
             Deny();
             Enabled = false;
@@ -104,7 +106,7 @@ namespace Golfie.Services
             AnalyticsService.Instance.RequestDataDeletion();
         }
 
-        internal void RecordAssignment(SessionInfo session)
+        public void RecordAssignment(SessionInfo session)
         {
             _session = session;
             if (Enabled && !string.IsNullOrEmpty(session.ConfigAssignmentHash) &&
@@ -112,33 +114,51 @@ namespace Golfie.Services
                 _reportedHash = session.ConfigAssignmentHash;
         }
 
-        internal void RecordCommands(GameCommand[] commands, BatchResult batch)
+        public void RecordCommands(GameCommand[] commands, BatchResult batch)
         {
             if (!Enabled || batch.Status != CommandStatus.Applied || batch.Revision <= _lastRevision) return;
             _lastRevision = batch.Revision;
             for (int i = 0; i < commands.Length; ++i)
             {
                 var result = batch.Results[i];
-                if (result.Status == CommandStatus.Applied)
+                if (result.Status == CommandStatus.Applied ||
+                    result.Status == CommandStatus.Rejected && commands[i].Kind == CommandKind.OfflineWin)
                     Record(new EconomyActionEvent(result, batch.AssignmentId, batch.ConfigAssignmentHash, commands[i]));
             }
         }
 
-        internal void RecordGift(CommandResult gift, SessionInfo session)
+        public void RecordGift(CommandResult gift)
         {
-            if (Enabled) Record(new EconomyActionEvent(gift, session.AssignmentId, session.ConfigAssignmentHash));
+            if (Enabled && gift.Status == CommandStatus.Applied)
+                Record(new EconomyActionEvent(gift, _session.AssignmentId, _session.ConfigAssignmentHash));
         }
 
-        internal void RecordAccountLinked() => Report(Interaction.AccountLinked);
-        internal void RecordAd(AdPlacement placement) => Report(Interaction.AdDisplayed, placement: placement);
-        internal void RecordPurchase(string sku) => Report(Interaction.PurchaseFulfilled, sku: sku);
+        public void RecordOfflineRound(AttemptData attempt, CommandKind kind)
+        {
+            if (Enabled) Record(new EconomyActionEvent(attempt, kind));
+        }
+
+        public void RecordOfflineClaimsBlocked(OfflinePermit permit)
+        {
+            // The batch is still awaiting review. No individual result has been settled.
+            if (Enabled) Record(new InteractionEvent(Interaction.OfflineClaimsBlocked,
+                permit?.AssignmentId, permit?.ConfigAssignmentHash));
+        }
+
+        public void RecordAccountLinked() => Report(Interaction.AccountLinked);
+        public void RecordAd(AdPlacement placement) => Report(Interaction.AdDisplayed, placement: placement);
+        public void RecordPurchase(PurchaseResult grant)
+        {
+            if (Enabled) Record(new EconomyActionEvent(grant));
+        }
+
         public void RecordShopOpened() => Report(Interaction.ShopOpened);
         public void RecordOfferSelected(OfferDefinition offer) => Report(Interaction.OfferSelected, offer);
 
-        private void Report(Interaction interaction, OfferDefinition offer = null, string sku = null,
-            AdPlacement? placement = null)
+        private void Report(Interaction interaction, OfferDefinition offer = null, AdPlacement? placement = null)
         {
-            if (Enabled) Record(new InteractionEvent(interaction, _session, offer, sku, placement));
+            if (Enabled) Record(new InteractionEvent(interaction, _session?.AssignmentId,
+                _session?.ConfigAssignmentHash, offer, placement: placement));
         }
 
         private static bool Record(AssignedEvent value)

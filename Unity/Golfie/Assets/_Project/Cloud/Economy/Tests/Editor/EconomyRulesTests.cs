@@ -18,26 +18,42 @@ namespace Golfie.Cloud.Tests
         private const string Sku = "com.theclub.golfie.skin.green";
 
         [Test]
+        public void ActiveRulesRequireAKnownCommandAndLiveTerms()
+        {
+            var request = Claims(Guid.NewGuid().ToString("N"), Selection, 1);
+            var command = request.Commands[0];
+            command.Kind = CommandKind.Begin;
+            var rules = Definition();
+            var deadlines = new Dictionary<string, long> { ["courses_core"] = Now };
+            var authority = EconomyBatch.Classify(request);
+            Assert.That(EconomyBatch.ActiveTermsMatch(authority, command, rules, deadlines, Now - 1), Is.True);
+            Assert.That(EconomyBatch.ActiveTermsMatch(authority, command, rules, deadlines, Now), Is.False);
+
+            command.Kind = (CommandKind)int.MaxValue;
+            Assert.That(EconomyBatch.Classify(request), Is.EqualTo(CommandAuthority.Invalid));
+        }
+
+        [Test]
         public void HomeMaintenanceDoesNotReissueWeeklySlotsOrPayTheSameGiftTwice()
         {
-            var data = new PlayerData();
+            var data = new PlayerData(new());
             var definition = Definition();
             var session = new SessionInfo { ServerUnixTime = Now, Deadlines = new Dictionary<string, long>() };
             SessionRewards.Open(data, definition, session);
-            var permit = data.Load(SaveKeys.Offline);
+            var permit = data.LoadRecord(SaveKeys.Offline);
             Assert.That(session.Gift.CoinsDelta, Is.EqualTo(50));
             Assert.That(permit.Capacity, Is.EqualTo(6));
             Assert.That(permit.ExpiresAt, Is.EqualTo(Now + 7 * 86400));
             permit.NextSlot = 4;
             var next = Definition();
             next.Version = Selection.Replace("shop_core_v1", "shop_core_v2");
-            var reopened = new PlayerData(data.Changes);
+            var reopened = new PlayerData(new(data.Changes));
             SessionRewards.Open(reopened, next, new SessionInfo
             {
                 ServerUnixTime = Now, Deadlines = new Dictionary<string, long> { ["shop_core"] = Now + 50 }
             });
             Assert.That(reopened.Changes, Is.Empty);
-            Assert.That(reopened.Load(SaveKeys.Offline).NextSlot, Is.EqualTo(4));
+            Assert.That(reopened.LoadRecord(SaveKeys.Offline).NextSlot, Is.EqualTo(4));
             Assert.That(reopened.Load(SaveKeys.Coins), Is.EqualTo(50));
         }
 
@@ -65,7 +81,7 @@ namespace Golfie.Cloud.Tests
             Assert.That(response.Results.Single().Status, Is.EqualTo(eligible ? CommandStatus.Applied : CommandStatus.Rejected));
             Assert.That(data.Load(SaveKeys.Coins), Is.EqualTo(eligible ? 30 : 0));
             Assert.That(data.Changes.ContainsKey(LeaderboardIds.Xp), Is.False);
-            Assert.That(data.Load(SaveKeys.Offline).NextSlot, Is.EqualTo(1));
+            Assert.That(data.LoadRecord(SaveKeys.Offline).NextSlot, Is.EqualTo(1));
             Assert.That(EconomyBatch.Apply(data, new EconomyRules(current), request, "hash", Now, "", "").Status,
                 Is.EqualTo(CommandStatus.Rejected));
         }
@@ -92,27 +108,27 @@ namespace Golfie.Cloud.Tests
         public void AnExpiredEventBlocksClaimsAtIssueOrReconnection(bool issuedWithDeadline)
         {
             var definition = Definition();
-            var data = new PlayerData();
+            var data = new PlayerData(new());
             SessionRewards.Open(data, definition, new SessionInfo
             {
                 ServerUnixTime = Now, Deadlines = issuedWithDeadline
                     ? new Dictionary<string, long> { ["wins"] = Now + 5 } : new Dictionary<string, long>()
             });
-            var permit = data.Load(SaveKeys.Offline);
+            var permit = data.LoadRecord(SaveKeys.Offline);
             var claims = Claims(permit.Id, Selection, EconomyLimits.OfflineClaims);
-            Assert.That(EconomyBatch.Valid(claims), Is.True);
+            Assert.That(EconomyBatch.Classify(claims), Is.EqualTo(CommandAuthority.OfflinePermit));
             var current = new Dictionary<string, long>();
             if (!issuedWithDeadline) current.Add("courses_core", Now + 5);
             var receipt = EconomyBatch.Apply(data, new EconomyRules(definition), claims, "hash", Now + 5, "", "", current);
             Assert.That(receipt.Results.All(result => result.Reason == "rules_changed"), Is.True);
-            Assert.That(data.Load(SaveKeys.Offline).NextSlot, Is.EqualTo(6));
+            Assert.That(data.LoadRecord(SaveKeys.Offline).NextSlot, Is.EqualTo(6));
             Assert.That(data.Load(SaveKeys.Coins), Is.EqualTo(50));
         }
 
         [Test]
         public void DesignerAbilityUsesItsConfiguredPriceAndLimit()
         {
-            var data = new PlayerData();
+            var data = new PlayerData(new());
             data.Set(SaveKeys.Coins, 11);
             var definition = Definition();
             definition.Abilities = new[] { new AbilityDefinition { Id = "wave", CoinsPrice = 7, MaxUsesPerAttempt = 1 } };

@@ -24,6 +24,10 @@ namespace Golfie.Save
         public string Conflict { get; set; }
         public int IneligibleWins { get; set; }
 
+        internal bool UnavailableOfflineRound => LocalAttempt != null && Session?.Definition != null &&
+            LocalAttempt.RulesVersion != Session.Selection &&
+            Array.IndexOf(Session.RetainedSelections, LocalAttempt.RulesVersion) < 0;
+
         // Commands and confirmations are immutable once accepted. Balances are copied only on a delta.
         internal PlayerSave Candidate()
         {
@@ -106,9 +110,10 @@ namespace Golfie.Save
                 }
                 else if (command.Kind == CommandKind.OfflineWin)
                 {
-                    if (Offline?.Id != command.AttemptId ||
-                        !EconomyResources.SameRewards(Session.Definition, Offline.RulesVersion, command.CourseId) ||
-                        !EconomyResources.SameRewards(Session.Definition, command.RulesVersion, command.CourseId) ||
+                    // Only unconsumed slots may move to a new revision. Cloud Code then settles
+                    // each course against its own terms, even when a sibling course changed.
+                    if (Attempt != null || Offline == null || Offline.Id != command.AttemptId ||
+                        Offline.ExpiresAt <= Session.ServerUnixTime ||
                         command.OfflineSlot != Offline.NextSlot + i || command.OfflineSlot >= Offline.Capacity)
                         return false;
                 }

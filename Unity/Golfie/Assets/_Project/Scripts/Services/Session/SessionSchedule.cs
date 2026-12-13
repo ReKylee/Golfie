@@ -14,13 +14,12 @@ namespace Golfie.Services
         private const long SecondsPerDay = 86400;
         private readonly MonoBehaviour _host;
         private readonly ISaveService _save;
-        private readonly EconomyService _economy;
+        private readonly IPlayerEconomy _economy;
         private readonly IAccountService _account;
         private Coroutine _timer;
         private long _wakeAt, _lastAssignmentDeadline, _refreshAt = long.MaxValue;
-        private long _nextSale;
 
-        internal SessionSchedule(MonoBehaviour host, ISaveService save, EconomyService economy, IAccountService account)
+        internal SessionSchedule(MonoBehaviour host, ISaveService save, IPlayerEconomy economy, IAccountService account)
         {
             _host = host;
             _save = save;
@@ -30,17 +29,14 @@ namespace Golfie.Services
 
         internal bool RefreshDue => _save.EstimatedServerUnixTime >= _refreshAt;
 
-        internal void Invalidate() => _nextSale = 0;
-
         internal void Arm()
         {
             long now = _save.EstimatedServerUnixTime;
-            if (_nextSale <= now) _nextSale = _economy.NextSaleBoundary(now);
             long assignment = _save.Session?.AssignmentEndsAt ?? 0;
             if (assignment <= 0 || assignment == _lastAssignmentDeadline) assignment = long.MaxValue;
             long midnight = _save.IsOnline ? (now / SecondsPerDay + 1) * SecondsPerDay : long.MaxValue;
             _refreshAt = Math.Min(assignment, midnight);
-            long deadline = Math.Min(_refreshAt, _nextSale);
+            long deadline = Math.Min(_refreshAt, _economy.NextContentBoundary(now));
             if (_timer != null && _wakeAt == deadline) return;
             Stop();
             if (deadline == long.MaxValue) return;
@@ -54,7 +50,7 @@ namespace Golfie.Services
             _timer = null;
             long now = _save.EstimatedServerUnixTime;
             if (now >= assignment) _lastAssignmentDeadline = assignment;
-            _economy.NotifySaleWindowChanged();
+            _economy.NotifyWindowChanged();
             if (now >= _refreshAt && _save.IsOnline) _ = _account.SyncAsync();
             else Arm();
         }

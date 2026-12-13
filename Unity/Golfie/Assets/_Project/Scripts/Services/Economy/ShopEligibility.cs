@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Golfie.Contracts;
 using Golfie.Save;
 
@@ -11,15 +12,18 @@ namespace Golfie.Economy
     {
         private readonly EconomyDefinition _rules;
         private readonly ISaveService _save;
+        private readonly Dictionary<string, FirstWinWindow> _firstWins;
         private readonly bool _canBuy;
         private readonly long _now;
         public readonly int Coins;
         public readonly int Diamonds;
 
-        internal ShopEligibility(EconomyDefinition rules, ISaveService save, bool canBuy, long now)
+        internal ShopEligibility(EconomyDefinition rules, ISaveService save,
+            Dictionary<string, FirstWinWindow> firstWins, bool canBuy, long now)
         {
             _rules = rules;
             _save = save;
+            _firstWins = firstWins;
             _canBuy = canBuy;
             _now = now;
             Coins = canBuy ? save.Load(SaveKeys.Coins) : 0;
@@ -57,8 +61,14 @@ namespace Golfie.Economy
         private long FirstWin(SaleDefinition sale)
         {
             if (sale.Kind != SaleKind.FirstWin) return 0;
-            int time = _save.Load(SaveKeys.FirstWinTime(sale.FirstWinCourseId));
-            return time > 0 ? SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + time : 0;
+            string id = sale.FirstWinCourseId;
+            if (!_firstWins.TryGetValue(id, out var window))
+            {
+                window = new FirstWinWindow(id);
+                window.Refresh(_save);
+                _firstWins.Add(id, window);
+            }
+            return window.Start;
         }
 
         private long Expires(SaleDefinition sale, long now) => sale.ExpiresAt(now, FirstWin(sale));
@@ -87,6 +97,64 @@ namespace Golfie.Economy
             long firstWin = FirstWin(sale);
             long start = sale.Kind == SaleKind.Scheduled ? Math.Max(from, sale.StartsAt) : from;
             return (start, sale.ExpiresAt(start, firstWin));
+        }
+    }
+
+    /// <summary>
+    /// Shares first-win dates and the next sale boundary across checkout, presentation and session scheduling.
+    /// </summary>
+    internal sealed class ShopSchedule
+    {
+        private readonly Dictionary<string, FirstWinWindow> _firstWins = new(StringComparer.Ordinal);
+        private long _next;
+        private bool _progressChanged;
+
+        internal void Reset()
+        {
+            _firstWins.Clear();
+            _progressChanged = false;
+            _next = 0;
+        }
+
+        internal void ProgressChanged() => _progressChanged = true;
+
+        internal ShopEligibility Evaluate(EconomyDefinition rules, ISaveService save, bool canBuy)
+        {
+            RefreshFirstWins(save);
+            return new ShopEligibility(rules, save, _firstWins, canBuy, save.EstimatedServerUnixTime);
+        }
+
+        internal long NextBoundary(EconomyDefinition rules, ISaveService save, long now)
+        {
+            RefreshFirstWins(save);
+            if (now >= _next) _next = new ShopEligibility(rules, save, _firstWins, false, now).NextBoundary();
+            return _next;
+        }
+
+        private void RefreshFirstWins(ISaveService save)
+        {
+            if (!_progressChanged) return;
+            _progressChanged = false;
+            foreach (var window in _firstWins.Values)
+                if (window.Refresh(save)) _next = 0;
+        }
+    }
+
+    // Multiple listings may start at the same first win. Store the typed key and its start once per course.
+    internal sealed class FirstWinWindow
+    {
+        private readonly SaveKey<int> _key;
+        internal long Start { get; private set; }
+
+        internal FirstWinWindow(string courseId) => _key = SaveKeys.FirstWinTime(courseId);
+
+        internal bool Refresh(ISaveService save)
+        {
+            int seconds = save.Load(_key);
+            long start = seconds > 0 ? SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + seconds : 0;
+            if (Start == start) return false;
+            Start = start;
+            return true;
         }
     }
 }

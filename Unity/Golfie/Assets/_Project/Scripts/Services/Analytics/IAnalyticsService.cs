@@ -1,3 +1,4 @@
+using System;
 using Golfie.Contracts;
 
 namespace Golfie.Services
@@ -14,5 +15,22 @@ namespace Golfie.Services
         void RequestDataDeletion();
         void RecordShopOpened();
         void RecordOfferSelected(OfferDefinition offer);
+    }
+
+    /// <summary>
+    /// The player session owns identity changes and subscribes to authoritative outcomes.
+    /// </summary>
+    internal interface IPlayerAnalytics : IAnalyticsService, IDisposable
+    {
+        void Bind(string player);
+        void Suspend();
+        void RecordAccountLinked();
+        void RecordAssignment(SessionInfo session);
+        void RecordCommands(GameCommand[] commands, BatchResult batch);
+        void RecordGift(CommandResult gift);
+        void RecordOfflineRound(AttemptData attempt, CommandKind kind);
+        void RecordOfflineClaimsBlocked(OfflinePermit permit);
+        void RecordPurchase(PurchaseResult grant);
+        void RecordAd(AdPlacement placement);
     }
 }

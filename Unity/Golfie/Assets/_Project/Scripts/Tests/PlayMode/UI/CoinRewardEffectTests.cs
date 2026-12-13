@@ -188,7 +188,7 @@ namespace Golfie.UI.Tests
         {
             var previousSave = Save;
             yield return SceneManager.UnloadSceneAsync("Game");
-            ServiceProvider.Economy.Dispose();
+            PlayerEconomy.Dispose();
             previousSave.Dispose();
             yield return LoadGame();
             yield return WaitForHome(_home);

@@ -14,6 +14,7 @@ namespace Golfie.Cloud
     public sealed class PurchaseReviewQueue
     {
         internal const string Kind = "google_purchase_review";
+        private const string RefundPrefix = "refund_";
         private readonly IGameApiClient _api;
         private readonly ILogger<PurchaseReviewQueue> _logger;
 
@@ -35,7 +36,7 @@ namespace Golfie.Cloud
         }
 
         internal static Task ReportRefundAsync(IGameApiClient api, IExecutionContext context, PurchaseReviewReport report) =>
-            PublishAsync(api, context, "refund_" + report.TokenHash, report);
+            PublishAsync(api, context, RefundPrefix + report.TokenHash, report);
 
         private static async Task PublishAsync(IGameApiClient api, IExecutionContext context, string customId,
             PurchaseReviewReport report)
@@ -49,7 +50,9 @@ namespace Golfie.Cloud
         public void NotifyGooglePurchaseReview(string id)
         {
             // Triggers can redeliver. The private queue owns the evidence and the operator's decision.
-            _logger.LogWarning("A paid Google order needs review. Reference {ReviewId}", id);
+            var issue = id.StartsWith(RefundPrefix, StringComparison.Ordinal) ? "refund" : "fulfillment";
+            _logger.LogError("Google Play {Issue} requires operator review. Find {ReviewId} in ReadGooglePurchaseReviews.",
+                issue, id);
         }
 
         [CloudCodeFunction("ReadGooglePurchaseReviews", Access.Service)]

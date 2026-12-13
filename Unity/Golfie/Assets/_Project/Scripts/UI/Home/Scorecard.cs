@@ -19,6 +19,7 @@ namespace Golfie.UI
     {
         [SerializeField, Required] private CanvasGroup group;
         [SerializeField, Required] private RectTransform card, shadow, badge, wallet;
+        [SerializeField] private Vector2 fitPadding;
         [SerializeField, Required] private TMP_Text title, balance, status, priceLabel;
         [SerializeField, Required] private Button win, lose, upgrade, home;
 
@@ -27,7 +28,7 @@ namespace Golfie.UI
         private MotionHandle _motion;
         private int _visit;
         private ISaveService _save;
-        private IAdsService _ads;
+        private IAdDisplay _ads;
         private IEconomyService _economy;
         private string _pendingCommandId;
         private CommandKind _pendingAction;
@@ -95,7 +96,7 @@ namespace Golfie.UI
             Refresh();
 
             Vector2 room = ((RectTransform)transform).rect.size;
-            var fit = Vector3.one * Mathf.Min(1, Mathf.Min(room.x / (card.rect.width + 100), room.y / (card.rect.height + 320)));
+            var fit = Vector3.one * Mathf.Min(1, Mathf.Min(room.x / (card.rect.width + fitPadding.x), room.y / (card.rect.height + fitPadding.y)));
             shadow.localScale = fit;
             group.interactable = false;
             _motion = LSequence.Create()

@@ -31,8 +31,9 @@ namespace Golfie.UI
 		[SerializeField, Required] private TMP_Text diamondReward;
 
 		private IReadOnlyDictionary<string, Item> _presentations;
-		private IContentService _content;
-		private IAdsService _ads;
+		private IShopContent _content;
+		private IAdDisplay _ads;
+		private IAdBanners _banners;
 		private IAnalyticsService _analytics;
 		private int _reward;
 
@@ -40,7 +41,7 @@ namespace Golfie.UI
 		private readonly Dictionary<string, ShopCatalogSection> _sections = new(StringComparer.Ordinal);
 		private ShopCatalogDefinition[] _catalogs;
 		private ISaveService _save;
-		private IEconomyService _economy;
+		private IShopEconomy _economy;
 		private IIapService _iap;
 		private ShopCategory _category;
 		private int _loadGeneration;
@@ -69,7 +70,7 @@ namespace Golfie.UI
 		{
 			popup.Open();
 			_analytics?.RecordShopOpened();
-			_ads?.SetBanner(AdPlacement.ShopBanner, true);
+			_banners?.SetBanner(AdPlacement.ShopBanner, true);
 			offers.verticalNormalizedPosition = 1;
 		}
 
@@ -82,7 +83,9 @@ namespace Golfie.UI
 			if (!ReferenceEquals(_save, save) || !ReferenceEquals(_iap, iap)) ClearRows();
 			_content = ServiceProvider.Content;
 			_analytics = ServiceProvider.Analytics;
-			_ads = ServiceProvider.Ads;
+			var ads = ServiceProvider.Ads;
+			_ads = ads;
+			_banners = ads;
 			if (_ads != null) _ads.Changed += RefreshDiamondAd;
 			diamondAd.onClick.AddListener(WatchAd);
 			_save = save;
@@ -94,7 +97,6 @@ namespace Golfie.UI
 			_save.SessionChanged += RequestRefresh;
 			_economy.SaleWindowChanged += RequestRefresh;
 			_save.StatusChanged += SaveStatusChanged;
-			_iap.PurchaseDelivered += Delivered;
 			_iap.StatusChanged += StoreStatusChanged;
 
 			RefreshOffers(loadPrices: true);
@@ -106,13 +108,12 @@ namespace Golfie.UI
 			if (_ads != null)
 			{
 				_ads.Changed -= RefreshDiamondAd;
-				_ads.SetBanner(AdPlacement.ShopBanner, false);
+				_banners.SetBanner(AdPlacement.ShopBanner, false);
 			}
 			_save.ProgressChanged -= RequestRefresh;
 			_save.SessionChanged -= RequestRefresh;
 			_economy.SaleWindowChanged -= RequestRefresh;
 			_save.StatusChanged -= SaveStatusChanged;
-			_iap.PurchaseDelivered -= Delivered;
 			_iap.StatusChanged -= StoreStatusChanged;
 
 			if (contentsPopup) contentsPopup.Close();
@@ -195,12 +196,6 @@ namespace Golfie.UI
 		{
 			// A native price lookup can report a store change during RefreshOffers.
 			_refreshPricesRequested = true;
-			RequestRefresh();
-		}
-
-		private void Delivered()
-		{
-			_message = "Purchase delivered";
 			RequestRefresh();
 		}
 

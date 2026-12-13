@@ -5,48 +5,59 @@ using Golfie.Save;
 
 namespace Golfie.Cloud
 {
+    internal enum CommandAuthority { Invalid, OfflinePermit, Attempt, Course, Shop, Club }
+
     /// <summary>
     /// One online action, or the ordered results from one protected offline permit.
     /// </summary>
     internal static class EconomyBatch
     {
-        internal static bool Valid(ExecuteBatchRequest request)
+        internal static CommandAuthority Classify(ExecuteBatchRequest request)
         {
             if (request == null || !Guid.TryParseExact(request.BatchId, "N", out _) || request.ExpectedRevision < 0 ||
-                request.Commands is not { Length: > 0 and <= EconomyLimits.BatchCommands }) return false;
+                request.Commands is not { Length: > 0 and <= EconomyLimits.BatchCommands }) return CommandAuthority.Invalid;
 
             var first = request.Commands[0];
-            if (first == null || !EconomyResources.Valid(first.RulesVersion)) return false;
-            var ids = request.Commands.Length > 1 ? new HashSet<string>(StringComparer.Ordinal) : null;
-            foreach (var command in request.Commands)
+            if (first == null || !EconomyResources.Valid(first.RulesVersion)) return CommandAuthority.Invalid;
+            if (first.Kind == CommandKind.OfflineWin)
             {
-                if (command == null || !Guid.TryParseExact(command.Id, "N", out _) ||
-                    ids != null && (command.Kind != CommandKind.OfflineWin || command.AttemptId != first.AttemptId ||
-                                    command.RulesVersion != first.RulesVersion || !ids.Add(command.Id))) return false;
-                switch (command.Kind)
-                {
-                    case CommandKind.Buy:
-                        if (!EconomyDefinition.ValidId(command.CatalogListingId) ||
-                            !EconomyDefinition.ValidSku(command.USku)) return false;
-                        break;
-                    case CommandKind.Upgrade:
-                        break;
-                    case CommandKind.Begin:
-                    case CommandKind.Win:
-                    case CommandKind.OfflineWin:
-                    case CommandKind.Abandon:
-                    case CommandKind.Continue:
-                    case CommandKind.UseAbility:
-                        if (!EconomyDefinition.ValidId(command.CourseId) ||
-                            command.Kind != CommandKind.Begin && !Guid.TryParseExact(command.AttemptId, "N", out _) ||
-                            command.Kind == CommandKind.UseAbility && !EconomyDefinition.ValidId(command.AbilityId))
-                            return false;
-                        break;
-                    default:
-                        return false;
-                }
+                if (!Guid.TryParseExact(first.AttemptId, "N", out _)) return CommandAuthority.Invalid;
+                var ids = request.Commands.Length > 1 ? new HashSet<string>(StringComparer.Ordinal) : null;
+                foreach (var claim in request.Commands)
+                    if (claim?.Kind != CommandKind.OfflineWin || claim.AttemptId != first.AttemptId ||
+                        claim.RulesVersion != first.RulesVersion || !Guid.TryParseExact(claim.Id, "N", out _) ||
+                        !EconomyDefinition.ValidId(claim.CourseId) || ids != null && !ids.Add(claim.Id))
+                        return CommandAuthority.Invalid;
+                return CommandAuthority.OfflinePermit;
             }
-            return true;
+
+            if (request.Commands.Length != 1 || !Guid.TryParseExact(first.Id, "N", out _))
+                return CommandAuthority.Invalid;
+            return first.Kind switch
+            {
+                CommandKind.Buy when EconomyDefinition.ValidId(first.CatalogListingId) &&
+                    EconomyDefinition.ValidSku(first.USku) => CommandAuthority.Shop,
+                CommandKind.Upgrade => CommandAuthority.Club,
+                CommandKind.Begin when EconomyDefinition.ValidId(first.CourseId) => CommandAuthority.Course,
+                CommandKind.Win or CommandKind.Abandon or CommandKind.Continue or CommandKind.UseAbility
+                    when EconomyDefinition.ValidId(first.CourseId) && Guid.TryParseExact(first.AttemptId, "N", out _) &&
+                         (first.Kind != CommandKind.UseAbility || EconomyDefinition.ValidId(first.AbilityId)) =>
+                    CommandAuthority.Attempt,
+                _ => CommandAuthority.Invalid
+            };
+        }
+
+        internal static bool ActiveTermsMatch(CommandAuthority authority, GameCommand command, EconomyDefinition rules,
+            IReadOnlyDictionary<string, long> deadlines, long now)
+        {
+            long deadline = authority switch
+            {
+                CommandAuthority.Course => EconomyResources.RewardDeadline(rules, deadlines, command.CourseId),
+                CommandAuthority.Shop => EconomyResources.OfferDeadline(rules, deadlines, command.CatalogListingId),
+                CommandAuthority.Club => deadlines.GetValueOrDefault("club"),
+                _ => -1
+            };
+            return (deadline == 0 || deadline > now) && EconomyResources.SameTerms(rules, command);
         }
 
         internal static IEnumerable<string> Keys(GameCommand command)
@@ -57,7 +68,7 @@ namespace Golfie.Cloud
             if (command.Kind != CommandKind.Win) yield break;
             yield return SaveKeys.Offline.Name;
             yield return AdvertisementLedger.Key.Name;
-            foreach (string key in CompetitiveProgress.Keys(command.CourseId)) yield return key;
+            foreach (string key in CompetitiveProgress.Keys(command)) yield return key;
         }
 
         internal static CommandResult Reject(this GameCommand command, string reason) =>
@@ -73,14 +84,14 @@ namespace Golfie.Cloud
             {
                 if (first.Kind == CommandKind.Abandon)
                 {
-                    data.Set<AttemptData>(SaveKeys.Attempt, null);
+                    data.SetRecord<AttemptData>(SaveKeys.Attempt, null);
                     results[0] = new CommandResult { Id = first.Id };
                 }
                 else if (first.Kind == CommandKind.OfflineWin)
                 {
-                    var permit = data.Load(SaveKeys.Offline);
+                    var permit = data.LoadRecord(SaveKeys.Offline);
                     if (permit == null || permit.Id != first.AttemptId || permit.ExpiresAt <= now ||
-                        data.Load(SaveKeys.Attempt) != null || request.Commands.Length > permit.Capacity - permit.NextSlot)
+                        data.LoadRecord(SaveKeys.Attempt) != null || request.Commands.Length > permit.Capacity - permit.NextSlot)
                         return Fail("offline_claim_invalid");
                     // Check the entire prefix before staging any grant in the session transaction.
                     for (int i = 0; i < request.Commands.Length; i++)
@@ -92,13 +103,10 @@ namespace Golfie.Cloud
                         unlocked |= results[i].FirstClear;
                     }
                     permit.NextSlot += request.Commands.Length;
-                    data.Set(SaveKeys.Offline, permit);
+                    data.SetRecord(SaveKeys.Offline, permit);
                 }
                 else
                 {
-                    if (first.Kind is CommandKind.Begin or CommandKind.Buy or CommandKind.Upgrade &&
-                        !EconomyResources.SameTerms(rules.Definition, first))
-                        return Fail("rules_changed", CommandStatus.RulesChanged);
                     var result = ApplyOnline(data, rules, first, now, assignmentId, assignmentHash);
                     if (result.Status != CommandStatus.Applied) return Fail(result.Reason);
                     AdvertisementLedger.Record(data, first.Kind, result, now);
@@ -118,22 +126,24 @@ namespace Golfie.Cloud
                 if (first.Kind != CommandKind.OfflineWin)
                 {
                     response.Changes = data.IntegerChanges();
-                    response.Attempt = data.Load(SaveKeys.Attempt);
-                    if (data.Changes.ContainsKey(SaveKeys.Offline.Name)) response.Offline = data.Load(SaveKeys.Offline);
+                    response.Attempt = data.LoadRecord(SaveKeys.Attempt);
+                    if (data.Changes.ContainsKey(SaveKeys.Offline.Name)) response.Offline = data.LoadRecord(SaveKeys.Offline);
                 }
-                data.Set(SaveKeys.Revision, response.Revision);
-                var batches = data.Load(SaveKeys.Batches);
+                data.SetRecord(SaveKeys.Revision, response.Revision);
+                var batches = data.LoadRecord(SaveKeys.Batches);
                 int retained = Math.Min(batches.Length, EconomyLimits.RecentBatches - 1);
                 var history = new ProcessedBatch[retained + 1];
                 Array.Copy(batches, batches.Length - retained, history, 0, retained);
                 history[retained] = new ProcessedBatch { Id = request.BatchId, Hash = hash, Result = response };
-                data.Set(SaveKeys.Batches, history);
+                data.SetRecord(SaveKeys.Batches, history);
                 return response;
             }
             catch (OverflowException) { return Fail("amount_overflow"); }
 
-            BatchResult Fail(string reason, CommandStatus status = CommandStatus.Rejected) =>
-                new() { BatchId = request.BatchId, Status = status, Reason = reason, Revision = request.ExpectedRevision };
+            BatchResult Fail(string reason) => new()
+            {
+                BatchId = request.BatchId, Status = CommandStatus.Rejected, Reason = reason, Revision = request.ExpectedRevision
+            };
         }
 
         private static CommandResult Reconcile(PlayerData data, EconomyDefinition rules, GameCommand claim,
@@ -153,7 +163,7 @@ namespace Golfie.Cloud
             string assignmentId, string assignmentHash)
         {
             var definition = rules.Definition;
-            var attempt = data.Load(SaveKeys.Attempt);
+            var attempt = data.LoadRecord(SaveKeys.Attempt);
             switch (command.Kind)
             {
                 case CommandKind.Begin:

@@ -13,11 +13,11 @@ namespace Golfie.Purchasing
     /// Matches the signed-in player's Unity Remote Catalog with Google Play prices.
     /// Purchase eligibility is evaluated again after each asynchronous checkout boundary.
     /// </summary>
-    internal sealed partial class UnityIapService : IPlayerStore
+    internal sealed partial class UnityIapService : IPlayerStore, IOrderRecovery
     {
         private const double PriceLifetimeSeconds = 300;
         private readonly IPurchaseSave _save;
-        private readonly IEconomyService _economy;
+        private readonly IShopEconomy _economy;
         private readonly IIntegrityService _integrity;
         private StoreCatalog _store;
         private string _profileKey;
@@ -28,7 +28,7 @@ namespace Golfie.Purchasing
         private int _generation;
         private bool _disposed;
 
-        public UnityIapService(IPurchaseSave save, IEconomyService economy, IIntegrityService integrity)
+        public UnityIapService(IPurchaseSave save, IShopEconomy economy, IIntegrityService integrity)
         {
             _save = save;
             _economy = economy;
@@ -200,7 +200,8 @@ namespace Golfie.Purchasing
         }
 
         internal static bool ValidCheckout(PurchaseCheckout checkout, PreparePurchaseRequest request, string accountId, long serverTime) =>
-            checkout?.Status == CheckoutStatus.Authorized && checkout.Id == request.RequestId &&
+            checkout?.Status == CheckoutStatus.Authorized && PurchaseCheckout.ValidId(checkout.Id) &&
+            checkout.Id.StartsWith(request.RequestId, StringComparison.Ordinal) &&
             serverTime > 0 && checkout.ExpiresAt > serverTime &&
             !string.IsNullOrEmpty(accountId) && checkout.AccountId == accountId &&
             checkout.CatalogListingId == request.CatalogListingId && checkout.USku == request.USku;

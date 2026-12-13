@@ -11,7 +11,7 @@ namespace Golfie.Cloud.Tests
         [Test]
         public void CourseStarsUseOnlyTheBestOnlineResult()
         {
-            var player = new PlayerData();
+            var player = new PlayerData(new());
             player.Set(SaveKeys.BestStars("course"), 3);
             CompetitiveProgress.Record(player, "course", new CommandResult { Stars = 2 });
             CompetitiveProgress.Record(player, "course", new CommandResult { Stars = 1 });
@@ -26,7 +26,7 @@ namespace Golfie.Cloud.Tests
         {
             var earlier = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
             double first = LeaderboardPublisher.RankedScore(500, earlier);
-            double second = LeaderboardPublisher.RankedScore(500, earlier.AddMilliseconds(1));
+            double second = LeaderboardPublisher.RankedScore(500, earlier.AddTicks(TimeSpan.TicksPerMillisecond / 2));
             Assert.That(first, Is.GreaterThan(second));
             Assert.That(first, Is.LessThan(LeaderboardPublisher.RankedScore(501, earlier.AddDays(30))));
             Assert.That((int)first, Is.EqualTo(500));

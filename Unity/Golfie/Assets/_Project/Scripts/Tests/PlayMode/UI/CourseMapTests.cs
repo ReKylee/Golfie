@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Golfie.Contracts;
 using Golfie.Economy.Tests;
@@ -24,8 +25,8 @@ namespace Golfie.UI.Tests
     [Category("Integration")]
     public sealed class CourseMapTests : GameSceneFixture
     {
-        public enum MapLoad { Replace, Disable, Unload }
-        private static readonly MapLoad[] MapLoads = { MapLoad.Replace, MapLoad.Disable, MapLoad.Unload };
+        public enum MapLoad { Replace, Disable, Unload, OfflineRestore }
+        private static readonly MapLoad[] MapLoads = (MapLoad[])Enum.GetValues(typeof(MapLoad));
         private static readonly bool[] HiddenDuringAccountChange = { false, true };
 
         [UnityTest]
@@ -92,6 +93,19 @@ namespace Golfie.UI.Tests
                 if (i > 0) Assert.That(node.Course, Is.Null);
             }
             Assert.That(Field<TMP_Text>(home, "playLabel").text, Is.EqualTo("Hole 1"));
+
+            var other = home.GetComponentsInChildren<Button>().Single(button => button.name == "Next area");
+            Save.Session.Deadlines = new() { ["courses_other"] = Save.EstimatedServerUnixTime + 60 };
+            Save.SetOnline(false);
+            other.onClick.Invoke();
+            yield return WaitForHome(home);
+            Assert.That(map[0].Course, Is.SameAs(original.Courses[1]));
+            Assert.That(map[0].CanPlay, Is.True, "The previous area satisfies this prerequisite.");
+
+            Save.AdvanceTime(60);
+            yield return null;
+            Assert.That(other.gameObject.activeSelf, Is.False);
+            Assert.That(map[0].Course, Is.SameAs(original.Courses[0]));
         }
 
         [UnityTest]
@@ -125,7 +139,7 @@ namespace Golfie.UI.Tests
             var scroll = Field<ScrollRect>(home, "map");
             var previousMap = scroll.content.GetComponent<CourseMap>();
             var previousSave = Save;
-            var previousEconomy = ServiceProvider.Economy;
+            var previousEconomy = PlayerEconomy;
             if (hidden) home.enabled = false;
 
             try
@@ -231,13 +245,23 @@ namespace Golfie.UI.Tests
             string address = "test_map_" + Guid.NewGuid().ToString("N");
             var provider = new DeferredMapProvider();
             var locator = new ResourceLocationMap(address, 1);
-            locator.Add(address, new ResourceLocationBase(address, address, provider.ProviderId, typeof(GameObject)));
+            locator.Add(address, new ResourceLocationBase(address, address, provider.ProviderId, typeof(GameObject)) { Data = provider });
             Addressables.ResourceManager.ResourceProviders.Add(provider);
             Addressables.AddResourceLocator(locator);
             try
             {
                 var assigned = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
                 assigned.CourseCatalogs.Single(value => value.Id == courses.Id).MapPrefabAddress = address;
+                if (action == MapLoad.OfflineRestore)
+                {
+                    var restore = ServiceProvider.Content.PrepareAsync(assigned, new Dictionary<string, int>(),
+                        allowDownload: false);
+                    yield return new WaitUntil(() => restore.IsCompleted || provider.Waiting);
+                    Assert.That(provider.Waiting, Is.False, "Restore must never start a remote bundle download.");
+                    Assert.That(restore.Exception?.GetBaseException(), Is.InstanceOf<InvalidOperationException>());
+                    Assert.That(courses.Area, Is.SameAs(area));
+                    yield break;
+                }
                 if (action != MapLoad.Replace) Save.Assign(assigned);
                 yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
                 var home = Object.FindAnyObjectByType<HomeScreen>();
@@ -312,13 +336,15 @@ namespace Golfie.UI.Tests
             }
         }
 
-        private sealed class DeferredMapProvider : ResourceProviderBase
+        private sealed class DeferredMapProvider : ResourceProviderBase, ILocationSizeData
         {
             // Addressables caches its provider by ID across test cases.
             public override string ProviderId { get; } = Guid.NewGuid().ToString("N");
             private ProvideHandle _pending;
             internal bool Waiting { get; private set; }
             internal int Releases { get; private set; }
+
+            public long ComputeSize(IResourceLocation location, UnityEngine.ResourceManagement.ResourceManager manager) => 1;
 
             public override void Provide(ProvideHandle handle)
             {

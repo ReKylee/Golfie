@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Golfie.Save;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using Google.Play.Common;
 using Google.Play.Integrity;
@@ -8,11 +9,6 @@ using Google.Play.Integrity;
 
 namespace Golfie.Purchasing
 {
-    public interface IIntegrityService
-    {
-        Task<string> RequestAsync(string requestHash);
-    }
-
     /// <summary>
     /// Shares a prepared Standard Integrity provider across the account and purchase services.
     /// Proofs are single-request values and never enter the save or the retry queue.

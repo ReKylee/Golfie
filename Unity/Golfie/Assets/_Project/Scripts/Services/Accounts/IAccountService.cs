@@ -14,6 +14,7 @@ namespace Golfie.Services
         bool RequiresSignIn { get; }
         bool CanSwitchAccount { get; }
         event Action IdentityChanged;
+        event Action PlayerReplaced;
 
         /// <summary>
         /// Requests one authenticated refresh. Concurrent requests share the same operation.
@@ -32,6 +33,32 @@ namespace Golfie.Services
 
         Task RenameAsync(string username);
         void CancelBrowser();
+    }
+
+    /// <summary>
+    /// The player session owns authentication and subscribes to identity transitions.
+    /// </summary>
+    internal interface IAccountSession : IAccountService, IDisposable
+    {
+        void Bind(IAccountWorkflow session);
+        event Action<string> Authenticated;
+        event Action Linked;
+        event Action AuthorizationLost;
+
+        /// <summary>
+        /// Authenticates the selected player before the session synchronizes their progress.
+        /// </summary>
+        Task ConnectAsync();
+    }
+
+    /// <summary>
+    /// The active player coordinates protected operations before Authentication can change identity.
+    /// </summary>
+    internal interface IAccountWorkflow
+    {
+        bool CanSwitch();
+        void PrepareSwitch();
+        Task SynchronizeAsync();
     }
 
     public sealed class AccountLinkConflictException : InvalidOperationException

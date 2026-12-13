@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
 using Golfie.Contracts;
 using Golfie.Save;
 
@@ -17,22 +18,22 @@ namespace Golfie.Cloud
             if (previous.CatalogListingId != request.CatalogListingId || previous.USku != request.USku ||
                 previous.RulesVersion != request.ExpectedRulesVersion)
                 throw new InvalidOperationException("The purchase flow belongs to different terms.");
-            if (!Contains(previous, now))
-                throw new InvalidOperationException("This checkout expired. Start a new purchase.");
+            if (previous.PendingTokenHash != null || !Contains(previous, now))
+                return new PurchaseCheckout { Status = CheckoutStatus.Unavailable };
             return Checkout(previous, request.RequestId, accountId);
         }
 
         internal static PurchaseCheckout Prepare(PlayerData data, EconomyRules rules, PreparePurchaseRequest request,
-            long now, string accountId, long assignmentEndsAt)
+            long now, string accountId, long assignmentEndsAt, string assignmentId, string assignmentHash)
         {
             var key = SaveKeys.PurchaseAuthorizations(request.RequestId);
             var authorizations = data.LoadMap(key);
             var receipts = data.LoadMap(SaveKeys.PurchaseBucket(request.RequestId));
-            if (receipts.ContainsKey(request.RequestId))
-                throw new InvalidOperationException("The purchase flow has already completed.");
-            if (authorizations.Count >= EconomyLimits.AuthorizationsPerBucket ||
-                receipts.Count >= EconomyLimits.PurchaseReceiptsPerBucket)
-                throw new InvalidOperationException("Resolve outstanding payments before opening a new checkout.");
+            // Reserve a receipt slot for every outstanding checkout, including deferred payments.
+            if (receipts.ContainsKey(request.RequestId) ||
+                authorizations.Count >= EconomyLimits.AuthorizationsPerBucket ||
+                receipts.Count + authorizations.Count >= EconomyLimits.PurchaseReceiptsPerBucket)
+                return new PurchaseCheckout { Status = CheckoutStatus.Unavailable };
 
             var offer = rules.Offer(request.CatalogListingId, request.USku, PurchaseKind.Iap);
             if (offer == null || EconomyResources.OfferVersion(rules.Definition, request.CatalogListingId) != request.ExpectedRulesVersion)
@@ -41,11 +42,18 @@ namespace Golfie.Cloud
             if (assignmentEndsAt > 0) expiresAt = Math.Min(expiresAt, assignmentEndsAt);
             if (expiresAt <= now) return new PurchaseCheckout { Status = CheckoutStatus.StaleTerms };
             var grants = rules.Item(offer.USku).Grants;
-            if (data.Load(SaveKeys.Attempt) != null || !EconomyRules.CanGrant(data, grants))
+            if (data.LoadRecord(SaveKeys.Attempt) != null || !EconomyRules.CanGrant(data, grants))
                 return new PurchaseCheckout { Status = CheckoutStatus.Unavailable };
 
+            // Google does not supply a reliable start time for pending payments. A token created
+            // before authorization cannot contain the nonce issued with this specific checkout.
+            Span<byte> nonce = stackalloc byte[16];
+            RandomNumberGenerator.Fill(nonce);
             var authorization = new PurchaseAuthorization
             {
+                Nonce = new Guid(nonce).ToString("N"),
+                AssignmentId = assignmentId,
+                ConfigAssignmentHash = assignmentHash,
                 CatalogListingId = offer.CatalogListingId,
                 USku = offer.USku,
                 RulesVersion = request.ExpectedRulesVersion,
@@ -54,24 +62,29 @@ namespace Golfie.Cloud
                 ExpiresAt = expiresAt
             };
             authorizations.Add(request.RequestId, authorization);
-            data.Set(key, authorizations);
+            data.SetRecord(key, authorizations);
             // The write lock serializes checkout without invalidating an unchanged wallet.
-            data.Set(SaveKeys.Revision, data.Load(SaveKeys.Revision));
+            data.SetRecord(SaveKeys.Revision, data.LoadRecord(SaveKeys.Revision));
             return Checkout(authorization, request.RequestId, accountId);
         }
 
         private static PurchaseCheckout Checkout(PurchaseAuthorization terms, string flow, string accountId) => new()
         {
-            Status = CheckoutStatus.Authorized, Id = flow, AccountId = accountId, CatalogListingId = terms.CatalogListingId,
+            Status = CheckoutStatus.Authorized, Id = flow + terms.Nonce, AccountId = accountId, CatalogListingId = terms.CatalogListingId,
             USku = terms.USku, ExpiresAt = terms.ExpiresAt
         };
+
+        internal static PurchaseAuthorization FindAuthorization(Dictionary<string, PurchaseAuthorization> authorizations,
+            string flow, string profile) =>
+            authorizations.TryGetValue(flow, out var terms) && profile.EndsWith(terms.Nonce, StringComparison.Ordinal)
+                ? terms : null;
 
         internal static PurchaseResult Replay(PlayerData data, string flow, string tokenHash)
         {
             if (!data.LoadMap(SaveKeys.PurchaseBucket(flow)).TryGetValue(flow, out var receipt)) return null;
             if (receipt.TokenHash != tokenHash) return null;
             if (receipt.Refunded) return Reject("order_refunded");
-            return new PurchaseResult { Status = PurchaseStatus.AlreadyGranted, Revision = data.Load(SaveKeys.Revision) };
+            return new PurchaseResult { Status = PurchaseStatus.AlreadyGranted, Revision = data.LoadRecord(SaveKeys.Revision) };
         }
 
         internal static PurchaseResult Settle(PlayerData data, string flow, PurchaseAuthorization terms,
@@ -81,15 +94,15 @@ namespace Golfie.Cloud
                 return Reject("authorization_bound_to_other_payment");
             var key = SaveKeys.PurchaseAuthorizations(flow);
             var authorizations = data.LoadMap(key);
-            long revision = data.Load(SaveKeys.Revision);
+            long revision = data.LoadRecord(SaveKeys.Revision);
             if (pending)
             {
                 if (terms.PendingTokenHash == null)
                 {
                     if (!Contains(terms, now)) return Reject("authorization_expired");
                     terms.PendingTokenHash = tokenHash;
-                    data.Set(key, authorizations);
-                    data.Set(SaveKeys.Revision, revision);
+                    data.SetRecord(key, authorizations);
+                    data.SetRecord(SaveKeys.Revision, revision);
                 }
                 return new PurchaseResult { Status = PurchaseStatus.PendingPayment, Revision = revision };
             }
@@ -99,16 +112,19 @@ namespace Golfie.Cloud
 
             var receiptKey = SaveKeys.PurchaseBucket(flow);
             var receipts = data.LoadMap(receiptKey);
-            if (receipts.Count >= EconomyLimits.PurchaseReceiptsPerBucket)
-                return Reject("order_archive_capacity_support_required");
             if (!EconomyRules.Grant(data, terms.Grants)) return Reject("grant_capacity");
 
             // Only a newly acquired, unique inventory item is attributable after a refund.
             // A wallet balance could contain both purchased and earned currency.
             List<string> revocable = null;
+            int coins = 0, diamonds = 0;
             foreach (var grant in terms.Grants)
-                if (grant.Limit == 1 && SaveKeys.ItemSku(grant.Key) != null)
+            {
+                if (grant.Key == SaveKeys.Coins.Name) coins = grant.Amount;
+                else if (grant.Key == SaveKeys.Diamonds.Name) diamonds = grant.Amount;
+                else if (grant.Limit == 1 && SaveKeys.ItemSku(grant.Key) != null)
                     (revocable ??= new List<string>()).Add(grant.Key);
+            }
 
             receipts.Add(flow, new PurchaseReceipt
             {
@@ -120,12 +136,14 @@ namespace Golfie.Cloud
             });
             AdvertisementLedger.RecordPurchase(data, now);
             authorizations.Remove(flow);
-            data.Set(receiptKey, receipts);
-            data.Set(key, authorizations);
-            data.Set(SaveKeys.Revision, checked(++revision));
+            data.SetRecord(receiptKey, receipts);
+            data.SetRecord(key, authorizations);
+            data.SetRecord(SaveKeys.Revision, checked(++revision));
             return new PurchaseResult
             {
-                Status = PurchaseStatus.Granted, USku = terms.USku,
+                Status = PurchaseStatus.Granted, CatalogListingId = terms.CatalogListingId, USku = terms.USku,
+                CoinsDelta = coins, DiamondsDelta = diamonds,
+                AssignmentId = terms.AssignmentId, ConfigAssignmentHash = terms.ConfigAssignmentHash,
                 Revision = revision, Changes = data.IntegerChanges()
             };
         }

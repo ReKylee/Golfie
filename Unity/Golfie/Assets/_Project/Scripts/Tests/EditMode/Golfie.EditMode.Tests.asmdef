@@ -11,6 +11,7 @@
     "Golfie.UI",
     "Unity.Addressables",
     "Unity.Addressables.Editor",
+    "Unity.Services.Analytics",
     "Unity.Services.Authentication.PlayerAccounts",
     "Unity.Services.Core",
     "Unity.Services.CloudCode",

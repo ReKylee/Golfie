@@ -43,17 +43,21 @@ namespace Golfie.UI.Tests
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             var home = Object.FindAnyObjectByType<HomeScreen>();
             yield return WaitForHome(home);
-            home.PlayLevel(courses.Count - 1);
-            Assert.That(ServiceProvider.Economy.PracticingRound, Is.True);
             var iris = Field<Image>(home, "iris").transform;
             int before = iris.childCount;
-            float deadline = Time.realtimeSinceStartup + 6f;
-            while (iris.childCount == before && Time.realtimeSinceStartup < deadline) yield return null;
+            home.PlayLevel(courses.Count - 1);
+            Assert.That(ServiceProvider.Economy.PracticingRound, Is.True);
+
+            // Both the shot and the Scorecard entrance advance on LitMotion's game clock.
+            double deadline = Time.timeAsDouble + 6;
+            while (iris.childCount == before && Time.timeAsDouble < deadline) yield return null;
+            var mapCanvas = Field<Canvas>(home, "mapCanvas");
+            Assert.That(mapCanvas.enabled, Is.False);
             var scorecard = iris.GetComponentInChildren<Scorecard>();
-            Assert.That(scorecard, Is.Not.Null);
+            Assert.That(scorecard, Is.Not.Null, "The practice shot must open its Scorecard.");
             var group = Field<CanvasGroup>(scorecard, "group");
-            while (!group.interactable && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.That(group.interactable, Is.True);
+            while (!group.interactable && Time.timeAsDouble < deadline) yield return null;
+            Assert.That(group.interactable, Is.True, "The Scorecard must accept input after its entrance.");
 
             Save.Assign(assignment);
             Save.Confirm((SaveKeys.Coins, 250), (SaveKeys.DailyRewardLastDay, (int)(Save.EstimatedServerUnixTime / 86400)));
@@ -69,6 +73,7 @@ namespace Golfie.UI.Tests
             Field<Button>(scorecard, "home").onClick.Invoke();
             yield return WaitForHome(home);
 
+            Assert.That(mapCanvas.enabled, Is.True);
             Assert.That(ServiceProvider.Economy.PracticingRound, Is.False);
             AssertPlayableHoles(home, 1);
             Assert.That(Save.LastCommand, Is.Null);

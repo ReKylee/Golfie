@@ -18,15 +18,12 @@ namespace Golfie.UI.Tests
             try
             {
                 var root = scene.GetRootGameObjects().Single(gameObject => gameObject.TryGetComponent<Bootstrap>(out _));
-                var bootstrap = root.GetComponent<Bootstrap>();
                 using var screen = new SerializedObject(root.GetComponent<SaveRecoveryScreen>());
                 var overlay = (GameObject)screen.FindProperty("overlay").objectReferenceValue;
                 var input = (GameObject)screen.FindProperty("recoveryInput").objectReferenceValue;
                 var retry = (Component)screen.FindProperty("retry").objectReferenceValue;
                 using var error = new SerializedObject(screen.FindProperty("error").objectReferenceValue);
 
-                Assert.That(bootstrap.StartupError, Is.Null);
-                Assert.That(screen.FindProperty("bootstrap").objectReferenceValue, Is.EqualTo(bootstrap));
                 Assert.That(overlay.transform.IsChildOf(root.transform), Is.True);
                 Assert.That(overlay.activeSelf, Is.False);
                 Assert.That(error.FindProperty("m_text").stringValue, Is.Empty);

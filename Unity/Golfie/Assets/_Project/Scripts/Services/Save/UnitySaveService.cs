@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Golfie.Cloud.Client;
 using Golfie.Contracts;
+using Golfie.Services;
 using Unity.Services.Authentication;
 using Unity.Services.CloudCode;
 using Unity.Services.Core;
@@ -16,13 +17,16 @@ namespace Golfie.Save
     /// Owns one player's confirmed checkpoint. Worker threads stage files and snapshots.
     /// Unity's main thread adopts a completed checkpoint before notifying any subscribers.
     /// </summary>
-    public sealed partial class UnitySaveService : IPurchaseSave, IAdSave
+    internal sealed partial class UnitySaveService : IPlayerSave
     {
         private readonly SemaphoreSlim _gate = new(1, 1);
         private PlayerSave _data = new();
         private EconomyInstallation _installation;
-        private Func<EconomyDefinition, Task> _prepareContent;
-        private Func<string, Task<string>> _integrity;
+        private readonly IContentInstaller _content;
+        private readonly IIntegrityService _integrity;
+        private readonly string _directory, _environment, _projectId;
+        private readonly EconomyDefinition _bundled;
+        private readonly ProgressNotifications _notifications;
         private PlayerEconomyClient _client;
         private CommandResult _gift;
         private bool _online, _disposed, _suspended;
@@ -34,11 +38,12 @@ namespace Golfie.Save
         public bool IsOnline => _online && !_disposed && !_suspended && Authorized;
         public bool IsSyncing => _gate.CurrentCount == 0;
         public bool NeedsReview => CanDiscardPending || PendingCount == 0 && _data.IneligibleWins > 0;
-        public bool CanDiscardPending => _data.Conflict != null && _data.InFlight != null;
+        public bool CanDiscardPending => _data.UnavailableOfflineRound || _data.Conflict != null && _data.InFlight != null;
         public bool HasOfflineAttempt => _data.LocalAttempt != null;
         public int PendingCount => _data.Pending.Count;
         public AttemptData ActiveAttempt => Session == null ? null :
-            PlayerSave.Copy(_data.LocalAttempt ?? (HasPendingWin ? null : _data.Attempt));
+            PlayerSave.Copy(_data.LocalAttempt != null && !_data.UnavailableOfflineRound
+                ? _data.LocalAttempt : HasPendingWin ? null : _data.Attempt);
 
         // A cached anchor never survives a process restart. Device time is only a presentation estimate.
         public long EstimatedServerUnixTime => _serverTime == 0 ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() :
@@ -49,6 +54,7 @@ namespace Golfie.Save
             get
             {
                 if (_suspended) return "Switching account.";
+                if (_data.UnavailableOfflineRound) return "The course version for your unfinished offline round is unavailable.";
                 if (_data.Conflict != null) return _data.Conflict;
                 if (PendingCount > 0) return $"{PendingCount} waiting to sync.";
                 if (_data.IneligibleWins == 1) return "One offline result was ineligible. Confirmed rewards are saved.";
@@ -63,29 +69,29 @@ namespace Golfie.Save
         public event Action StatusChanged;
         public event Action SessionChanged;
         public event Action<GameCommand[], BatchResult> CommandsApplied;
-        internal event Action<CommandResult> GiftConfirmed;
-        internal event Action<SessionInfo> AssignmentConfirmed;
+        public event Action<OfflinePermit> OfflineClaimsBlocked;
+        public event Action<AttemptData, CommandKind> OfflineRoundChanged;
+        public event Action<CommandResult> GiftConfirmed;
+        public event Action<SessionInfo> AssignmentConfirmed;
 
-        private UnitySaveService() { }
+        public event Action RefreshRequested;
 
-        public static UnitySaveService CreatePractice() => new();
-
-        public static async Task<UnitySaveService> CreateAsync(string directory, string environment, string playerId,
-            Func<string, Task<string>> integrity, string projectId, EconomyDefinition bundled,
-            Func<EconomyDefinition, Task> prepareContent)
+        internal UnitySaveService(string directory, string environment, string projectId, EconomyDefinition bundled,
+            IIntegrityService integrity, IContentInstaller content)
         {
-            var save = CreatePractice();
-            await save.AttachPlayerAsync(directory, environment, playerId, integrity, projectId, bundled, prepareContent);
-            return save;
+            _directory = directory;
+            _environment = environment;
+            _projectId = projectId;
+            _bundled = bundled;
+            _integrity = integrity;
+            _content = content;
+            _notifications = new ProgressNotifications(environment, () => RefreshRequested?.Invoke());
         }
 
         // First sign-in keeps the same map subscriptions. Switching to a different player creates a new save.
-        internal async Task AttachPlayerAsync(string directory, string environment, string playerId,
-            Func<string, Task<string>> integrity, string projectId, EconomyDefinition bundled,
-            Func<EconomyDefinition, Task> prepareContent)
+        public async Task AttachPlayerAsync(string playerId)
         {
-            if (string.IsNullOrWhiteSpace(projectId) || string.IsNullOrWhiteSpace(environment) ||
-                string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException("A complete player identity is required.");
+            if (string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException("A player identity is required.", nameof(playerId));
             await _gate.WaitAsync();
             try
             {
@@ -93,14 +99,14 @@ namespace Golfie.Save
                 if (PlayerId != null) throw new InvalidOperationException("This save already belongs to a player.");
                 var (installation, checkpoint) = await Task.Run(() =>
                 {
-                    var storage = new EconomyInstallation(directory, projectId, environment, playerId, bundled);
+                    var storage = new EconomyInstallation(_directory, _projectId, _environment, playerId, _bundled);
                     return (storage, storage.Restore());
                 });
 
                 CheckActive();
                 if (checkpoint.Session?.Definition != null)
                 {
-                    try { await prepareContent(checkpoint.Session.Definition); }
+                    try { await _content.PrepareAsync(checkpoint.Session.Definition, checkpoint.Values, allowDownload: false); }
                     catch (InvalidOperationException)
                     {
                         // An uninstalled content bundle cannot be shown until the next successful sync.
@@ -112,8 +118,6 @@ namespace Golfie.Save
                 PlayerId = playerId;
                 _installation = installation;
                 _data = checkpoint;
-                _integrity = integrity;
-                _prepareContent = prepareContent;
                 if (Session == null) return;
                 SessionChanged?.Invoke();
                 ProgressChanged?.Invoke();
@@ -136,6 +140,7 @@ namespace Golfie.Save
             await _gate.WaitAsync();
             try
             {
+                if (RefreshRequested != null) _notifications.Connect();
                 ExecuteBatchRequest claims = null;
                 if (PendingCount > 0 && !NeedsReview && _data.Pending[0].Kind == CommandKind.OfflineWin)
                 {
@@ -164,7 +169,7 @@ namespace Golfie.Save
             if (_installation.RequiresIntegrity)
             {
                 string identity = claims == null ? request.ReceiptId : pending.Fingerprint;
-                request.IntegrityToken = await _integrity(RequestFingerprint.Session(_installation.Profile,
+                request.IntegrityToken = await _integrity.RequestAsync(RequestFingerprint.Session(_installation.Profile,
                     known, identity, request.HasMorePending));
                 CheckIdentity();
             }
@@ -179,37 +184,37 @@ namespace Golfie.Save
             var staged = await Task.Run(() => _installation.Resolve(opened, current));
             CheckIdentity();
             bool newDefinition = !ReferenceEquals(Session?.Definition, opened.Definition);
-            if (newDefinition)
+            bool snapshot = opened.Progress != null;
+            if (newDefinition || snapshot)
             {
-                await _prepareContent(opened.Definition);
+                await _content.PrepareAsync(opened.Definition, opened.Progress ?? current.Values, allowDownload: true);
                 CheckIdentity();
             }
 
             bool changed = newDefinition || !Session.RetainedSelections.AsSpan().SequenceEqual(opened.RetainedSelections);
             bool availability = changed || Session.AssignmentEndsAt != opened.AssignmentEndsAt ||
                 !SameDeadlines(Session.Deadlines, opened.Deadlines);
-            bool snapshot = opened.Progress != null;
             var confirmation = opened.ConfirmedBatch;
             if (confirmation != null && (pending == null || confirmation.Id != pending.Id ||
                 confirmation.Hash != pending.Fingerprint || confirmation.Result == null))
                 throw new InvalidDataException("The saved receipt belongs to another request.");
             var gift = opened.Gift;
-            if (snapshot || availability || confirmation != null || opened.ClaimRejected || Session.RequiresIntegrity != opened.RequiresIntegrity)
+            bool blocked = opened.ClaimRejected;
+            if (snapshot || availability || confirmation != null || blocked || Session.RequiresIntegrity != opened.RequiresIntegrity)
             {
                 // The recovered receipt and newer balances share a single atomic pointer change.
                 await CommitAsync(next => next.AcceptSession(opened, allowRebase), staged, changed);
                 CheckIdentity();
             }
 
-            bool attribution = _serverTime == 0 || availability || Session.AssignmentId != opened.AssignmentId ||
-                Session.ConfigAssignmentHash != opened.ConfigAssignmentHash;
             Session = PlayerSave.View(opened);
             _serverTime = opened.ServerUnixTime;
             _receivedAt = receivedAt;
             _gift = gift ?? _gift;
             _online = true;
             if (availability) SessionChanged?.Invoke();
-            if (attribution) AssignmentConfirmed?.Invoke(Session);
+            AssignmentConfirmed?.Invoke(Session);
+            if (blocked) OfflineClaimsBlocked?.Invoke(current.Offline);
             if (gift != null) GiftConfirmed?.Invoke(gift);
             if (snapshot || confirmation != null) ProgressChanged?.Invoke();
             if (confirmation != null) CommandsApplied?.Invoke((claims ?? current.Request()).Commands, confirmation.Result);
@@ -263,14 +268,15 @@ namespace Golfie.Save
             if (!_disposed && !_suspended) StatusChanged?.Invoke();
         }
 
-        internal void Disconnect()
+        public void Disconnect()
         {
+            _notifications.Disconnect();
             if (!_online) return;
             _online = false;
             if (!_disposed && !_suspended) StatusChanged?.Invoke();
         }
 
-        internal void SetSuspended(bool suspended)
+        public void SetSuspended(bool suspended)
         {
             if (_disposed || suspended == _suspended) return;
             if (IsSyncing) throw new InvalidOperationException("Finish syncing before switching accounts.");
@@ -284,6 +290,8 @@ namespace Golfie.Save
         public void Dispose()
         {
             _disposed = true;
+            _notifications.Disconnect();
+            RefreshRequested = null;
             _online = false;
             // An in-progress atomic write may finish. It must never publish into the replacement account.
             SessionChanged = null;
@@ -291,6 +299,8 @@ namespace Golfie.Save
             StatusChanged = null;
             CommandsApplied = null;
             AssignmentConfirmed = null;
+            OfflineRoundChanged = null;
+            OfflineClaimsBlocked = null;
             GiftConfirmed = null;
         }
     }

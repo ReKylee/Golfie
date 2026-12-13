@@ -13,6 +13,8 @@ namespace Golfie.Services
         AgeGroup Age { get; set; }
         event Action AgeChanged;
         string ActivePlayer { get; set; }
+        bool AdsAllowed { get; set; }
+        bool DoNotSell { get; set; }
         void RestoreVolumes(AudioMixer mixer);
         float GetVolume(AudioMixerGroup group);
         void SetVolume(AudioMixerGroup group, float volume);

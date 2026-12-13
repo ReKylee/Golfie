@@ -15,6 +15,7 @@ namespace Golfie.UI.Tests
         public string RequestedName;
         public TaskCompletionSource<bool> PendingLink;
         public event Action IdentityChanged;
+        public event Action PlayerReplaced;
 
         public void NotifyChanged() => IdentityChanged?.Invoke();
 
@@ -33,6 +34,7 @@ namespace Golfie.UI.Tests
         public Task RestoreAsync()
         {
             RestoreCalls++;
+            PlayerReplaced?.Invoke();
             return Task.CompletedTask;
         }
 

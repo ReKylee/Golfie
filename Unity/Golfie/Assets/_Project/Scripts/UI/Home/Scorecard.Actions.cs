@@ -31,9 +31,15 @@ namespace Golfie.UI
             bool current = attempt == null || attempt.CourseId == _course.Id;
             bool canAct = !blocked && current && !_save.HasOfflineAttempt && _economy.CanSpend;
             bool doubleWin = _won && !_watched && _ads?.Available(AdPlacement.Win) == true;
-            bool visible = current && !_save.HasOfflineAttempt && (!_ended || doubleWin);
-            roundAction.gameObject.SetActive(visible);
-            nextAbility.gameObject.SetActive(false);
+            var rules = current && !_ended && !_save.HasOfflineAttempt && attempt != null
+                ? _economy.RoundRules(attempt) : null;
+            bool continuation = _outOfMoves && rules != null && attempt.Continues < rules.Continue.DiamondPrices.Length;
+            bool abilities = !_outOfMoves && rules?.Abilities.Length > 0;
+            bool visible = doubleWin || (!_ended && attempt == null) || continuation || abilities;
+            bool secondary = continuation ? _ads?.Available(AdPlacement.Continue) == true :
+                abilities && rules.Abilities.Length > 1;
+            if (roundAction.gameObject.activeSelf != visible) roundAction.gameObject.SetActive(visible);
+            if (nextAbility.gameObject.activeSelf != secondary) nextAbility.gameObject.SetActive(secondary);
             if (!visible) return;
 
             roundAction.interactable = canAct;
@@ -47,30 +53,18 @@ namespace Golfie.UI
                 actionLabel.text = "Start round";
                 return;
             }
-            var rules = _economy.RoundRules(attempt);
-            if (_outOfMoves)
+            if (continuation)
             {
                 var offer = rules.Continue;
-                if (attempt.Continues >= offer.DiamondPrices.Length)
-                {
-                    roundAction.gameObject.SetActive(false);
-                    return;
-                }
                 int price = offer.DiamondPrices[attempt.Continues];
                 actionLabel.text = $"+{offer.ExtraMoves} moves · {price} {(price == 1 ? "Diamond" : "Diamonds")}";
                 roundAction.interactable = canAct && diamonds >= price;
                 nextLabel.text = "Watch ad";
                 nextAbility.interactable = canAct;
-                nextAbility.gameObject.SetActive(_ads?.Available(AdPlacement.Continue) == true);
                 return;
             }
 
             var actions = rules.Abilities;
-            if (actions.Length == 0)
-            {
-                roundAction.gameObject.SetActive(false);
-                return;
-            }
             _selected %= actions.Length;
             var ability = actions[_selected];
             _abilityId = ability.Id;
@@ -85,11 +79,11 @@ namespace Golfie.UI
             roundAction.interactable = canAct && (_rewardedUndo || cost <= coins);
             nextAbility.interactable = !blocked;
             nextLabel.text = "Next";
-            nextAbility.gameObject.SetActive(actions.Length > 1);
         }
 
         private void UseAction()
         {
+            if (!roundAction.isActiveAndEnabled || !roundAction.interactable) return;
             if (_ended) Watch(AdPlacement.Win);
             else if (_save.ActiveAttempt == null) Submit(CommandKind.Begin);
             else if (_outOfMoves) Submit(CommandKind.Continue);
@@ -99,6 +93,7 @@ namespace Golfie.UI
 
         private void NextAction()
         {
+            if (!nextAbility.isActiveAndEnabled || !nextAbility.interactable) return;
             if (_outOfMoves) Watch(AdPlacement.Continue);
             else
             {

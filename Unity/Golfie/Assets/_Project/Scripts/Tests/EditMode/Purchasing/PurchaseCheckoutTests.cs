@@ -25,7 +25,7 @@ namespace Golfie.Economy.Tests
             _checkout = new PurchaseCheckout
             {
                 Status = CheckoutStatus.Authorized,
-                Id = _request.RequestId,
+                Id = _request.RequestId + Guid.NewGuid().ToString("N"),
                 ExpiresAt = Now + 300,
                 AccountId = "current-player-hash",
                 CatalogListingId = _request.CatalogListingId,
@@ -57,7 +57,7 @@ namespace Golfie.Economy.Tests
         [Test]
         public void AnEarlierAuthorizationCannotStartTheCurrentStoreFlow()
         {
-            _checkout.Id = Guid.NewGuid().ToString("N");
+            _checkout.Id = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
             Assert.That(UnityIapService.ValidCheckout(_checkout, _request, "current-player-hash", Now), Is.False);
         }
 

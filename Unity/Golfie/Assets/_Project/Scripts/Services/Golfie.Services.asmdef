@@ -2,6 +2,7 @@
   "name": "Golfie.Services",
   "rootNamespace": "Golfie.Services",
   "references": [
+    "Golfie.Contracts",
     "Golfie.Services.Accounts",
     "Golfie.Services.Settings",
     "Golfie.Services.Analytics",

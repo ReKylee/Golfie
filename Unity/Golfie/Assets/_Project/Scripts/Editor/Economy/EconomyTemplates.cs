@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Unity.RemoteConfig.Editor;
+using static Golfie.Editor.Economy.RemoteConfigRequests;
 using Domains = Golfie.Contracts.EconomyResources;
 using Target = Golfie.Editor.Economy.EconomyResources.Target;
 
@@ -47,12 +46,14 @@ namespace Golfie.Editor.Economy
         internal static Task<string> RegisterAsync(Target target, CancellationToken cancellation, bool create = false) =>
             InspectAsync(target, true, cancellation, create);
 
-        internal static async Task VerifyAsync(Target target, JObject settings, IEnumerable<string> resourceKeys,
-            CancellationToken cancellation)
+        internal static async Task<IReadOnlyDictionary<string, string>> VerifyAsync(Target target, JObject settings,
+            IEnumerable<string> resourceKeys, CancellationToken cancellation)
         {
             string id = ConfigId(settings, target);
-            var schemas = await SubmitAsync(target, id, null, cancellation);
-            Compare((JArray)settings["value"], schemas, resourceKeys).RequireMatch();
+            var schemas = await FetchSchemasAsync(target, id, cancellation);
+            var comparison = Compare((JArray)settings["value"], schemas, resourceKeys);
+            comparison.RequireMatch();
+            return comparison.Bindings;
         }
 
         internal static string ConfigId(JObject settings, Target target)
@@ -67,12 +68,12 @@ namespace Golfie.Editor.Economy
 
         private static async Task<string> InspectAsync(Target target, bool register, CancellationToken cancellation, bool create = false)
         {
-            var settings = await EconomyResources.FetchSettingsAsync(target, cancellation);
+            var settings = await FetchSettingsAsync(target, cancellation);
             if (!settings.HasValues)
             {
                 if (!register) return "No Remote Config settings exist in " + target.EnvironmentName + ".";
-                await SubmitAsync(target, null, new JArray(), cancellation);
-                settings = await EconomyResources.FetchSettingsAsync(target, cancellation);
+                await CreateSettingsAsync(target, cancellation);
+                settings = await FetchSettingsAsync(target, cancellation);
             }
             string configId = ConfigId(settings, target);
             var entries = (JArray)settings["value"];
@@ -84,7 +85,7 @@ namespace Golfie.Editor.Economy
             if (comparison.Missing.Count > 0)
             {
                 if (!create)
-                    return "Create the missing Templates on the Dashboard first.\n" + comparison.Report;
+                    return "Select Create missing to register the required Templates.\n" + comparison.Report;
                 await CreateAsync(target, configId, comparison.Missing.Values, cancellation);
                 // The SDK assigns an opaque id for binding. A schema URI identifies its contents only.
                 schemas = await ReadSchemasAsync();
@@ -95,14 +96,14 @@ namespace Golfie.Editor.Economy
             if (comparison.Unbound.Count == 0) return comparison.Report;
 
             // PutConfig replaces all settings. Preserve unrelated values and reject stale snapshots.
-            var latest = await EconomyResources.FetchSettingsAsync(target, cancellation);
+            var latest = await FetchSettingsAsync(target, cancellation);
             if (!JToken.DeepEquals(settings, latest))
                 throw new InvalidOperationException("Remote Config changed during registration. Compare again.");
             foreach (var pair in comparison.Unbound)
                 comparison.Published[pair.Key]["schemaId"] = pair.Value;
-            await SubmitAsync(target, configId, entries, cancellation);
+            await UpdateSettingsAsync(target, configId, entries, cancellation);
 
-            var updated = await EconomyResources.FetchSettingsAsync(target, cancellation);
+            var updated = await FetchSettingsAsync(target, cancellation);
             if (updated.Value<string>("id") != configId || updated["value"] is not JArray values)
                 throw new InvalidDataException("The Remote Config document changed during registration.");
             comparison = Compare(values, schemas, comparison.Unbound.Keys);
@@ -111,7 +112,7 @@ namespace Golfie.Editor.Economy
             comparison.RequireMatch();
             return comparison.Report;
 
-            Task<JArray> ReadSchemasAsync() => SubmitAsync(target, configId, null, cancellation);
+            Task<JArray> ReadSchemasAsync() => FetchSchemasAsync(target, configId, cancellation);
         }
 
         internal static Comparison Compare(JArray entries, JArray schemas, IEnumerable<string> resourceKeys = null, bool allowNew = false)
@@ -171,7 +172,11 @@ namespace Golfie.Editor.Economy
                 }
                 else if (bound != remote.Id)
                     comparison.Conflicts.Add(label + " already uses another Template (" + bound + ").");
-                else comparison.Rows.Add(label + " matches.");
+                else
+                {
+                    comparison.Bindings.Add(key, bound);
+                    comparison.Rows.Add(label + " matches.");
+                }
             }
             return comparison;
         }
@@ -180,9 +185,8 @@ namespace Golfie.Editor.Economy
         private static async Task CreateAsync(Target target, string configId, IEnumerable<JObject> templates,
             CancellationToken cancellation)
         {
-            using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", TemplateCredentials.Read());
-            string url = "https://services.api.unity.com/remote-config/v1/projects/" +
+            using var client = await EconomyResources.OpenAdminClientAsync();
+            string url = "remote-config/v1/projects/" +
                 Uri.EscapeDataString(target.Project) + "/configs/" + Uri.EscapeDataString(configId) + "/schemas";
             foreach (var template in templates)
             {
@@ -192,54 +196,6 @@ namespace Golfie.Editor.Economy
                 target.Check();
                 if (!response.IsSuccessStatusCode)
                     throw new InvalidOperationException($"Creating {template["title"]} failed (HTTP {(int)response.StatusCode}).");
-            }
-        }
-
-        internal static async Task<JArray> SubmitAsync(Target target, string configId, JArray bindings,
-            CancellationToken cancellation)
-        {
-            target.Check();
-            cancellation.ThrowIfCancellationRequested();
-            if (!RemoteConfigWebApiClient.webRequestsAreDone)
-                throw new InvalidOperationException("Another Remote Config request is running.");
-            var completion = new TaskCompletionSource<JArray>();
-            void Read(JArray schemas) => completion.TrySetResult(schemas);
-            void Written() => completion.TrySetResult(null);
-            void Created(string _) => Written();
-            void Failed(long code, string reason) => completion.TrySetException(
-                new InvalidOperationException($"Remote Config Template request failed ({code}) {reason}"));
-
-            RemoteConfigWebApiClient.rcRequestFailed += Failed;
-            try
-            {
-                if (bindings == null)
-                {
-                    RemoteConfigWebApiClient.fetchSchemasFinished += Read;
-                    RemoteConfigWebApiClient.FetchSchemas(target.Project, configId, error => completion.TrySetException(error));
-                }
-                else if (configId == null)
-                {
-                    RemoteConfigWebApiClient.postConfigRequestFinished += Created;
-                    RemoteConfigWebApiClient.PostConfig(target.Project, target.EnvironmentId, bindings,
-                        error => completion.TrySetException(error));
-                }
-                else
-                {
-                    RemoteConfigWebApiClient.settingsRequestFinished += Written;
-                    RemoteConfigWebApiClient.PutConfig(target.Project, target.EnvironmentId, configId, bindings);
-                }
-                using var registration = cancellation.Register(() => completion.TrySetCanceled());
-                var result = await completion.Task;
-                target.Check();
-                cancellation.ThrowIfCancellationRequested();
-                return result;
-            }
-            finally
-            {
-                RemoteConfigWebApiClient.fetchSchemasFinished -= Read;
-                RemoteConfigWebApiClient.settingsRequestFinished -= Written;
-                RemoteConfigWebApiClient.postConfigRequestFinished -= Created;
-                RemoteConfigWebApiClient.rcRequestFailed -= Failed;
             }
         }
     }

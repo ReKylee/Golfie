@@ -1,14 +1,42 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Golfie.Contracts;
 using Golfie.UI;
+using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
 using UnityEditor.AddressableAssets;
+using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
 
 namespace Golfie.Editor.Economy
 {
+    // The holder lets Odin replace a top-level array when its length changes.
+    internal sealed class EditableValue
+    {
+        internal EconomyReferences References;
+        [ShowInInspector, HideLabel, HideReferenceObjectPicker]
+        public object Value;
+    }
+
+    internal readonly struct ReferenceChoices
+    {
+        internal readonly string[] Keys;
+        internal readonly GUIContent[] Labels;
+        internal ReferenceChoices(string[] keys, GUIContent[] labels) { Keys = keys; Labels = labels; }
+    }
+
+    internal sealed class EconomyReferences
+    {
+        internal ReferenceChoices Items, GrantTargets;
+        private Dictionary<string, AddressableAssetEntry> _addresses;
+        internal IReadOnlyDictionary<string, AddressableAssetEntry> AddressableEntries =>
+            _addresses ??= EconomyResources.AddressableKeys(AddressableAssetSettingsDefaultObject.Settings);
+
+        internal void InvalidateAddresses() => _addresses = null;
+    }
+
     internal sealed class ItemReferenceAttribute : Attribute { }
     internal sealed class GrantReferenceAttribute : Attribute { }
     internal sealed class CourseMapReferenceAttribute : Attribute { }
@@ -17,8 +45,8 @@ namespace Golfie.Editor.Economy
     {
         protected override void DrawPropertyLayout(GUIContent label)
         {
-            var owner = (Property.Tree.WeakTargets[0] as EconomyConfigWindow.EditableValue)?.Owner;
-            if (!owner) { CallNextDrawer(label); return; }
+            var owner = (Property.Tree.WeakTargets[0] as EditableValue)?.References;
+            if (owner == null) { CallNextDrawer(label); return; }
             ValueEntry.SmartValue = EconomyReferenceField.Draw(label, ValueEntry.SmartValue, owner.Items);
         }
     }
@@ -27,8 +55,8 @@ namespace Golfie.Editor.Economy
     {
         protected override void DrawPropertyLayout(GUIContent label)
         {
-            var owner = (Property.Tree.WeakTargets[0] as EconomyConfigWindow.EditableValue)?.Owner;
-            if (!owner) { CallNextDrawer(label); return; }
+            var owner = (Property.Tree.WeakTargets[0] as EditableValue)?.References;
+            if (owner == null) { CallNextDrawer(label); return; }
             ValueEntry.SmartValue = EconomyReferenceField.Draw(label, ValueEntry.SmartValue, owner.GrantTargets);
         }
     }
@@ -39,8 +67,8 @@ namespace Golfie.Editor.Economy
 
         protected override void DrawPropertyLayout(GUIContent label)
         {
-            var owner = (Property.Tree.WeakTargets[0] as EconomyConfigWindow.EditableValue)?.Owner;
-            if (!owner) { CallNextDrawer(label); return; }
+            var owner = (Property.Tree.WeakTargets[0] as EditableValue)?.References;
+            if (owner == null) { CallNextDrawer(label); return; }
             string address = ValueEntry.SmartValue;
             owner.AddressableEntries.TryGetValue(address ?? string.Empty, out var entry);
             var prefab = entry != null && entry.address == address
@@ -71,7 +99,7 @@ namespace Golfie.Editor.Economy
 
     internal static class EconomyReferenceField
     {
-        internal static string Draw(GUIContent label, string value, EconomyConfigWindow.ReferenceChoices choices)
+        internal static string Draw(GUIContent label, string value, ReferenceChoices choices)
         {
             string[] keys = choices.Keys ?? Array.Empty<string>();
             int selected = Array.IndexOf(keys, value);

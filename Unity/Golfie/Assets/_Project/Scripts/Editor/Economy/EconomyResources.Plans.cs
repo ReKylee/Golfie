@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Domains = Golfie.Contracts.EconomyResources;
 
@@ -15,6 +16,7 @@ namespace Golfie.Editor.Economy
             internal readonly Dictionary<string, string> SourceText = new(StringComparer.Ordinal);
             internal readonly HashSet<string> Keys = new(StringComparer.Ordinal);
             internal IReadOnlyDictionary<string, JToken> Remote;
+            internal IReadOnlyDictionary<string, string> Bindings;
         }
 
         internal sealed class PullPlan
@@ -41,11 +43,14 @@ namespace Golfie.Editor.Economy
                 if (remote.TryGetValue(key, out var published))
                 {
                     if (SameValue(key, value, published)) continue;
-                    if (published is not JObject previous || entry.Version <= previous.Value<int>("Version"))
+                    if (published is not JObject previous || entry.Version == previous.Value<int>("Version"))
                         throw new InvalidOperationException($"Increase the version before changing {key}.");
                     Retain(key, previous);
                 }
-                CheckIdentity(key, value);
+                string archive = CheckIdentity(key, value);
+                if (remote.ContainsKey(archive)) plan.Keys.Add(archive);
+                else if (published != null && entry.Version < published.Value<int>("Version"))
+                    throw new InvalidOperationException($"A rollback of {key} requires an exact retained version.");
                 plan.Writes.Add(key, value);
             }
             var content = new PublicationContent();
@@ -82,7 +87,32 @@ namespace Golfie.Editor.Economy
             }
         }
 
-        private static bool SameValue(string key, JObject local, JToken remote)
+        internal static string[] Differences(JToken current, JToken candidate)
+        {
+            var differences = new List<string>();
+            Compare(current, candidate, "");
+            return differences.ToArray();
+
+            void Compare(JToken before, JToken after, string path)
+            {
+                if (before is JObject left && after is JObject right)
+                {
+                    string prefix = path.Length == 0 ? "" : path + ".";
+                    foreach (var pair in left) Compare(pair.Value, right[pair.Key], prefix + pair.Key);
+                    foreach (var pair in right)
+                        if (!left.ContainsKey(pair.Key)) Compare(null, pair.Value, prefix + pair.Key);
+                }
+                else if (before is JArray first && after is JArray second)
+                {
+                    for (int i = 0; i < Math.Max(first.Count, second.Count); i++)
+                        Compare(i < first.Count ? first[i] : null, i < second.Count ? second[i] : null, path + "[" + i + "]");
+                }
+                else if (!JToken.DeepEquals(before, after))
+                    differences.Add(path + "    " + (before?.ToString(Formatting.None) ?? "—") + " → " + (after?.ToString(Formatting.None) ?? "—"));
+            }
+        }
+
+        internal static bool SameValue(string key, JObject local, JToken remote)
         {
             if (JToken.DeepEquals(local, remote)) return true;
             if (remote is not JObject value || local.Value<int>("Version") != value.Value<int>("Version") ||

@@ -74,10 +74,8 @@ namespace Golfie.Editor.Economy
             }
         }
 
-        private static Dictionary<string, string> ValidateShop(EconomyDefinition definition)
+        private static void ValidateShop(EconomyDefinition definition)
         {
-            var inventory = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string sku in definition.Items.Keys) inventory.Add(SaveKeys.ItemCount(sku).Name, sku);
             var grantKeys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var item in definition.Items.Values)
             {
@@ -86,7 +84,8 @@ namespace Golfie.Editor.Economy
                 {
                     if (!grantKeys.Add(grant.Key) || grant.Amount > grant.Limit)
                         throw new ArgumentException($"{item.USku} must grant {grant.Key} only once and within its limit.");
-                    if (grant.Key != SaveKeys.Coins.Name && grant.Key != SaveKeys.Diamonds.Name && !inventory.ContainsKey(grant.Key))
+                    if (grant.Key != SaveKeys.Coins.Name && grant.Key != SaveKeys.Diamonds.Name &&
+                        (SaveKeys.ItemSku(grant.Key) is not { } sku || !definition.Items.ContainsKey(sku)))
                         throw new ArgumentException($"{item.USku} grants a missing item {grant.Key}.");
                 }
             }
@@ -106,7 +105,6 @@ namespace Golfie.Editor.Economy
                     ValidateSale(offer.CatalogListingId, offer.Window);
                 }
             }
-            return inventory;
 
             void ValidateSale(string id, SaleDefinition window)
             {

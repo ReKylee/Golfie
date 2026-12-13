@@ -17,6 +17,8 @@ namespace Golfie.Editor.Economy
         internal readonly string Key;
         internal string Source;
         internal JObject Value;
+        private string _title;
+        internal string Title => _title ??= AuthoringDomain.Title(Key);
         internal int Version => Value.Value<int>("Version");
 
         internal RemoteConfigSource(string path, JObject value, string source = null)

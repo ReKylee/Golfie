@@ -10,6 +10,7 @@
     "Unity.RemoteConfig.Editor",
     "Unity.Services.DeploymentApi",
     "Unity.Services.Core.Environments.Editor",
+    "Unity.Services.Core.Editor",
     "Unity.Addressables",
     "Unity.Addressables.Editor",
     "Golfie.Bootstrap",

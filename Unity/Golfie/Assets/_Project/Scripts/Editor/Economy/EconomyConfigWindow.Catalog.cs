@@ -214,7 +214,7 @@ namespace Golfie.Editor.Economy
                     {
                         EditorGUILayout.LabelField(card.Sku, EditorStyles.miniLabel);
                         EditorGUILayout.LabelField(GrantsFor(card.Sku), EditorStyles.wordWrappedLabel);
-                        if (_itemSources.TryGetValue(card.Sku, out string source) && GUILayout.Button("Edit item in " + ResourceTitle(source), EditorStyles.linkLabel))
+                        if (_itemSources.TryGetValue(card.Sku, out string source) && GUILayout.Button("Edit item in " + _entries[source].Title, EditorStyles.linkLabel))
                         { EditorApplication.delayCall += () => { if (this) { Run(() => Select(source)); Repaint(); } }; }
                     }
                     GUILayout.Space(18);
@@ -300,7 +300,7 @@ namespace Golfie.Editor.Economy
                 _catalogSelectionId = "item:" + (catalog.Items.Length - 1);
                 _showItemDetails = true;
             }));
-            foreach (string sku in _itemChoices.Keys)
+            foreach (string sku in _references.Items.Keys)
             {
                 string selected = sku;
                 menu.AddItem(new GUIContent("Offer for existing item/" + (NativeItem(sku)?.DisplayName ?? sku) + " (" + sku + ")"), false, () => AddOffer(catalog, selected));

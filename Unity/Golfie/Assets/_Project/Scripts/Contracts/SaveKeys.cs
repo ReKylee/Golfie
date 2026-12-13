@@ -19,6 +19,7 @@ namespace Golfie.Save
     public static class SaveKeys
     {
         public const string ProgressChanged = "golfie_progress_changed";
+        public const string AssignmentChanged = "golfie_assignment_changed";
         public static readonly SaveKey<Dictionary<string, int>> Progress = new("progress");
         public static readonly SaveKey<string> AccountId = new SaveKey<string>("account_id");
         public static readonly SaveKey<long> Revision = new SaveKey<long>("revision");

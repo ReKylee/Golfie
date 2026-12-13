@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Sirenix.OdinInspector.Editor;
@@ -25,7 +26,26 @@ namespace Golfie.Editor.Economy
             return area;
         }
 
-        private readonly System.Collections.Generic.List<(string Key, string Local, string Bundle)> _overview = new();
+        private readonly List<(string Key, string Local, string Bundle, string Published)> _overview = new();
+        private Dictionary<string, JToken> _published;
+        private PublishedCampaign[] _publishedCampaigns;
+        private string _versionsAt, _campaignsAt, _reviewTitle;
+        private string[] _historyKeys, _historyLabels, _reviewChanges;
+        private int _historyIndex;
+
+        private void InvalidatePublication()
+        {
+            _published = null;
+            _publishedCampaigns = null;
+            _versionsAt = _campaignsAt = null;
+            _historyKeys = _historyLabels = null;
+        }
+
+        private void ReadCampaigns(JArray campaigns)
+        {
+            _publishedCampaigns = campaigns.Select(value => new PublishedCampaign(value)).ToArray();
+            _campaignsAt = DateTime.UtcNow.ToString("MMM d HH:mm 'UTC'");
+        }
 
         private void RefreshOverview()
         {
@@ -34,10 +54,25 @@ namespace Golfie.Editor.Economy
             foreach (string key in _resourceKeys)
             {
                 var entry = _entries[key];
-                string bundled = defaults == null ? "Read in Edit mode" :
+                string bundled = defaults == null ? "Edit mode only" :
                     defaults.TryGetValue(key, out var identity) ? identity.Substring(identity.LastIndexOf('_') + 1) : "Missing";
-                _overview.Add((key, ResourceTitle(key) + "   v" + entry.Version, bundled));
+                string status = "Not checked";
+                if (_published != null)
+                {
+                    if (!_published.TryGetValue(key, out var value)) status = "Unpublished";
+                    else
+                    {
+                        int version = value.Value<int>("Version");
+                        status = "v" + version + (EconomyResources.SameValue(key, entry.Value, value) ? " · Matches" :
+                            version == entry.Version ? " · Version conflict" : version > entry.Version ? " · Newer" : " · Older");
+                    }
+                }
+                _overview.Add((key, entry.Title + "   v" + entry.Version, bundled, status));
             }
+            if (_published != null)
+                foreach (var pair in _published)
+                    if (Domains.IsActive(pair.Key) && !_entries.ContainsKey(pair.Key))
+                        _overview.Add((null, AuthoringDomain.Title(pair.Key), "—", "v" + pair.Value["Version"] + " · Pull required"));
         }
 
         private void DrawOverview(Rect bounds)
@@ -45,33 +80,100 @@ namespace Golfie.Editor.Economy
             using var page = Page(bounds, "Economy overview");
             using (new EditorGUILayout.HorizontalScope())
             {
-                EconomyPreview.Metric("Domains", _resourceKeys.Length.ToString(), Accent);
-                EconomyPreview.Metric("Scheduled events", _events.Length.ToString(), EconomyPreview.Blue);
+                EditorGUILayout.LabelField(EnvironmentName, EditorStyles.boldLabel);
+                if (GUILayout.Button("Refresh environment", GUILayout.Width(164))) RunAsync(async token =>
+                {
+                    var target = await EconomyResources.Target.CaptureAsync();
+                    var settings = await EconomyResources.FetchRemoteAsync(target, token);
+                    ReadCampaigns(await EconomyResources.FetchCampaignsAsync(target, token));
+                    RecordVersions(settings);
+                    RefreshOverview();
+                    Message("Checked published versions and Game Overrides in " + target.EnvironmentName + ".");
+                }, allowUnsaved: true);
             }
-            GUILayout.Space(16);
+            if (_versionsAt != null) EditorGUILayout.LabelField("Base settings checked " + _versionsAt, EditorStyles.miniLabel);
+            GUILayout.Space(10);
+            float column = (bounds.width - 66) / 3;
             using (new EditorGUILayout.HorizontalScope())
             {
-                EditorGUILayout.LabelField("Local configuration", EditorStyles.boldLabel);
-                EditorGUILayout.LabelField("Bundled with the player", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("Saved locally", EditorStyles.boldLabel, GUILayout.Width(column));
+                EditorGUILayout.LabelField("Bundled", EditorStyles.boldLabel, GUILayout.Width(column * .65f));
+                EditorGUILayout.LabelField("Published base", EditorStyles.boldLabel);
             }
             foreach (var row in _overview)
             {
                 using var line = new EditorGUILayout.HorizontalScope(EditorStyles.helpBox);
-                if (GUILayout.Button(row.Local, EditorStyles.linkLabel, GUILayout.Width((bounds.width - 58) / 2)))
+                if (row.Key == null) EditorGUILayout.LabelField(row.Local, GUILayout.Width(column));
+                else if (GUILayout.Button(new GUIContent(row.Local, row.Key), EditorStyles.linkLabel, GUILayout.Width(column)))
                 {
                     Run(() =>
                     {
                         Select(row.Key);
-                        Show(Group(_selected));
+                        if (_selected == row.Key) Show(AuthoringDomain.For(row.Key).Page);
                     });
                     GUIUtility.ExitGUI();
                 }
-                EditorGUILayout.LabelField(row.Bundle);
+                EditorGUILayout.LabelField(row.Bundle, GUILayout.Width(column * .65f));
+                EditorGUILayout.LabelField(row.Published);
             }
             GUILayout.Space(12);
-            if (_events.Length > 0) EditorGUILayout.LabelField("Game Overrides", EditorStyles.boldLabel);
+            if (_publishedCampaigns != null)
+            {
+                EditorGUILayout.LabelField("Game Overrides · checked " + _campaignsAt, EditorStyles.boldLabel);
+                if (_publishedCampaigns.Length == 0) EditorGUILayout.LabelField("No deployed Game Overrides.");
+                foreach (var campaign in _publishedCampaigns)
+                    EditorGUILayout.LabelField(campaign.Name, campaign.Summary, EditorStyles.wordWrappedLabel);
+            }
+            if (_events.Length > 0) EditorGUILayout.LabelField("Local event files", EditorStyles.boldLabel);
             foreach (var campaign in _events) EditorGUILayout.LabelField(campaign.Name, campaign.Period);
             EditorGUILayout.EndScrollView();
+        }
+
+        private void RecordVersions(Dictionary<string, JToken> remote)
+        {
+            _published = remote;
+            _versionsAt = DateTime.UtcNow.ToString("MMM d HH:mm 'UTC'");
+            _historyKeys = _historyLabels = null;
+        }
+
+        private void ShowHistory(bool refresh) => RunAsync(async token =>
+        {
+            ClearPreview();
+            if (refresh || _published == null)
+            {
+                var target = await EconomyResources.Target.CaptureAsync();
+                RecordVersions(await EconomyResources.FetchRemoteAsync(target, token));
+            }
+            _historyKeys = _published.Keys.Where(key => Domains.IsActive(key) || key.StartsWith("archive_", StringComparison.Ordinal))
+                .OrderBy(Domains.ActiveKey, StringComparer.Ordinal).ThenByDescending(key => _published[key].Value<int>("Version")).ToArray();
+            _historyLabels = _historyKeys.Select(key => AuthoringDomain.Title(Domains.ActiveKey(key)) + "   v" +
+                _published[key]["Version"] + (Domains.IsActive(key) ? "   Published" : "   Retained")).Prepend("Select a version").ToArray();
+            _historyIndex = 0;
+        }, allowUnsaved: true);
+
+        private void ReviewVersion(string key, JObject value, JToken baseline)
+        {
+            string active = Domains.ActiveKey(key);
+            _previewTree?.Dispose();
+            _previewTree = null;
+            _reviewTitle = AuthoringDomain.Title(active) + "   v" + value["Version"] + "   ·   Read only";
+            if (value.Value<long?>("EndsAt") is long expiry)
+                _reviewTitle += "   ·   Ends " + DateTimeOffset.FromUnixTimeSeconds(expiry).ToString("MMM d, yyyy HH:mm 'UTC'");
+            _previewTree = PropertyTree.Create(new EditableValue { Value = Domains.Read(active, value) }, SerializationBackend.None);
+            _reviewChanges = baseline == null ? null : EconomyResources.Differences(baseline, value);
+        }
+
+        private void DrawReview()
+        {
+            if (_previewTree == null) return;
+            EditorGUILayout.LabelField(_reviewTitle, EditorStyles.boldLabel);
+            if (_reviewChanges != null)
+            {
+                EditorGUILayout.LabelField(_reviewChanges.Length == 0 ? "No changes" :
+                    _publish == null ? "Saved locally → selected version" : "Published → proposed", EditorStyles.boldLabel);
+                foreach (string change in _reviewChanges) EditorGUILayout.LabelField(change, EditorStyles.wordWrappedLabel);
+            }
+            using (new EditorGUI.DisabledScope(true)) _previewTree.Draw(false);
         }
 
         private void RefreshTemplates()
@@ -115,7 +217,7 @@ namespace Golfie.Editor.Economy
                 {
                     var target = await EconomyResources.Target.CaptureAsync();
                     if (!EditorUtility.DisplayDialog("Create missing Templates",
-                        "Use the Remote Config API Editor service account to register missing schemas in " +
+                        "Register missing Templates and bind matching keys in " +
                         target.EnvironmentName + "?", "Create", "Cancel")) return;
                     _schemaReport = await EconomyTemplates.RegisterAsync(target, token, create: true);
                 });
@@ -135,6 +237,31 @@ namespace Golfie.Editor.Economy
         {
             using var page = Page(bounds, "Deployment");
             EditorGUILayout.LabelField(EnvironmentName, EditorStyles.boldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Version history", GUILayout.Width(126))) ShowHistory(false);
+                if (_versionsAt != null)
+                {
+                    EditorGUILayout.LabelField("Checked " + _versionsAt, EditorStyles.miniLabel);
+                    if (GUILayout.Button("Refresh", GUILayout.Width(76))) ShowHistory(true);
+                }
+            }
+            if (_historyKeys != null)
+            {
+                if (_historyKeys.Length == 0) EditorGUILayout.LabelField("No published domains or retained versions.");
+                else
+                {
+                    int next = EditorGUILayout.Popup(_historyIndex, _historyLabels);
+                    if (next != _historyIndex) Run(() =>
+                    {
+                        _historyIndex = next;
+                        if (next == 0) { _previewTree?.Dispose(); _previewTree = null; return; }
+                        string key = _historyKeys[next - 1];
+                        _entries.TryGetValue(Domains.ActiveKey(key), out var local);
+                        ReviewVersion(key, (JObject)_published[key], local?.Value);
+                    });
+                }
+            }
             if (hasUnsavedChanges) EditorGUILayout.HelpBox("Save or discard local edits before synchronizing.", MessageType.Warning);
             using (new EditorGUI.DisabledScope(hasUnsavedChanges))
             {
@@ -156,6 +283,7 @@ namespace Golfie.Editor.Economy
                         ClearPreview();
                         _target = await EconomyResources.Target.CaptureAsync();
                         var remote = await EconomyResources.FetchRemoteAsync(_target, token);
+                        RecordVersions(remote);
                         _publish = EconomyResources.PlanPublish(EconomyResources.ReadAll(), remote);
                         Message("Compared with " + _target.EnvironmentName + ".");
                     });
@@ -164,6 +292,7 @@ namespace Golfie.Editor.Economy
                         ClearPreview();
                         _target = await EconomyResources.Target.CaptureAsync();
                         var remote = await EconomyResources.FetchRemoteAsync(_target, token);
+                        RecordVersions(remote);
                         _pull = EconomyResources.PlanPull(EconomyResources.ReadAll(), remote);
                         Message("Review remote versions before updating local files.");
                     });
@@ -172,6 +301,7 @@ namespace Golfie.Editor.Economy
                 if (_publish != null) DrawPublishPlan();
                 if (_pull != null) DrawPullPlan();
             }
+            DrawReview();
             EditorGUILayout.EndScrollView();
         }
 
@@ -179,10 +309,18 @@ namespace Golfie.Editor.Economy
         {
             EditorGUILayout.LabelField(_publish.Writes.Count + " changes in " + _target.EnvironmentName, EditorStyles.boldLabel);
             foreach (var pair in _publish.Writes)
-                EditorGUILayout.LabelField(Domains.IsActive(pair.Key) ? "Activate" : "Retain", pair.Key + " / v" + pair.Value["Version"]);
+            {
+                using var row = new EditorGUILayout.HorizontalScope();
+                _publish.Remote.TryGetValue(pair.Key, out var current);
+                string action = !Domains.IsActive(pair.Key) ? "Retain" :
+                    current?.Value<int>("Version") > pair.Value.Value<int>("Version") ? "Roll back" : "Activate";
+                EditorGUILayout.LabelField(action, GUILayout.Width(72));
+                if (GUILayout.Button(pair.Key + " / v" + pair.Value["Version"], EditorStyles.linkLabel))
+                    Run(() => ReviewVersion(pair.Key, pair.Value, current));
+            }
             GUILayout.Space(10);
             if (_verifyPublication)
-                EditorGUILayout.HelpBox("Unity accepted this write. Its response still shows the previous values. Verify latest makes one read-only check.", MessageType.Info);
+                EditorGUILayout.HelpBox("Unity accepted these settings. Verify latest checks the active values and notifies players once confirmed. It does not repeat the settings write.", MessageType.Info);
             string label = _verifyPublication ? "Verify latest" : _publish.Writes.Count == 0 ? "Verify templates" : "Publish and activate…";
             if (GUILayout.Button(label, GUILayout.Width(168)))
                 RunAsync(async token =>
@@ -190,9 +328,10 @@ namespace Golfie.Editor.Economy
                     var preview = _publish;
                     if (!_verifyPublication && preview.Writes.Count > 0 && !EditorUtility.DisplayDialog("Publish configuration",
                         "Activate the displayed changes in " + _target.EnvironmentName + "?", "Publish", "Cancel")) return;
-                    bool verified = _verifyPublication
-                        ? await EconomyResources.VerifyPublicationAsync(preview, _target, token)
-                        : await EconomyResources.PublishAsync(preview, _target, token);
+                    if (preview.Writes.Count > 0) InvalidatePublication();
+                    bool verified;
+                    try { verified = await EconomyPublication.ApplyAsync(preview, _target, _verifyPublication, token); }
+                    catch { ClearPreview(); throw; }
                     if (!verified)
                     {
                         _verifyPublication = true;
@@ -211,11 +350,11 @@ namespace Golfie.Editor.Economy
             {
                 using var row = new EditorGUILayout.HorizontalScope();
                 GUILayout.Label(File.Exists(entry.Path) ? "Replace" : "Create", EditorStyles.miniLabel, GUILayout.Width(70));
-                if (GUILayout.Button(ResourceTitle(entry.Key), EditorStyles.linkLabel))
+                if (GUILayout.Button(entry.Title, EditorStyles.linkLabel)) Run(() =>
                 {
-                    _previewTree?.Dispose();
-                    _previewTree = PropertyTree.Create(new EditableValue { Owner = this, Value = EconomyResources.ReadValue(entry) }, SerializationBackend.None);
-                }
+                    _entries.TryGetValue(entry.Key, out var local);
+                    ReviewVersion(entry.Key, entry.Value, local?.Value);
+                });
             }
             if (_pull.Changes.Count > 0 && GUILayout.Button("Apply pull…", GUILayout.Width(110))) Run(() =>
             {
@@ -231,9 +370,6 @@ namespace Golfie.Editor.Economy
                 Reload();
                 Message("Local domains updated. Unrelated drafts were retained.");
             });
-            if (_previewTree == null) return;
-            EditorGUILayout.LabelField("Remote resource", EditorStyles.boldLabel);
-            using (new EditorGUI.DisabledScope(true)) _previewTree.Draw(false);
         }
     }
 }

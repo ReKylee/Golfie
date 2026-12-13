@@ -77,8 +77,8 @@ namespace Golfie.Editor.Economy
             // First-win sales reference courses, so a course change also affects shop validity.
             if (coursesChanged || definition.ShopCatalogs != baseline?.ShopCatalogs)
             {
-                var inventory = ValidateShop(definition);
-                content?.Validate(definition, inventory);
+                ValidateShop(definition);
+                content?.Validate(definition);
             }
             return definition;
 
@@ -106,28 +106,17 @@ namespace Golfie.Editor.Economy
         private static string ResourcePath(string key)
         {
             if (!Domains.IsActive(key)) throw new ArgumentException("Expected an active Remote Config key: " + key);
-            Type type = Domains.TypeOf(key);
-            string folder = type == typeof(CourseCatalogDefinition) ? "Courses/" :
-                type == typeof(AbilityDefinition) ? "Abilities/" :
-                type == typeof(ShopCatalogDefinition) ? "ShopCatalogs/" : "";
-            return Root + "/" + folder + key + ".rc";
+            return Root + "/" + AuthoringDomain.For(key).Folder + key + ".rc";
         }
 
         internal static RemoteConfigSource Require(IReadOnlyDictionary<string, RemoteConfigSource> entries, string key) =>
             entries.TryGetValue(key, out var entry) ? entry : throw new ArgumentException("Missing Remote Config resource: " + key);
 
-        internal static string DomainKey(object draft) => draft switch
-        {
-            AbilityDefinition ability => "golfie_ability_" + ability.Id,
-            ShopCatalogDefinition shop => "golfie_shop_" + shop.Id,
-            CourseCatalogDefinition area => "golfie_courses_" + area.Id,
-            _ => throw new InvalidOperationException("This domain can have only one active configuration.")
-        };
-
         internal static RemoteConfigSource CreateDomain(object draft)
         {
-            string key = DomainKey(draft);
-            return new RemoteConfigSource(ResourcePath(key), Payload(draft, 1));
+            var value = Payload(draft, 1);
+            string key = AuthoringDomain.For(draft.GetType()).Key(value);
+            return new RemoteConfigSource(ResourcePath(key), value);
         }
     }
 }

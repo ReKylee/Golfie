@@ -12,7 +12,7 @@ namespace Golfie.Editor.Economy
     internal sealed class EconomyContractAttributes : OdinAttributeProcessor
     {
         public override bool CanProcessSelfAttributes(InspectorProperty property) =>
-            property.ValueEntry?.TypeOfValue.IsArray == true && property.Tree.WeakTargets[0] is EconomyConfigWindow.EditableValue;
+            property.ValueEntry?.TypeOfValue.IsArray == true && property.Tree.WeakTargets[0] is EditableValue;
 
         public override void ProcessSelfAttributes(InspectorProperty property, List<Attribute> attributes)
         {
@@ -23,7 +23,7 @@ namespace Golfie.Editor.Economy
         }
 
         public override bool CanProcessChildMemberAttributes(InspectorProperty parentProperty, MemberInfo member) =>
-            parentProperty.Tree.WeakTargets[0] is EconomyConfigWindow.EditableValue &&
+            parentProperty.Tree.WeakTargets[0] is EditableValue &&
             member is FieldInfo && member.DeclaringType?.Namespace == typeof(EconomyDefinition).Namespace;
 
         public override void ProcessChildMemberAttributes(InspectorProperty parentProperty, MemberInfo member, List<Attribute> attributes)
@@ -71,7 +71,7 @@ namespace Golfie.Editor.Economy
     internal sealed class EconomySequenceLabels : OdinPropertyProcessor
     {
         public override bool CanProcessForProperty(InspectorProperty property) =>
-            property.Tree.WeakTargets[0] is EconomyConfigWindow.EditableValue &&
+            property.Tree.WeakTargets[0] is EditableValue &&
             (property.ParentType == typeof(RewardDefinition[]) || property.ParentType == typeof(ClubTierDefinition[]));
 
         public override void ProcessMemberProperties(List<InspectorPropertyInfo> members)

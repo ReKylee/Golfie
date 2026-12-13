@@ -40,7 +40,18 @@ namespace Golfie.Tests
             int version = local[key].Version;
             local[key].Value["Version"] = version + 1;
             var plan = Resources.PlanPublish(local, remote);
-            Assert.That(plan.Writes.Keys, Is.EquivalentTo(new[] { key, "archive_wins_v" + version }));
+            string archive = "archive_wins_v" + version;
+            Assert.That(plan.Writes.Keys, Is.EquivalentTo(new[] { key, archive }));
+
+            // An explicit rollback can only use the exact historical terms.
+            remote[key] = local[key].Value;
+            local[key].Value = plan.Writes[archive];
+            Assert.Throws<InvalidOperationException>(() => Resources.PlanPublish(local, remote));
+            remote[archive] = plan.Writes[archive].DeepClone();
+            var rollback = Resources.PlanPublish(local, remote);
+            Assert.That(rollback.Writes.Keys, Is.EquivalentTo(new[] { key, "archive_wins_v" + (version + 1) }));
+            local[key].Value["CoinsPerPickup"] = local[key].Value.Value<int>("CoinsPerPickup") + 1;
+            Assert.Throws<InvalidOperationException>(() => Resources.PlanPublish(local, remote));
         }
 
         [Test]
@@ -75,7 +86,9 @@ namespace Golfie.Tests
             var unbound = EconomyTemplates.Compare(entries, schemas, new[] { key });
             Assert.That(unbound.Unbound[key], Is.EqualTo("registered-id"));
             entries[0]["schemaId"] = unbound.Unbound[key];
-            EconomyTemplates.Compare(entries, schemas, new[] { key }).RequireMatch();
+            var verified = EconomyTemplates.Compare(entries, schemas, new[] { key });
+            verified.RequireMatch();
+            Assert.That(verified.Bindings[key], Is.EqualTo("registered-id"));
             schemas[0]["value"]["title"] = "Unexpected change";
             Assert.Throws<InvalidOperationException>(() =>
                 EconomyTemplates.Compare(entries, schemas, new[] { key }).RequireMatch());

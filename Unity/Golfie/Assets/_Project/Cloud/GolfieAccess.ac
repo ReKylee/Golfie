@@ -70,6 +70,26 @@
       "Principal": "Player",
       "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/NotifyGooglePurchaseReview",
       "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerHandleGoogleCancellation",
+      "Action": [
+        "*"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/HandleGoogleCancellation",
+      "Version": "1.0.0"
+    },
+    {
+      "Sid": "DenyPlayerNotifyAssignmentChanged",
+      "Action": [
+        "*"
+      ],
+      "Effect": "Deny",
+      "Principal": "Player",
+      "Resource": "urn:ugs:cloud-code:/v1/projects/*/modules/GolfieEconomy/NotifyAssignmentChanged",
+      "Version": "1.0.0"
     }
   ]
 }

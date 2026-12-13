@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Golfie.Contracts;
-using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
 using Unity.Services.Core.Editor.Environments;
 using UnityEditor;
@@ -17,8 +16,6 @@ namespace Golfie.Editor.Economy
 {
     internal sealed partial class EconomyConfigWindow : EditorWindow
     {
-        private enum Workspace { Overview, Economy, Courses, Shop, Abilities, Events, Advertising, Insights, Schemas, Deployment, Development }
-
         private Dictionary<string, RemoteConfigSource> _entries;
         private string[] _resourceKeys = Array.Empty<string>();
         private string[] _choices = Array.Empty<string>();
@@ -38,14 +35,6 @@ namespace Golfie.Editor.Economy
         private EconomyResources.Target _target;
         private CancellationTokenSource _operation;
         private static GUIStyle _heading;
-
-        // The holder lets Odin replace a top-level array when its length changes.
-        internal sealed class EditableValue
-        {
-            internal EconomyConfigWindow Owner;
-            [ShowInInspector, HideLabel, HideReferenceObjectPicker]
-            public object Value;
-        }
 
         [MenuItem("Services/Golfie")]
         private static void Open() => GetWindow<EconomyConfigWindow>("Golfie");
@@ -72,9 +61,10 @@ namespace Golfie.Editor.Economy
         private void Reload()
         {
             _entries = EconomyResources.ReadAll();
-            _resourceKeys = _entries.Keys.OrderBy(ResourceTitle, StringComparer.Ordinal).ToArray();
+            _resourceKeys = _entries.Keys.OrderBy(key => _entries[key].Title, StringComparer.Ordinal).ToArray();
             _bundled = null;
             _schemaReport = null;
+            InvalidatePublication();
             ClearPreview();
             RefreshEvents();
             Show(_workspace);
@@ -119,7 +109,9 @@ namespace Golfie.Editor.Economy
         {
             if (_environment != null) _environment.text = EnvironmentName;
             _schemaReport = null;
+            InvalidatePublication();
             ClearPreview();
+            if (_workspace == Workspace.Overview && _entries != null) RefreshOverview();
             Repaint();
         }
 
@@ -144,16 +136,20 @@ namespace Golfie.Editor.Economy
                 if (!EditorUtility.DisplayDialog("Unsaved edits", "Discard unsaved edits before switching workspaces?", "Discard", "Keep editing")) return;
                 DiscardChanges();
             }
-            if (page != _workspace) ClearPreview();
+            if (page != _workspace)
+            {
+                if (_workspace == Workspace.Events) FinishVariant();
+                ClearPreview();
+            }
             if (page is Workspace.Economy or Workspace.Courses or Workspace.Shop or Workspace.Abilities or Workspace.Advertising)
             {
-                string[] keys = _resourceKeys.Where(key => Group(key) == page).ToArray();
+                string[] keys = _resourceKeys.Where(key => AuthoringDomain.For(key).Page == page).ToArray();
                 if (keys.Length == 0) throw new InvalidOperationException("No local resources in " + page + ".");
                 string key = keys.Contains(_selected) ? _selected : keys[0];
                 if (_selected != key || !hasUnsavedChanges) Select(key);
                 if (_selected != key) return;
                 _choices = keys;
-                _labels = keys.Select(candidate => new GUIContent(ResourceTitle(candidate), candidate)).ToArray();
+                _labels = keys.Select(candidate => new GUIContent(_entries[candidate].Title, candidate)).ToArray();
             }
             if (page == Workspace.Overview && _bundled == null && !EditorApplication.isPlayingOrWillChangePlaymode)
                 _bundled = EconomyResources.ReadBundledDefinition()?.Version;
@@ -176,7 +172,7 @@ namespace Golfie.Editor.Economy
         {
             if (hasUnsavedChanges && !EditorUtility.DisplayDialog("Unsaved resource", "Discard this resource's unsaved edits?", "Discard", "Keep editing")) return;
             var entry = EconomyResources.Require(_entries, key);
-            var draft = new EditableValue { Owner = this, Value = EconomyResources.ReadValue(entry) };
+            var draft = new EditableValue { References = _references, Value = EconomyResources.ReadValue(entry) };
             var tree = PropertyTree.Create(draft, SerializationBackend.None);
             _tree?.Dispose();
             _selected = key;
@@ -207,6 +203,10 @@ namespace Golfie.Editor.Economy
                         case Workspace.Development:
                             using (Page(body, "Development"))
                             {
+                                EditorGUILayout.LabelField(EnvironmentName, EditorStyles.boldLabel);
+                                if (GUILayout.Button("Purchase review logs · 7 days", GUILayout.Width(220)))
+                                    OpenDashboard("cloud-code/logs?duration=PT7D&query=body+%7E%3D+%22requires+operator+review%22");
+                                GUILayout.Space(12);
                                 ServiceDiagnostics.Draw(action => RunAsync(_ => action()));
                                 EditorGUILayout.EndScrollView();
                             }
@@ -233,7 +233,7 @@ namespace Golfie.Editor.Economy
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    GUILayout.Label(ResourceTitle(_selected), _heading, GUILayout.Height(24));
+                    GUILayout.Label(_entries[_selected].Title, _heading, GUILayout.Height(24));
                     GUILayout.FlexibleSpace();
                     GUILayout.Label("Version", GUILayout.Width(48));
                     EditorGUI.BeginChangeCheck();
@@ -302,7 +302,7 @@ namespace Golfie.Editor.Economy
                 _version = checked(_version + 1);
                 Changed();
             }));
-            if (_draft.Value is AbilityDefinition or CourseCatalogDefinition or ShopCatalogDefinition)
+            if (AuthoringDomain.For(_selected).CanCreate)
                 menu.AddItem(new GUIContent("Create new domain from edited ID"), false, () => Run(CreateDomain));
             if (hasUnsavedChanges) menu.AddItem(new GUIContent("Discard edits"), false, DiscardChanges);
             menu.AddSeparator("");
@@ -346,7 +346,8 @@ namespace Golfie.Editor.Economy
             var entry = _entries[_selected];
             var payload = EconomyResources.Payload(_draft.Value, _version,
                 entry.Value.Value<long?>("EndsAt"));
-            if (payload["Id"] != null && EconomyResources.DomainKey(_draft.Value) != entry.Key)
+            var domain = AuthoringDomain.For(entry.Key);
+            if (domain.CanCreate && domain.Key(payload) != entry.Key)
                 throw new InvalidOperationException("Use Create new domain from edited ID to save a separate catalog or ability.");
             EconomyResources.Write(entry, payload);
             AssetDatabase.ImportAsset(entry.Path, ImportAssetOptions.ForceSynchronousImport);
@@ -359,7 +360,7 @@ namespace Golfie.Editor.Economy
         {
             if (_operation != null) throw new InvalidOperationException("Wait for the current resource operation before discarding edits.");
             hasUnsavedChanges = false;
-            if (_workspace == Workspace.Events) Run(() => RefreshEvents());
+            if (_workspace == Workspace.Events) Run(() => SelectEvent(_eventIndex));
             else Run(() => Select(_selected));
             base.DiscardChanges();
         }
@@ -375,6 +376,7 @@ namespace Golfie.Editor.Economy
             _publish = null;
             _verifyPublication = false;
             _pull = null;
+            _historyKeys = _historyLabels = _reviewChanges = null;
             _previewTree?.Dispose();
             _previewTree = null;
         }

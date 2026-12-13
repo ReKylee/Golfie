@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Golfie.Contracts;
 using Golfie.Economy;
 using Golfie.Save;
 using UnityEditor.AddressableAssets;
-using UnityEditor.AddressableAssets.Settings;
 using UnityEngine;
 using UnityEditor;
 using Newtonsoft.Json.Linq;
@@ -23,48 +21,18 @@ namespace Golfie.Editor.Economy
         private readonly Dictionary<string, string> _itemSources = new(StringComparer.Ordinal);
         private readonly EconomyPreview _insights = new();
         private Dictionary<string, Item> _assets;
-        private Dictionary<string, AddressableAssetEntry> _addressableEntries;
-        private ReferenceChoices _itemChoices, _grantChoices;
+        private readonly EconomyReferences _references = new();
 
-        internal readonly struct ReferenceChoices
-        {
-            internal readonly string[] Keys;
-            internal readonly GUIContent[] Labels;
-            internal ReferenceChoices(string[] keys, GUIContent[] labels) { Keys = keys; Labels = labels; }
-        }
+        private string GrantsFor(string sku) =>
+            sku != null && _grantDescriptions.TryGetValue(sku, out string value) ? value : "Missing item definition";
 
-        private static Workspace Group(string key)
-        {
-            Type type = Domains.TypeOf(key);
-            if (type == typeof(ShopCatalogDefinition)) return Workspace.Shop;
-            if (type == typeof(AbilityDefinition)) return Workspace.Abilities;
-            if (type == typeof(CourseCatalogDefinition)) return Workspace.Courses;
-            if (type == typeof(AdvertisingDefinition)) return Workspace.Advertising;
-            return Workspace.Economy;
-        }
-
-        private static string ResourceTitle(string key)
-        {
-            string name = key.Substring("golfie_".Length).Replace('_', ' ');
-            if (name.StartsWith("courses ", StringComparison.Ordinal)) name = name.Substring(8) + " courses";
-            if (name.StartsWith("shop ", StringComparison.Ordinal)) name = name.Substring(5);
-            if (name.StartsWith("ability ", StringComparison.Ordinal)) name = name.Substring(8);
-            return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(name);
-        }
-
-        internal ReferenceChoices Items => _itemChoices;
-        internal ReferenceChoices GrantTargets => _grantChoices;
-        internal IReadOnlyDictionary<string, AddressableAssetEntry> AddressableEntries =>
-            _addressableEntries ??= EconomyResources.AddressableKeys(AddressableAssetSettingsDefaultObject.Settings);
-        internal string GrantsFor(string sku) => sku != null && _grantDescriptions.TryGetValue(sku, out string value) ? value : "Missing item definition";
-
-        internal Item NativeItem(string sku)
+        private Item NativeItem(string sku)
         {
             _assets ??= EconomyResources.NativeItems();
             return sku != null && _assets.TryGetValue(sku, out var found) ? found : null;
         }
 
-        internal UnityEngine.Object PreviewFor(string sku)
+        private UnityEngine.Object PreviewFor(string sku)
         {
             var item = NativeItem(sku);
             if (item && item.Preview) return item.Preview;
@@ -74,28 +42,24 @@ namespace Golfie.Editor.Economy
         private void OnProjectChange()
         {
             _assets = null;
-            _addressableEntries = null;
+            _references.InvalidateAddresses();
             Run(RefreshDesignPreview);
             Repaint();
         }
 
         private void RefreshDesignPreview()
         {
+            if (_eventDraft?.Value is ShopCatalogDefinition variant)
+            {
+                RefreshCatalogReferences(variant, _editingDomain, Campaign.Overrides(_event.Variants[_variantIndex]));
+                return;
+            }
             if (_draft == null) return;
             _insights.Refresh(_draft.Value);
             _grantDescriptions.Clear();
             _contentIssues.Clear();
-            _itemsBySku.Clear();
-            _itemSources.Clear();
             if (_draft.Value is not ShopCatalogDefinition selected) return;
-            Include(selected, _selected);
-            foreach (string key in _resourceKeys)
-                if (key != _selected && Domains.TypeOf(key) == typeof(ShopCatalogDefinition) &&
-                    _entries.TryGetValue(key, out var entry))
-                {
-                    var catalog = (ShopCatalogDefinition)EconomyResources.ReadValue(entry);
-                    if (catalog.Id != selected.Id) Include(catalog, key);
-                }
+            RefreshCatalogReferences(selected, _selected);
             var settings = AddressableAssetSettingsDefaultObject.Settings;
             foreach (string sku in _itemsBySku.Keys)
             {
@@ -112,8 +76,26 @@ namespace Golfie.Editor.Economy
                     else if (_contentIssues.TryGetValue(target, out string issue))
                         _contentIssues.TryAdd(item.USku, "Grant " + target + ": " + issue);
                 }
+            foreach (var item in _itemsBySku.Values)
+                _grantDescriptions[item.USku] = string.Join(" + ", (item.Grants ?? Array.Empty<GrantDefinition>())
+                    .Select(grant => grant.Amount.ToString("N0") + " " + GrantName(grant.Key, grantTargets)));
+            RebuildCatalogCards();
+        }
+
+        private void RefreshCatalogReferences(ShopCatalogDefinition selected, string selectedKey, JObject variant = null)
+        {
+            _itemsBySku.Clear();
+            _itemSources.Clear();
+            Include(selected, selectedKey);
+            foreach (string key in _resourceKeys)
+                if (key != selectedKey && Domains.TypeOf(key) == typeof(ShopCatalogDefinition) &&
+                    _entries.TryGetValue(key, out var entry))
+                {
+                    var catalog = (ShopCatalogDefinition)Domains.Read(key, (JObject)variant?[key] ?? entry.Value);
+                    if (catalog.Id != selected.Id) Include(catalog, key);
+                }
             string[] keys = _itemsBySku.Keys.OrderBy(key => key, StringComparer.Ordinal).ToArray();
-            _itemChoices = new ReferenceChoices(keys, keys.Select(key => new GUIContent(NativeItem(key)?.DisplayName ?? key, key)).ToArray());
+            _references.Items = new ReferenceChoices(keys, keys.Select(key => new GUIContent(NativeItem(key)?.DisplayName ?? key, key)).ToArray());
             var grantKeys = new string[keys.Length + 2];
             var grantLabels = new GUIContent[grantKeys.Length];
             grantKeys[0] = SaveKeys.Coins.Name;
@@ -123,13 +105,9 @@ namespace Golfie.Editor.Economy
             for (int i = 0; i < keys.Length; i++)
             {
                 grantKeys[i + 2] = SaveKeys.ItemCount(keys[i]).Name;
-                grantLabels[i + 2] = new GUIContent("Items/" + _itemChoices.Labels[i].text, keys[i] + "\n" + grantKeys[i + 2]);
+                grantLabels[i + 2] = new GUIContent("Items/" + _references.Items.Labels[i].text, keys[i] + "\n" + grantKeys[i + 2]);
             }
-            _grantChoices = new ReferenceChoices(grantKeys, grantLabels);
-            foreach (var item in _itemsBySku.Values)
-                _grantDescriptions[item.USku] = string.Join(" + ", (item.Grants ?? Array.Empty<GrantDefinition>())
-                    .Select(grant => grant.Amount.ToString("N0") + " " + GrantName(grant.Key, grantTargets)));
-            RebuildCatalogCards();
+            _references.GrantTargets = new ReferenceChoices(grantKeys, grantLabels);
 
             void Include(ShopCatalogDefinition catalog, string source)
             {
@@ -149,7 +127,7 @@ namespace Golfie.Editor.Economy
         }
 
         private readonly EconomyPreview _baseline = new(), _experiment = new();
-        private string[] _insightLabels;
+        private string[] _insightLabels, _experimentLabels;
         private readonly List<(string Label, JObject Value)> _experiments = new();
         private int _insightIndex, _experimentIndex;
         private object _baselineValue, _experimentValue;
@@ -157,7 +135,7 @@ namespace Golfie.Editor.Economy
 
         private void RefreshComparison()
         {
-            _insightLabels = _resourceKeys.Select(ResourceTitle).ToArray();
+            _insightLabels = _resourceKeys.Select(key => _entries[key].Title).ToArray();
             _insightIndex = Math.Clamp(_insightIndex, 0, _resourceKeys.Length - 1);
             string key = _resourceKeys[_insightIndex];
             _experiments.Clear();
@@ -168,8 +146,9 @@ namespace Golfie.Editor.Economy
                 _experiments.Add(("Unsaved edits", EconomyResources.Payload(_draft.Value, _version)));
             foreach (var campaign in _events)
                 for (int i = 0; i < campaign.Variants.Count; i++)
-                    if (Overrides(campaign.Variants[i])[key] is JObject candidate)
+                    if (Campaign.Overrides(campaign.Variants[i])[key] is JObject candidate)
                         _experiments.Add((campaign.Name + " / Variant " + (i + 1), candidate));
+            _experimentLabels = _experiments.Select(item => item.Label).ToArray();
             _experimentIndex = 0;
             if (_experiments.Count > 0) RefreshExperiment();
         }
@@ -180,25 +159,7 @@ namespace Golfie.Editor.Economy
             var changed = _experiments[_experimentIndex].Value;
             _experimentValue = Domains.Read(key, changed);
             _experiment.Refresh(_experimentValue);
-            var current = _entries[key].Value;
-            var differences = new List<string>();
-            Compare(current, changed, "");
-            _differences = differences.ToArray();
-
-            void Compare(JToken before, JToken after, string path)
-            {
-                if (before is JObject left && after is JObject right)
-                {
-                    foreach (var pair in left) Compare(pair.Value, right[pair.Key], path.Length == 0 ? pair.Key : path + "." + pair.Key);
-                }
-                else if (before is JArray first && after is JArray second)
-                {
-                    for (int i = 0; i < Math.Max(first.Count, second.Count); i++)
-                        Compare(i < first.Count ? first[i] : null, i < second.Count ? second[i] : null, path + "[" + i + "]");
-                }
-                else if (!JToken.DeepEquals(before, after))
-                    differences.Add(path + "    " + (before == null ? "Added" : after == null ? "Removed" : before + " → " + after));
-            }
+            _differences = EconomyResources.Differences(_entries[key].Value, changed);
         }
 
         private void DrawComparison(Rect bounds)
@@ -217,7 +178,7 @@ namespace Golfie.Editor.Economy
                 EditorGUILayout.EndScrollView();
                 return;
             }
-            int experiment = EditorGUILayout.Popup("Candidate", _experimentIndex, _experiments.Select(item => item.Label).ToArray());
+            int experiment = EditorGUILayout.Popup("Candidate", _experimentIndex, _experimentLabels);
             if (experiment != _experimentIndex)
             {
                 _experimentIndex = experiment;

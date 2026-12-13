@@ -94,15 +94,10 @@ namespace Golfie.Editor.Economy
 
             internal PublicationContent() => _addresses = AddressableKeys(_settings);
 
-            internal void Validate(EconomyDefinition definition, IReadOnlyDictionary<string, string> inventory)
+            internal void Validate(EconomyDefinition definition)
             {
                 var failures = new List<string>();
-                foreach (var (offer, _) in definition.Offers.Values)
-                {
-                    Check(offer.USku);
-                    foreach (var grant in definition.Items[offer.USku].Grants)
-                        if (inventory.TryGetValue(grant.Key, out string sku)) Check(sku);
-                }
+                foreach (string sku in definition.ShopContent) Check(sku);
                 foreach (var catalog in definition.CourseCatalogs)
                 {
                     if (!_checkedMaps.Add((catalog.MapPrefabAddress, catalog.Courses.Length))) continue;

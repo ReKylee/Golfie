@@ -14,7 +14,12 @@ namespace Golfie.Editor.Economy
 {
     public static partial class EconomyResources
     {
-        public const string Root = "Assets/_Project/Cloud/Economy";
+        private const string DataFolder = "Assets/_Project/Data";
+        private const string RemoteConfigFolder = DataFolder + "/RemoteConfig";
+        private const string ItemFolder = DataFolder + "/Items";
+        private const string ListingFolder = DataFolder + "/IAP";
+        internal const string EventFolder = DataFolder + "/Events";
+        internal const string LeaderboardFolder = "Assets/_Project/Cloud/Leaderboards";
         private const string BootstrapPath = "Assets/_Project/Scenes/Bootstrap.unity";
 
         public static EconomyDefinition LoadDefinition() => Resolve(ReadAll());
@@ -89,10 +94,13 @@ namespace Golfie.Editor.Economy
             }
         }
 
+        internal static IEnumerable<string> RemoteConfigFiles() =>
+            Directory.EnumerateFiles(RemoteConfigFolder, "*.rc", SearchOption.AllDirectories);
+
         internal static Dictionary<string, RemoteConfigSource> ReadAll()
         {
             var entries = new Dictionary<string, RemoteConfigSource>(StringComparer.Ordinal);
-            foreach (string path in Directory.EnumerateFiles(Root, "*.rc", SearchOption.AllDirectories))
+            foreach (string path in RemoteConfigFiles())
             {
                 var entry = ReadFile(path.Replace('\\', '/'));
                 string expected = ResourcePath(entry.Key);
@@ -106,7 +114,7 @@ namespace Golfie.Editor.Economy
         private static string ResourcePath(string key)
         {
             if (!Domains.IsActive(key)) throw new ArgumentException("Expected an active Remote Config key: " + key);
-            return Root + "/" + AuthoringDomain.For(key).Folder + key + ".rc";
+            return RemoteConfigFolder + "/" + key + ".rc";
         }
 
         internal static RemoteConfigSource Require(IReadOnlyDictionary<string, RemoteConfigSource> entries, string key) =>

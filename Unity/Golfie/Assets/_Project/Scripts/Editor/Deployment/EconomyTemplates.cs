@@ -129,7 +129,7 @@ namespace Golfie.Editor.Economy
             var comparison = new Comparison(entries);
             var templates = new EconomySchema();
 
-            var keys = resourceKeys ?? Directory.EnumerateFiles(EconomyResources.Root, "*.rc", SearchOption.AllDirectories)
+            var keys = resourceKeys ?? EconomyResources.RemoteConfigFiles()
                 .Select(Path.GetFileNameWithoutExtension).Concat(comparison.Published.Keys.Where(key =>
                 key.StartsWith("archive_", StringComparison.Ordinal) || Domains.IsActive(key)));
             foreach (string key in keys.Distinct().OrderBy(key => key, StringComparer.Ordinal))

@@ -12,10 +12,9 @@ namespace Golfie.Editor.Economy
 {
     internal sealed class Campaign
     {
-        internal const string Folder = "Assets/_Project/Cloud/Events";
         internal string Name, Source;
         internal JObject Rule;
-        internal string Path => Folder + "/" + Name + ".ugo";
+        internal string Path => EconomyResources.EventFolder + "/" + Name + ".ugo";
         internal JArray Variants => (JArray)Rule["Variants"];
         internal DateTimeOffset Start, End;
         internal string Period;

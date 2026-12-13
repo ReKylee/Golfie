@@ -50,8 +50,8 @@ namespace Golfie.Editor.Economy
 
         private void RefreshEvents()
         {
-            _events = Directory.Exists(Campaign.Folder)
-                ? Directory.EnumerateFiles(Campaign.Folder, "*.ugo").OrderBy(path => path).Select(Campaign.Load).ToArray()
+            _events = Directory.Exists(EconomyResources.EventFolder)
+                ? Directory.EnumerateFiles(EconomyResources.EventFolder, "*.ugo").OrderBy(path => path).Select(Campaign.Load).ToArray()
                 : Array.Empty<Campaign>();
             RefreshEventLabels();
             SelectEvent(Math.Clamp(_eventIndex, 0, _events.Length));

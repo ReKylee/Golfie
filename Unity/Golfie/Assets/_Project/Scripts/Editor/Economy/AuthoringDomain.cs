@@ -15,14 +15,12 @@ namespace Golfie.Editor.Economy
     internal readonly struct AuthoringDomain
     {
         internal readonly Workspace Page;
-        internal readonly string Folder;
         private readonly string _prefix;
         internal bool CanCreate => _prefix != null;
 
-        private AuthoringDomain(Workspace page, string folder = "", string prefix = null)
+        private AuthoringDomain(Workspace page, string prefix = null)
         {
             Page = page;
-            Folder = folder;
             _prefix = prefix;
         }
 
@@ -30,9 +28,9 @@ namespace Golfie.Editor.Economy
 
         internal static AuthoringDomain For(Type type)
         {
-            if (type == typeof(ShopCatalogDefinition)) return new(Workspace.Shop, "ShopCatalogs/", "shop_");
-            if (type == typeof(CourseCatalogDefinition)) return new(Workspace.Courses, "Courses/", "courses_");
-            if (type == typeof(AbilityDefinition)) return new(Workspace.Abilities, "Abilities/", "ability_");
+            if (type == typeof(ShopCatalogDefinition)) return new(Workspace.Shop, "shop_");
+            if (type == typeof(CourseCatalogDefinition)) return new(Workspace.Courses, "courses_");
+            if (type == typeof(AbilityDefinition)) return new(Workspace.Abilities, "ability_");
             return new(type == typeof(AdvertisingDefinition) ? Workspace.Advertising : Workspace.Economy);
         }
 
@@ -42,6 +40,8 @@ namespace Golfie.Editor.Economy
 
         internal static string Title(string key)
         {
+            if (key == Domains.ActivePrefix + "progression") return "Progression and XP tiers";
+            if (key == Domains.ActivePrefix + "wins") return "Win rewards and sticker album";
             var domain = For(key);
             string name = key.Substring(Domains.ActivePrefix.Length + (domain._prefix?.Length ?? 0)).Replace('_', ' ');
             if (domain.Page == Workspace.Courses) name += " courses";

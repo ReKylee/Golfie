@@ -125,7 +125,7 @@ namespace Golfie.Economy.Tests
             var items = assigned.Items;
             var expected = assigned.Offers.Values.Select(entry => entry.Offer).Where(offer => offer.Kind == PurchaseKind.Iap);
             var definitions = new List<ProductDefinition>();
-            foreach (string path in Directory.EnumerateFiles("Assets/_Project/Data/Shop/Listings", "*.ucat", SearchOption.AllDirectories))
+            foreach (string path in Directory.EnumerateFiles("Assets/_Project/Data/IAP", "*.ucat", SearchOption.AllDirectories))
             {
                 var listing = ReadListing(path);
                 var errors = listing.Validate().Where(s => s.Level == SeverityLevel.Error).Select(s => s.Detail);

@@ -20,6 +20,9 @@ namespace Golfie.UI.Tests
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/SettingsPopup.prefab");
             Assert.That(prefab, Is.Not.Null);
+            AssertRequiredReferences(prefab.GetComponentInChildren<SettingsPages>(true));
+            foreach (var fader in prefab.GetComponentsInChildren<VolumeSlider>(true))
+                AssertRequiredReferences(fader);
 
             var account = prefab.GetComponentInChildren<AccountSettings>(true);
             var privacy = prefab.GetComponentInChildren<PrivacySettings>(true);

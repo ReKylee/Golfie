@@ -9,6 +9,8 @@ namespace Golfie.Services
     public interface IAnalyticsService
     {
         bool Available { get; }
+        bool CanOptIn { get; }
+        bool CanWithdraw { get; }
         bool Enabled { get; }
         string PrivacyUrl { get; }
         void SetEnabled(bool enabled);
@@ -32,5 +34,6 @@ namespace Golfie.Services
         void RecordOfflineClaimsBlocked(OfflinePermit permit);
         void RecordPurchase(PurchaseResult grant);
         void RecordAd(AdPlacement placement);
+        void RecordAdReward(AdPlacement placement, AdReceipt receipt);
     }
 }

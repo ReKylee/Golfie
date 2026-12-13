@@ -37,6 +37,25 @@ namespace Golfie.Save.Tests
         }
 
         [Test]
+        public void AdSettlementRetiresOnlyResolvedTicketsWithTheCommittedCheckpoint()
+        {
+            var save = new PlayerSave
+            {
+                AdTickets = new() { [AdPlacement.Win] = "paid", [AdPlacement.Gift] = "expired", [AdPlacement.Shop] = "pending" }
+            };
+            var next = save.Candidate();
+            next.AcceptSession(new SessionInfo
+            {
+                RevisionAtOpen = 8, Progress = new() { [SaveKeys.Coins.Name] = 100 },
+                AdReceipts = new() { [AdPlacement.Win] = new AdReceipt { Revision = 7 }, [AdPlacement.Gift] = default }
+            });
+            Assert.That(save.AdTickets, Has.Count.EqualTo(3));
+            Assert.That(next.AdTickets.Keys, Is.EquivalentTo(new[] { AdPlacement.Shop }));
+            Assert.That(next.Session.AdReceipts, Is.Null);
+            Assert.That(next.Values[SaveKeys.Coins.Name], Is.EqualTo(100));
+        }
+
+        [Test]
         public void ReplayedReceiptRemovesOnlyTheSentPrefixAndKeepsNewerBalances()
         {
             var first = Claim(0);

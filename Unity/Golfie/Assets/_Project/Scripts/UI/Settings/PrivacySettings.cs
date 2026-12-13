@@ -4,6 +4,7 @@ using Golfie.Services;
 using Sirenix.OdinInspector;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Golfie.UI
 {
@@ -12,10 +13,10 @@ namespace Golfie.UI
     /// </summary>
     public sealed class PrivacySettings : MonoBehaviour
     {
-        [SerializeField, Required] private TMP_Text consent, privacyMessage, requestLabel;
-        [SerializeField, Required] private UnityEngine.UI.Button allow, off, request;
-        [SerializeField, Required] private TMP_Text adConsentLabel, doNotSellLabel, adMessage;
-        [SerializeField, Required] private UnityEngine.UI.Button adConsent, adPrivacy, doNotSell;
+        [SerializeField, Required] private TMP_Text privacyMessage, adMessage;
+        [SerializeField, Required] private Toggle analytics, doNotSell;
+        [SerializeField, Required] private UnityEngine.UI.Button request, adPrivacy;
+        [SerializeField, Required] private GameObject deletionConfirmation;
 
         private IAccountService _account;
         private IAnalyticsService _analytics;
@@ -24,16 +25,14 @@ namespace Golfie.UI
         private void Awake()
         {
             privacyMessage.richText = false;
-            allow.onClick.AddListener(AllowAnalytics);
-            off.onClick.AddListener(DisableAnalytics);
-            request.onClick.AddListener(RequestRemoval);
-            adConsent.onClick.AddListener(ToggleAds);
+            analytics.onValueChanged.AddListener(SetAnalytics);
             adPrivacy.onClick.AddListener(ReviewPrivacy);
-            doNotSell.onClick.AddListener(ToggleSharing);
+            doNotSell.onValueChanged.AddListener(SetSharing);
         }
 
         private void OnEnable()
         {
+            deletionConfirmation.SetActive(false);
             _account = ServiceProvider.Account;
             _analytics = ServiceProvider.Analytics;
             _ads = ServiceProvider.Ads;
@@ -51,36 +50,27 @@ namespace Golfie.UI
 
         private void OnDestroy()
         {
-            allow.onClick.RemoveListener(AllowAnalytics);
-            off.onClick.RemoveListener(DisableAnalytics);
-            request.onClick.RemoveListener(RequestRemoval);
-            adConsent.onClick.RemoveListener(ToggleAds);
+            analytics.onValueChanged.RemoveListener(SetAnalytics);
             adPrivacy.onClick.RemoveListener(ReviewPrivacy);
-            doNotSell.onClick.RemoveListener(ToggleSharing);
+            doNotSell.onValueChanged.RemoveListener(SetSharing);
         }
 
-        private bool OptedIn => _ads?.Privacy is AdPrivacy.Allowed or AdPrivacy.WaitingForConnection;
-        private void ToggleAds() => _ads.SetAdsAllowed(!OptedIn);
         private void ReviewPrivacy() => _ads.ReviewPrivacy();
-        private void ToggleSharing() => _ads.DoNotSell = !_ads.DoNotSell;
+        private void SetSharing(bool value) => _ads.DoNotSell = value;
 
         private void RefreshAds()
         {
             var state = _ads?.Privacy ?? AdPrivacy.Unavailable;
-            bool editable = state is AdPrivacy.Allowed or AdPrivacy.WaitingForConnection or
-                AdPrivacy.Off or AdPrivacy.Denied or AdPrivacy.Error;
-            adConsent.interactable = doNotSell.interactable = editable;
+            doNotSell.gameObject.SetActive(_ads?.CanChangeSharing == true);
             adPrivacy.gameObject.SetActive(_ads?.CanReviewPrivacy == true);
-            adConsentLabel.text = OptedIn ? "Turn ads off" : "Allow ads";
-            doNotSellLabel.text = _ads?.DoNotSell == false ? "Do not sell or share • Off" : "Do not sell or share • On";
+            doNotSell.SetIsOnWithoutNotify(_ads?.DoNotSell == true);
             adMessage.text = state switch
             {
-                AdPrivacy.Off => "Ads are off. Allow ads to check privacy choices with our ad partners.",
-                AdPrivacy.WaitingForConnection => "Reconnect to check ad privacy choices. Ads are off until then.",
+                AdPrivacy.Pending => "Golfie checks ad privacy when you return to the map online.",
                 AdPrivacy.Checking => "Checking ad privacy choices…",
-                AdPrivacy.Allowed => "Ads are on. Turn them off at any time without changing analytics.",
-                AdPrivacy.Denied => "Ads are off. Review your ad privacy options to change your choices.",
-                AdPrivacy.Error => "Could not check your privacy choices. Ads are off. Try again when connected.",
+                AdPrivacy.Allowed => "Ads help keep Golfie free. Your privacy choices affect which ads you see.",
+                AdPrivacy.Denied => "Golfie cannot request ads with your current privacy choices.",
+                AdPrivacy.Error => "Could not check your choices. Reopen ad privacy options when online.",
                 AdPrivacy.RestartRequired => "Restart Golfie to use ads with this player.",
                 AdPrivacy.Preview => "Preview ads do not request or grant rewards.",
                 _ => "Ads are unavailable for this player or build."
@@ -90,21 +80,24 @@ namespace Golfie.UI
         private void Refresh()
         {
             bool enabled = _analytics?.Enabled == true;
-            bool hasPlayer = !string.IsNullOrEmpty(_account?.PlayerId);
-            allow.interactable = _analytics?.Available == true && !enabled;
-            off.interactable = enabled;
-            request.interactable = _analytics?.Available == true;
-            consent.text = enabled ? "Analytics allowed" : "Analytics off";
-            requestLabel.text = "Delete analytics data";
-            privacyMessage.text = !hasPlayer
-                ? "Connect to manage analytics for your player."
-                : _analytics?.Available != true
-                    ? "Reconnect to change analytics or request removal of past analytics data."
-                    : "Turning analytics off stops future collection. You can also request removal of past analytics data.";
+            bool available = _analytics?.Available == true;
+            bool canOptIn = _analytics?.CanOptIn == true;
+            bool canWithdraw = _analytics?.CanWithdraw == true;
+            analytics.SetIsOnWithoutNotify(enabled || canWithdraw);
+            analytics.interactable = canWithdraw || available && canOptIn;
+            request.interactable = available;
+            if (!available) deletionConfirmation.SetActive(false);
+            if (!canOptIn)
+                privacyMessage.text = "Analytics stays off for this age group. You can still delete past data when connected.";
+            else if (!available)
+                privacyMessage.text = canWithdraw
+                    ? "Analytics will resume when you reconnect. You can turn it off now."
+                    : "Reconnect to allow analytics or delete past data.";
+            else
+                privacyMessage.text = enabled
+                    ? "Turning analytics off stops collection. You can also delete past analytics data."
+                    : "Share play, shop and reward activity with Unity Analytics to help improve Golfie.";
         }
-
-        private void AllowAnalytics() => SetAnalytics(true);
-        private void DisableAnalytics() => SetAnalytics(false);
 
         private void SetAnalytics(bool enabled)
         {
@@ -116,18 +109,20 @@ namespace Golfie.UI
             }
             catch (Exception)
             {
+                Refresh();
                 privacyMessage.text = "Could not change this setting. Check your connection and try again.";
             }
         }
 
         public void RequestRemoval()
         {
+            deletionConfirmation.SetActive(false);
             if (_analytics?.Available != true) return;
             try
             {
                 _analytics.RequestDataDeletion();
                 Refresh();
-                privacyMessage.text = "Analytics data deletion requested. Analytics is off. Your game progress is unchanged.";
+                privacyMessage.text = "Analytics deletion requested. Your progress is unchanged.";
             }
             catch (Exception)
             {

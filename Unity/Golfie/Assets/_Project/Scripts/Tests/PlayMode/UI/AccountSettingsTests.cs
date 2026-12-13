@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using System.Threading.Tasks;
 using Golfie.Services;
@@ -22,7 +21,7 @@ namespace Golfie.UI.Tests
         private IAccountService _previousAccount;
         private TMP_Text _identity, _playerId, _status;
         private TMP_InputField _username;
-        private Button _connect, _restore, _rename;
+        private Button _connect, _restore, _rename, _manage;
 
         [SetUp]
         public void OpenSettings()
@@ -31,40 +30,22 @@ namespace Golfie.UI.Tests
             _account = new FakeAccount();
             ServiceProvider.Account = _account;
 
-            _root = new GameObject("AccountSettingsTest", typeof(RectTransform));
-            _root.SetActive(false);
-            var view = _root.AddComponent<AccountSettings>();
-            var accountPage = Child("Account");
-            var privacyPage = Child("Privacy");
-            _identity = Text("Identity");
-            _playerId = Text("PlayerId");
-            _status = Text("Status");
-            _connect = Control<Button>("Connect");
-            _restore = Control<Button>("Restore");
-            _rename = Control<Button>("Rename");
-            _username = Control<TMP_InputField>("Username");
-            var nameText = Text("NameText");
-            nameText.transform.SetParent(_username.transform, false);
-            _username.textComponent = nameText;
-            _username.textViewport = (RectTransform)_username.transform;
-
-            using var serialized = new SerializedObject(view);
-            Set("settingsPanel", _root.transform);
-            Set("accountPage", accountPage);
-            Set("privacyPage", privacyPage);
-            Set("identity", _identity);
-            Set("playerId", _playerId);
-            Set("status", _status);
-            Set("username", _username);
-            Set("connectLabel", Text("ConnectLabel"));
-            Set("connect", _connect);
-            Set("restore", _restore);
-            Set("rename", _rename);
-            Set("copyId", Control<Button>("CopyId"));
-            serialized.ApplyModifiedPropertiesWithoutUndo();
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/SettingsPopup.prefab");
+            var view = Object.Instantiate(prefab.GetComponentInChildren<AccountSettings>(true));
+            _root = view.gameObject;
+            using var account = new SerializedObject(view);
+            _identity = (TMP_Text)Reference("identity");
+            _playerId = (TMP_Text)Reference("playerId");
+            _status = (TMP_Text)Reference("status");
+            _connect = (Button)Reference("connect");
+            _restore = (Button)Reference("restore");
+            _manage = (Button)Reference("manage");
+            using var field = new SerializedObject(Reference("nameField"));
+            _username = (TMP_InputField)field.FindProperty("input").objectReferenceValue;
+            _rename = (Button)field.FindProperty("save").objectReferenceValue;
             _root.SetActive(true);
 
-            void Set(string property, Object value) => serialized.FindProperty(property).objectReferenceValue = value;
+            Object Reference(string property) => account.FindProperty(property).objectReferenceValue;
         }
 
         [TearDown]
@@ -80,6 +61,7 @@ namespace Golfie.UI.Tests
             Assert.That(_identity.text, Is.EqualTo("Guest player"));
             Assert.That(_username.text, Is.EqualTo("Golfer#12345"));
             Assert.That(_connect.interactable, Is.True);
+            Assert.That(_manage.interactable, Is.False);
 
             _account.Username = "Birdie#67890";
             _account.IsLinked = true;
@@ -89,6 +71,7 @@ namespace Golfie.UI.Tests
             Assert.That(_playerId.text, Is.EqualTo("player-a"));
             Assert.That(_username.text, Is.EqualTo("Birdie#67890"));
             Assert.That(_connect.interactable, Is.False);
+            Assert.That(_manage.interactable, Is.True);
             Assert.That(_account.SyncCalls, Is.Zero);
 
             _root.SetActive(false);
@@ -98,8 +81,42 @@ namespace Golfie.UI.Tests
         }
 
         [Test]
+        public void FirstRestoreNeedsNoGuestWarning()
+        {
+            _account.IsSignedIn = false;
+            _account.PlayerId = null;
+            _account.Username = null;
+            _account.NotifyChanged();
+            _restore.onClick.Invoke();
+            Assert.That(_account.RestoreCalls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CachedIdentityCannotProveLinkStatusOrAuthorizeNameChanges()
+        {
+            _account.IsSignedIn = false;
+            _account.IsLinked = true;
+            _account.NotifyChanged();
+            Assert.That(_identity.text, Is.EqualTo("Playing offline"));
+            Assert.That(_playerId.text, Is.EqualTo(_account.PlayerId));
+            Assert.That(_connect.gameObject.activeSelf || _manage.gameObject.activeSelf, Is.False);
+            Assert.That(_username.interactable, Is.False);
+            _restore.onClick.Invoke();
+            Assert.That(_account.RestoreCalls, Is.Zero);
+            Assert.That(_status.text, Does.Contain("unlinked"));
+
+            _account.IsSignedIn = true;
+            _account.NotifyChanged();
+            Assert.That(_identity.text, Is.EqualTo("Account connected"));
+            Assert.That(_username.interactable && _manage.interactable, Is.True);
+            _restore.onClick.Invoke();
+            Assert.That(_account.RestoreCalls, Is.EqualTo(1));
+        }
+
+        [Test]
         public void LostCredentialOffersRestoreWithoutCreatingOrLinkingAGuest()
         {
+            _account.IsSignedIn = false;
             _account.RequiresSignIn = true;
             _account.NotifyChanged();
 
@@ -113,6 +130,8 @@ namespace Golfie.UI.Tests
         [Test]
         public void PendingProgressBlocksRestoreAndGuestRequiresASecondClick()
         {
+            _restore.onClick.Invoke();
+            Assert.That(_status.text, Does.Contain("guest"));
             _account.CanSwitchAccount = false;
             _restore.onClick.Invoke();
             _restore.onClick.Invoke();
@@ -197,22 +216,30 @@ namespace Golfie.UI.Tests
             Assert.That(_username.text, Is.EqualTo(original));
             Assert.That(_username.characterLimit, Is.EqualTo(50));
             _username.text = replacement;
-            _rename.onClick.Invoke();
+            _username.onSubmit.Invoke(_username.text);
 
             Assert.That(_account.RequestedName, Is.EqualTo(replacement));
             Assert.That(_username.text, Is.EqualTo(replacement + "#54321"));
             Assert.That(_username.characterLimit, Is.Zero);
         }
 
-        private RectTransform Child(string name)
+        [Test]
+        public void DraftSurvivesIdentityRefreshButNeverMovesToAnotherPlayer()
         {
-            var child = new GameObject(name, typeof(RectTransform));
-            child.transform.SetParent(_root.transform, false);
-            return (RectTransform)child.transform;
+            _restore.onClick.Invoke();
+            _username.onSelect.Invoke(_username.text);
+            _username.text = "Birdie";
+            _username.onDeselect.Invoke(_username.text);
+            _account.NotifyChanged();
+            Assert.That(_username.text, Is.EqualTo("Birdie"));
+            _restore.onClick.Invoke();
+            Assert.That(_account.RestoreCalls, Is.Zero, "Typing cancels the previous switch confirmation.");
+
+            _account.PlayerId = "player-b";
+            _account.Username = "Eagle#3210";
+            _account.NotifyChanged();
+            Assert.That(_username.text, Is.EqualTo("Eagle#3210"));
+            Assert.That(_rename.gameObject.activeSelf, Is.False);
         }
-
-        private T Control<T>(string name) where T : Component => Child(name).gameObject.AddComponent<T>();
-
-        private TMP_Text Text(string name) => Control<TextMeshProUGUI>(name);
     }
 }

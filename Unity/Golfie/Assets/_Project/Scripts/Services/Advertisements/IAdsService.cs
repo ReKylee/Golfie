@@ -17,7 +17,7 @@ namespace Golfie.Advertisements
 #endif
     }
 
-    public enum AdPrivacy { Unavailable, Off, WaitingForConnection, Checking, Allowed, Denied, Error, RestartRequired, Preview }
+    public enum AdPrivacy { Unavailable, Pending, Checking, Allowed, Denied, Error, RestartRequired, Preview }
 
     public interface IPlayerAds : IAdsService, IDisposable
     {
@@ -32,8 +32,8 @@ namespace Golfie.Advertisements
         event Action PrivacyChanged;
         AdPrivacy Privacy { get; }
         bool DoNotSell { get; set; }
+        bool CanChangeSharing { get; }
         bool CanReviewPrivacy { get; }
-        void SetAdsAllowed(bool allowed);
         void ReviewPrivacy();
     }
 

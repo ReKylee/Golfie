@@ -5,6 +5,7 @@ using NUnit.Framework;
 using Unity.Services.Analytics;
 using UnityEngine.Identifiers;
 using UnityEngine.UnityConsent;
+using PlayerPrefs = UnityEngine.PlayerPrefs;
 
 namespace Golfie.Services.Tests
 {
@@ -39,6 +40,25 @@ namespace Golfie.Services.Tests
 		}
 
 		[Test]
+		public void AdRewardReportsOnlyThePaidCurrencyAndOriginalAssignment()
+		{
+			var receipt = new AdReceipt
+			{
+				Revision = 43, AssignmentId = "ad-offer", ConfigAssignmentHash = "offer-hash",
+				Reward = new RewardDefinition { Coins = 12, Diamonds = 1 }
+			};
+			var action = new EconomyActionEvent(AdPlacement.Gift, receipt);
+			var strings = Field<Dictionary<string, string>>(action, "m_Strings");
+			var amounts = Field<Dictionary<string, long>>(action, "m_Integers");
+			Assert.That(strings["commandKind"], Is.EqualTo("AdRewardGift"));
+			Assert.That(strings["commandId"], Is.EqualTo("ad_43"));
+			Assert.That(strings["configAssignmentHash"], Is.EqualTo(receipt.ConfigAssignmentHash));
+			Assert.That(amounts["coinsDelta"], Is.EqualTo(12));
+			Assert.That(amounts["diamondsDelta"], Is.EqualTo(1));
+			Assert.That(amounts["xpEarned"], Is.Zero);
+		}
+
+		[Test]
 		public void LocalBeginAndAbandonAreDistinctActionsWithoutGrants()
 		{
 			var attempt = new AttemptData { Id = "local", CourseId = "core_01", AssignmentId = "permit-assignment" };
@@ -62,6 +82,34 @@ namespace Golfie.Services.Tests
 			Assert.That(Field<Dictionary<string, long>>(blocked, "m_Integers"), Is.Empty);
 		}
 
+		[Test]
+		public void WithdrawalBeforeAuthenticationClearsOnlyTheSavedPlayerChoice()
+		{
+			string environment = System.Guid.NewGuid().ToString("N");
+			string scope = $"Golfie.{UnityEngine.Application.cloudProjectId}.{environment}";
+			const string player = "offline-test";
+			var original = EndUserConsent.GetConsentState();
+			try
+			{
+				var settings = new SettingsService(environment) { ActivePlayer = player };
+				settings.SetAnalyticsConsent(player, true);
+				var analytics = new PlayerAnalytics(settings);
+				Assert.That(analytics.Enabled, Is.False);
+				Assert.That(analytics.CanWithdraw, Is.True);
+				analytics.SetEnabled(false);
+				Assert.That(analytics.CanWithdraw, Is.False);
+				Assert.That(settings.GetAnalyticsConsent(player), Is.False);
+				Assert.That(settings.ActivePlayer, Is.EqualTo(player));
+			}
+			finally
+			{
+				EndUserConsent.SetConsentState(original);
+				PlayerPrefs.DeleteKey($"{scope}.{player}.analytics");
+				PlayerPrefs.DeleteKey(scope);
+				PlayerPrefs.Save();
+			}
+		}
+
 		[TestCase(false)]
 		[TestCase(true)]
 		public void StoppingCollectionKeepsCanonicalPlayerId(bool suspend)
@@ -73,6 +121,7 @@ namespace Golfie.Services.Tests
 			{
 				ConsentState consent = originalConsent;
 				consent.AnalyticsIntent = ConsentStatus.Unspecified;
+				consent.AdsIntent = ConsentStatus.Unspecified;
 				EndUserConsent.SetConsentState(consent);
 				Identifiers.userId = playerId;
 				PlayerAnalytics analytics = new(new SettingsService("analytics-test"));
@@ -81,6 +130,7 @@ namespace Golfie.Services.Tests
 				else analytics.SetEnabled(false);
 
 				Assert.That(EndUserConsent.GetConsentState().AnalyticsIntent, Is.EqualTo(ConsentStatus.Denied));
+				Assert.That(EndUserConsent.GetConsentState().AdsIntent, Is.EqualTo(ConsentStatus.Unspecified));
 				Assert.That(Identifiers.userId, Is.EqualTo(playerId),
 							"Stopping collection must retain the identity used when this player returns.");
 			}

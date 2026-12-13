@@ -14,32 +14,41 @@ namespace Golfie.UI
 	{
 		[SerializeField] private float pressedScale = 0.9f;
 		private MotionHandle _motion;
-
+		private int? _pointer;
 		private Selectable _selectable;
 
 		private void Awake() => TryGetComponent(out _selectable);
 
 		private void OnDisable()
 		{
-			_motion.TryCancel();
-			transform.localScale = Vector3.one;
+			if (_motion.TryCancel() || _pointer.HasValue) transform.localScale = Vector3.one;
+			_pointer = null;
 		}
 
 		public void OnPointerDown(PointerEventData eventData)
 		{
-			if (!_selectable || _selectable.IsInteractable())
-				ScaleTo(pressedScale, 0.08f, Ease.OutQuad);
+			if (_pointer.HasValue || eventData.button != PointerEventData.InputButton.Left ||
+				(_selectable && (!_selectable.isActiveAndEnabled || !_selectable.IsInteractable()))) return;
+			_pointer = eventData.pointerId;
+			ScaleTo(pressedScale, 0.08f, Ease.OutQuad);
 		}
 
-		public void OnPointerUp(PointerEventData eventData) => ScaleTo(1f, 0.45f, Ease.OutElastic);
+		public void OnPointerUp(PointerEventData eventData)
+		{
+			if (_pointer != eventData.pointerId) return;
+			_pointer = null;
+			ScaleTo(1f, 0.45f, Ease.OutElastic);
+		}
 
 		private void ScaleTo(float scale, float duration, Ease ease)
 		{
 			_motion.TryCancel();
-			_motion = LMotion.Create(transform.localScale, Vector3.one * scale, duration)
+			var start = transform.localScale;
+			var target = Vector3.one * scale;
+			if (start.Equals(target)) return;
+			_motion = LMotion.Create(start, target, duration)
 							 .WithEase(ease)
-							 .BindToLocalScale(transform)
-							 .AddTo(this);
+							 .BindToLocalScale(transform);
 		}
 	}
 }

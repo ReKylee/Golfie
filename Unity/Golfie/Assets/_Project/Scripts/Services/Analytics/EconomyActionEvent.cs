@@ -22,6 +22,12 @@ namespace Golfie.Services
             Populate($"iap_{purchase.Revision}", "PurchaseFulfilled", null, false, purchase: purchase);
         }
 
+        internal EconomyActionEvent(AdPlacement placement, AdReceipt receipt)
+            : base("golfie_economy_action", receipt.AssignmentId, receipt.ConfigAssignmentHash)
+        {
+            Populate($"ad_{receipt.Revision}", $"AdReward{placement}", null, false, reward: receipt.Reward);
+        }
+
         internal EconomyActionEvent(AttemptData attempt, CommandKind kind)
             : base("golfie_economy_action", attempt.AssignmentId, attempt.ConfigAssignmentHash)
         {
@@ -30,7 +36,8 @@ namespace Golfie.Services
         }
 
         private void Populate(string id, string kind, string course, bool offline,
-            GameCommand command = null, CommandResult grant = null, PurchaseResult purchase = null)
+            GameCommand command = null, CommandResult grant = null, PurchaseResult purchase = null,
+            RewardDefinition reward = default)
         {
             SetParameter("commandId", id ?? string.Empty);
             SetParameter("commandKind", kind);
@@ -39,8 +46,8 @@ namespace Golfie.Services
             SetParameter("catalogListingId", command?.CatalogListingId ?? purchase?.CatalogListingId ?? string.Empty);
             SetParameter("uSku", command?.USku ?? purchase?.USku ?? string.Empty);
             SetParameter("tier", command?.Tier ?? 0);
-            SetParameter("coinsDelta", grant?.CoinsDelta ?? purchase?.CoinsDelta ?? 0);
-            SetParameter("diamondsDelta", grant?.DiamondsDelta ?? purchase?.DiamondsDelta ?? 0);
+            SetParameter("coinsDelta", grant?.CoinsDelta ?? purchase?.CoinsDelta ?? reward.Coins);
+            SetParameter("diamondsDelta", grant?.DiamondsDelta ?? purchase?.DiamondsDelta ?? reward.Diamonds);
             SetParameter("xpEarned", grant?.Xp ?? 0);
             SetParameter("stars", grant?.Stars ?? 0);
             SetParameter("newStickers", grant?.NewStickers ?? 0);

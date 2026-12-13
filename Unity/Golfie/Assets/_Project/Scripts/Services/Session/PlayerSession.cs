@@ -69,6 +69,7 @@ namespace Golfie.Services
             save.CommandsApplied += analytics.RecordCommands;
             save.AssignmentConfirmed += analytics.RecordAssignment;
             save.GiftConfirmed += analytics.RecordGift;
+            save.AdRewardConfirmed += analytics.RecordAdReward;
             save.OfflineClaimsBlocked += analytics.RecordOfflineClaimsBlocked;
             save.OfflineRoundChanged += analytics.RecordOfflineRound;
             save.RefreshRequested += ProgressUpdated;
@@ -274,6 +275,7 @@ namespace Golfie.Services
             _save.CommandsApplied -= _analytics.RecordCommands;
             _save.AssignmentConfirmed -= _analytics.RecordAssignment;
             _save.GiftConfirmed -= _analytics.RecordGift;
+            _save.AdRewardConfirmed -= _analytics.RecordAdReward;
             _save.OfflineClaimsBlocked -= _analytics.RecordOfflineClaimsBlocked;
             _save.OfflineRoundChanged -= _analytics.RecordOfflineRound;
             _save.RefreshRequested -= ProgressUpdated;

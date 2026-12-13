@@ -8,6 +8,18 @@ namespace Golfie.Contracts
         Continue, Win, Gift, Shop, Undo, Interstitial, MapBanner, ShopBanner
     }
 
+    /// <summary>
+    /// The accepted quote and the protected revision that paid it. A zero revision closes an unpaid ticket.
+    /// </summary>
+    [Serializable]
+    public struct AdReceipt
+    {
+        public long Revision { get; set; }
+        public RewardDefinition Reward { get; set; }
+        public string AssignmentId { get; set; }
+        public string ConfigAssignmentHash { get; set; }
+    }
+
     [Serializable]
     public sealed class AdvertisingDefinition
     {
@@ -65,6 +77,9 @@ namespace Golfie.Contracts
     /// </summary>
     public static class AdProgress
     {
+        public static bool PaysCurrency(AdPlacement placement) =>
+            placement is AdPlacement.Win or AdPlacement.Gift or AdPlacement.Shop;
+
         public static readonly SaveKey<int> WinCoins = new("ad_win_coins");
         public static readonly SaveKey<int> GiftCoins = new("ad_gift_coins");
         public static readonly SaveKey<int> GiftDiamonds = new("ad_gift_diamonds");

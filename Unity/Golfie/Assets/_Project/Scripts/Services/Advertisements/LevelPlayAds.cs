@@ -117,7 +117,7 @@ namespace Golfie.Advertisements
                     _interstitial.LoadAd();
                 }
             }
-            RefreshBanner();
+            RefreshMenu();
             Changed?.Invoke();
         }
 
@@ -149,7 +149,8 @@ namespace Golfie.Advertisements
             try
             {
 #if !UNITY_EDITOR
-                string ticket = await _save.PrepareAdAsync(placement);
+                bool retainReceipt = AdProgress.PaysCurrency(placement) && _preferences.GetAnalyticsConsent(_save.PlayerId);
+                string ticket = await _save.PrepareAdAsync(placement, retainReceipt);
                 if (string.IsNullOrEmpty(ticket) || !_save.IsOnline || !Enabled || _presentation != pending)
                     return false;
 #endif
@@ -194,12 +195,20 @@ namespace Golfie.Advertisements
                 case AdPlacement.ShopBanner: _showShop = visible; break;
                 default: throw new ArgumentOutOfRangeException(nameof(placement));
             }
-            RefreshBanner();
+            RefreshMenu();
         }
 
         public void SetBlockingPopup(bool opened)
         {
             _blockingPopups += opened ? 1 : -1;
+            RefreshMenu();
+        }
+
+        private void RefreshMenu()
+        {
+            // Sign-in can finish during a practice round. Present required forms only on a clear menu.
+            if (Privacy == AdPrivacy.Pending && _save.IsOnline && (_showMap || _showShop) && _blockingPopups == 0)
+                CheckConsent(false);
             RefreshBanner();
         }
 

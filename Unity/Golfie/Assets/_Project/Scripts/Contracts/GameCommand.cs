@@ -110,6 +110,8 @@ namespace Golfie.Contracts
         public string[] InstalledKeys { get; set; }
         public long KnownRevision { get; set; }
         public string ReceiptId { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Dictionary<AdPlacement, string> AdTickets { get; set; }
         public ExecuteBatchRequest OfflineClaims { get; set; }
         public bool HasMorePending { get; set; }
         public string IntegrityToken { get; set; }
@@ -127,6 +129,8 @@ namespace Golfie.Contracts
         [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
         public bool ClaimRejected { get; set; }
         public CommandResult Gift { get; set; }
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public Dictionary<AdPlacement, AdReceipt> AdReceipts { get; set; }
         public string Selection { get; set; }
         public string[] RetainedSelections { get; set; } = Array.Empty<string>();
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]

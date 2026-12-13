@@ -49,6 +49,13 @@ namespace Golfie.Contracts
             }
         });
 
+        public static string PrepareAd(string profileKey, AdPlacement placement) => Hash(writer =>
+        {
+            writer.Write("Golfie.PrepareAd");
+            writer.Write(profileKey);
+            writer.Write((int)placement);
+        });
+
         public static string Checkout(string profileKey, PreparePurchaseRequest request) => Hash(writer =>
         {
             writer.Write("Golfie.Checkout");

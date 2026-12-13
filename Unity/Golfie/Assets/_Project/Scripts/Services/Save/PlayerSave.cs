@@ -21,6 +21,7 @@ namespace Golfie.Save
         public int LocalSlot { get; set; }
         public List<GameCommand> Pending { get; set; } = new();
         public PendingBatch InFlight { get; set; }
+        public Dictionary<AdPlacement, string> AdTickets { get; set; }
         public Dictionary<string, Checkout> Checkouts { get; set; }
         public string Conflict { get; set; }
         public int IneligibleWins { get; set; }
@@ -220,6 +221,16 @@ namespace Golfie.Save
             session.Offline = null;
             session.ConfirmedBatch = null;
             session.Gift = null;
+            if (session.AdReceipts != null)
+            {
+                // Retire paid and expired tickets in the same checkpoint as the confirmed balance.
+                var remaining = new Dictionary<AdPlacement, string>(AdTickets);
+                foreach (var ad in session.AdReceipts)
+                    if (!remaining.Remove(ad.Key) || ad.Value.Revision > Revision)
+                        throw new InvalidDataException("The ad receipt does not match this checkpoint.");
+                AdTickets = remaining.Count == 0 ? null : remaining;
+                session.AdReceipts = null;
+            }
             Session = session;
 
             if (receipt != null) Acknowledge(receipt.Result);

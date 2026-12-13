@@ -9,15 +9,16 @@ namespace Golfie.Advertisements
         private readonly ISettingsService _preferences;
         private string _privacyPlayer;
         private bool _doNotSell = true;
-        private bool? _privacyOptionsRequired;
+        private bool _privacyOptionsRequired;
         private (AdPrivacy State, bool DoNotSell, bool CanReview) _lastPrivacy;
 
         public event Action PrivacyChanged;
         public AdPrivacy Privacy { get; private set; }
-        private bool CanChangePrivacy => !_disposed && !IsBusy && _privacyPlayer == _preferences.ActivePlayer &&
-            Privacy is not (AdPrivacy.Unavailable or AdPrivacy.RestartRequired or AdPrivacy.Preview);
+        public bool CanChangeSharing => !_disposed && !IsBusy && _privacyPlayer == _preferences.ActivePlayer &&
+            Privacy is AdPrivacy.Pending or AdPrivacy.Allowed or AdPrivacy.Denied or AdPrivacy.Error;
 
-        public bool CanReviewPrivacy => CanChangePrivacy && _save.IsOnline && _privacyOptionsRequired != false;
+        public bool CanReviewPrivacy => CanChangeSharing && _save.IsOnline &&
+            (_privacyOptionsRequired || Privacy == AdPrivacy.Error);
 
         private void NotifyPrivacyChanged()
         {
@@ -32,7 +33,7 @@ namespace Golfie.Advertisements
             get => _doNotSell;
             set
             {
-                if (!CanChangePrivacy || value == _doNotSell) return;
+                if (!CanChangeSharing || value == _doNotSell) return;
                 _preferences.DoNotSell = _doNotSell = value;
                 if (_started)
                 {
@@ -45,64 +46,46 @@ namespace Golfie.Advertisements
 
         private void RefreshPrivacy()
         {
-            // The first sign-in attaches an identity to the existing practice save.
-            if (_privacyPlayer != _save.PlayerId)
-            {
-                _privacyPlayer = _save.PlayerId;
-                _privacyOptionsRequired = null;
-                _doNotSell = true;
-                Privacy = AdPrivacy.Unavailable;
+            if (_privacyPlayer == _save.PlayerId) return;
+            _privacyPlayer = _save.PlayerId;
+            _privacyOptionsRequired = false;
+            _doNotSell = true;
+            Privacy = AdPrivacy.Unavailable;
+            if (!_preferences.Age.AllowsTracking() || string.IsNullOrEmpty(_privacyPlayer) ||
+                _privacyPlayer != _preferences.ActivePlayer) return;
 #if UNITY_EDITOR && (UNITY_ANDROID || UNITY_IOS)
-                if (_settings.Preview) Privacy = AdPrivacy.Preview;
+            if (_settings.Preview) Privacy = AdPrivacy.Preview;
 #elif UNITY_ANDROID
-                if (_preferences.Age != AgeGroup.Adult || string.IsNullOrEmpty(_privacyPlayer) ||
-                    _privacyPlayer != _preferences.ActivePlayer || string.IsNullOrWhiteSpace(_settings.AndroidAppKey)) return;
-                // LevelPlay binds the S2S user ID at initialization. Its dynamic ID is the reward ticket.
-                if (_sdkPlayer != null && _sdkPlayer != _privacyPlayer)
-                {
-                    Privacy = AdPrivacy.RestartRequired;
-                    return;
-                }
-                _doNotSell = _preferences.DoNotSell;
-                Privacy = _preferences.AdsAllowed ? AdPrivacy.WaitingForConnection : AdPrivacy.Off;
-#endif
-            }
-            if (Privacy == AdPrivacy.WaitingForConnection && _save.IsOnline) CheckConsent(false);
-        }
-
-        public void SetAdsAllowed(bool allowed)
-        {
-            if (!CanChangePrivacy) return;
-            if (!allowed)
+            if (string.IsNullOrWhiteSpace(_settings.AndroidAppKey)) return;
+            // LevelPlay binds the S2S user ID at initialization. Its dynamic ID is the reward ticket.
+            if (_sdkPlayer != null && _sdkPlayer != _privacyPlayer)
             {
-                _preferences.AdsAllowed = false;
-                Privacy = AdPrivacy.Off;
-                ReleaseUnits();
+                Privacy = AdPrivacy.RestartRequired;
+                return;
             }
-            else Privacy = AdPrivacy.WaitingForConnection;
-            Refresh();
+            _doNotSell = _preferences.DoNotSell;
+            Privacy = AdPrivacy.Pending;
+#endif
         }
 
         public void ReviewPrivacy()
         {
             if (!CanReviewPrivacy) return;
-            CheckConsent(true);
-            Refresh();
+            CheckConsent(_privacyOptionsRequired);
         }
 
         private void CheckConsent(bool review)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            bool optedIn = !review || Privacy == AdPrivacy.Allowed;
             string player = _privacyPlayer;
             Privacy = AdPrivacy.Checking;
-            ReleaseUnits();
+            if (review) ReleaseUnits();
+            NotifyPrivacyChanged();
             AndroidConsent.Request(review, (success, allowed, optionsRequired) =>
             {
                 if (_disposed || player != _privacyPlayer || player != _preferences.ActivePlayer) return;
-                _privacyOptionsRequired = success ? optionsRequired : null;
-                Privacy = !success ? AdPrivacy.Error : !optedIn ? AdPrivacy.Off :
-                    allowed ? AdPrivacy.Allowed : AdPrivacy.Denied;
+                _privacyOptionsRequired = optionsRequired;
+                Privacy = !success ? AdPrivacy.Error : allowed ? AdPrivacy.Allowed : AdPrivacy.Denied;
                 if (Privacy == AdPrivacy.Allowed)
                 {
                     // LevelPlay consumes UMP's individual vendor choices automatically. A global
@@ -110,8 +93,6 @@ namespace Golfie.Advertisements
                     LevelPlayPrivacySettings.SetCOPPA(false);
                     LevelPlayPrivacySettings.SetCCPA(_doNotSell);
                 }
-                bool enabled = Privacy == AdPrivacy.Allowed;
-                if (_preferences.AdsAllowed != enabled) _preferences.AdsAllowed = enabled;
                 Refresh();
             });
 #endif

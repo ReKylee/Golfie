@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Golfie.Contracts;
 using Golfie.Save;
+using Unity.Services.RemoteConfig.Model;
 
 namespace Golfie.Cloud
 {
@@ -21,7 +22,7 @@ namespace Golfie.Cloud
         public int WinsAtLastAd { get; set; }
         public int Interstitials { get; set; }
         public Dictionary<AdPlacement, Ticket> Pending { get; set; } = new();
-        public Dictionary<string, long> Received { get; set; } = new();
+        public Dictionary<string, Delivery> Received { get; set; } = new();
 
         internal static AdvertisementLedger Initialize(long now) => new() { FirstSeen = now };
 
@@ -69,11 +70,19 @@ namespace Golfie.Cloud
             public string AbilityId { get; set; }
             public int PriorUses { get; set; }
             public int Win { get; set; }
-            public RewardDefinition Reward { get; set; }
+            public AdReceipt Quote { get; set; }
+        }
+
+        internal sealed class Delivery
+        {
+            public long At { get; set; }
+            public AdPlacement Placement { get; set; }
+            public string TicketId { get; set; }
+            public AdReceipt Receipt { get; set; }
         }
 
         internal string Prepare(PlayerData data, AdvertisingDefinition ads, EconomyDefinition round,
-            AdPlacement placement, long now, long deadline)
+            AdPlacement placement, long now, long deadline, Metadata assignment)
         {
             var attempt = data.LoadRecord(SaveKeys.Attempt);
             if (deadline > 0 && deadline <= now ||
@@ -105,6 +114,7 @@ namespace Golfie.Cloud
                 AttemptId = attempt?.Id,
                 ExpiresAt = deadline > 0 ? Math.Min(expiresAt, deadline) : expiresAt
             };
+            RewardDefinition reward = default;
             switch (placement)
             {
                 case AdPlacement.Continue:
@@ -121,17 +131,17 @@ namespace Golfie.Cloud
                     if (undo.MaxUsesPerAttempt > 0 && ticket.PriorUses >= undo.MaxUsesPerAttempt) return null;
                     break;
                 case AdPlacement.Shop:
-                    ticket.Reward = new RewardDefinition { Diamonds = ads.ShopDiamonds };
+                    reward.Diamonds = ads.ShopDiamonds;
                     break;
                 case AdPlacement.Gift:
-                    ticket.Reward = new RewardDefinition
+                    reward = new RewardDefinition
                     {
                         Coins = data.Load(AdProgress.GiftCoins), Diamonds = data.Load(AdProgress.GiftDiamonds)
                     };
                     break;
                 case AdPlacement.Win:
                     ticket.Win = Wins;
-                    ticket.Reward = new RewardDefinition { Coins = data.Load(AdProgress.WinCoins) };
+                    reward.Coins = data.Load(AdProgress.WinCoins);
                     break;
                 default:
                     return null;
@@ -146,6 +156,12 @@ namespace Golfie.Cloud
                 if (prior.PriorUses == ticket.PriorUses) return prior.Id;
             }
             ticket.Id = Guid.NewGuid().ToString("N");
+            if (ticket.AttemptId == null)
+                ticket.Quote = new AdReceipt
+                {
+                    Reward = reward, AssignmentId = assignment.AssignmentId,
+                    ConfigAssignmentHash = assignment.ConfigAssignmentHash
+                };
             Pending[placement] = ticket;
             Reserve(data);
             return ticket.Id;
@@ -157,7 +173,26 @@ namespace Golfie.Cloud
             Interstitials = 0;
             // The ingress rejects stale signed events. Retain two days of delivery acknowledgements.
             foreach (string id in new List<string>(Received.Keys))
-                if (Received[id] < now - 2 * Day) Received.Remove(id);
+                if (Received[id].At < now - 2 * Day) Received.Remove(id);
+        }
+
+        // Only openings with unsettled reservations read this ledger. Pending tickets survive a refresh.
+        internal Dictionary<AdPlacement, AdReceipt> Resolve(Dictionary<AdPlacement, string> tickets, long now)
+        {
+            Dictionary<AdPlacement, AdReceipt> results = null;
+            foreach (var ticket in tickets)
+            {
+                if (Pending.TryGetValue(ticket.Key, out var pending) && pending.Id == ticket.Value &&
+                    pending.ExpiresAt > now) continue;
+                (results ??= new()).Add(ticket.Key, default);
+            }
+            if (results == null) return null;
+
+            // Search the short provider replay window once, without a second index or another Cloud Save key.
+            foreach (var delivery in Received.Values)
+                if (tickets.TryGetValue(delivery.Placement, out var id) && id == delivery.TicketId)
+                    results[delivery.Placement] = delivery.Receipt;
+            return results;
         }
 
         private void Reserve(PlayerData data)
@@ -169,7 +204,8 @@ namespace Golfie.Cloud
 
         internal bool Confirm(PlayerData data, AdPlacement placement, string ticketId, string eventId, long now)
         {
-            if (Received.ContainsKey(eventId)) return true;
+            if (Received.TryGetValue(eventId, out var prior))
+                return prior.Placement == placement && prior.TicketId == ticketId;
             if (!Pending.TryGetValue(placement, out var ticket) || ticket.Id != ticketId || now >= ticket.ExpiresAt)
                 return false;
 
@@ -192,7 +228,7 @@ namespace Golfie.Cloud
             }
             else
             {
-                var reward = ticket.Reward;
+                var reward = ticket.Quote.Reward;
                 data.Credit(SaveKeys.Coins, reward.Coins);
                 data.Credit(SaveKeys.Diamonds, reward.Diamonds);
                 if (placement == AdPlacement.Win && ticket.Win == Wins) data.Set(AdProgress.WinCoins, 0);
@@ -213,11 +249,13 @@ namespace Golfie.Cloud
                 data.Set(counter.Uses, checked(uses + 1));
             }
             Pending.Remove(placement);
-            Received.Add(eventId, now);
+            var receipt = ticket.Quote;
+            receipt.Revision = checked(data.LoadRecord(SaveKeys.Revision) + 1);
+            Received.Add(eventId, new Delivery { At = now, Placement = placement, TicketId = ticketId, Receipt = receipt });
             LastAd = now;
             WinsAtLastAd = Wins;
             data.SetRecord(Key, this);
-            data.SetRecord(SaveKeys.Revision, checked(data.LoadRecord(SaveKeys.Revision) + 1));
+            data.SetRecord(SaveKeys.Revision, receipt.Revision);
             return true;
         }
     }

@@ -49,8 +49,31 @@ namespace Golfie.Save
             finally { ReleaseGate(); }
         }
 
-        public Task<string> PrepareAdAsync(AdPlacement placement) =>
-            AuthorizeAsync(() => Cloud.PrepareAd(placement));
+        public Task<string> PrepareAdAsync(AdPlacement placement, bool retainReceipt) =>
+            AuthorizeAsync(async () =>
+            {
+                string proof = string.Empty;
+                if (_installation.RequiresIntegrity)
+                {
+                    proof = await _integrity.RequestAsync(RequestFingerprint.PrepareAd(_installation.Profile, placement));
+                    CheckIdentity();
+                }
+                string ticket = await Cloud.PrepareAd(placement, proof);
+                if (!retainReceipt || string.IsNullOrEmpty(ticket)) return ticket;
+                CheckIdentity();
+                if (_data.AdTickets != null && _data.AdTickets.TryGetValue(placement, out var prior))
+                {
+                    if (prior == ticket) return ticket;
+                    // A lost push cannot cause a paid receipt to be overwritten by the next reservation.
+                    await RefreshCoreAsync();
+                }
+                await CommitAsync(next =>
+                {
+                    next.AdTickets = next.AdTickets == null ? new() : new Dictionary<AdPlacement, string>(next.AdTickets);
+                    next.AdTickets[placement] = ticket;
+                });
+                return ticket;
+            });
 
         private async Task<T> AuthorizeAsync<T>(Func<Task<T>> authorize)
         {

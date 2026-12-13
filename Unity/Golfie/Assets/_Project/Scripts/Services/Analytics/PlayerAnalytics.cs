@@ -29,13 +29,25 @@ namespace Golfie.Services
 
         public bool Available => _playerId != null && AuthenticationService.Instance.IsAuthorized &&
             AuthenticationService.Instance.PlayerId == _playerId;
+        public bool CanOptIn => _settings.Age.AllowsTracking();
+        private string PreferenceOwner => _playerId ?? _settings.ActivePlayer;
+        public bool CanWithdraw => Enabled || PreferenceOwner is { Length: > 0 } player &&
+            _settings.GetAnalyticsConsent(player);
         public bool Enabled { get; private set; }
         public string PrivacyUrl => UnityServices.State == ServicesInitializationState.Initialized
             ? AnalyticsService.Instance.PrivacyUrl
             : "https://unity.com/legal/game-player-and-app-user-privacy-policy";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSplashScreen)]
-        private static void Deny() => SetConsent(ConsentStatus.Denied);
+        private static void InitializeConsent()
+        {
+            // Unity retains device-wide choices. No player has been identified at launch.
+            // LevelPlay's vendor choices do not authorize Developer Data sharing with Unity Ads.
+            EndUserConsent.SetConsentState(new ConsentState
+            {
+                AnalyticsIntent = ConsentStatus.Denied, AdsIntent = ConsentStatus.Denied
+            });
+        }
 
         private static void SetConsent(ConsentStatus value)
         {
@@ -50,11 +62,11 @@ namespace Golfie.Services
             if (_playerId == player) return;
             if (_playerId != null) Suspend();
             _playerId = player;
-            if (!_settings.GetAnalyticsConsent(player)) return;
+            if (!CanOptIn || !_settings.GetAnalyticsConsent(player)) return;
             try { Grant(); }
             catch (Exception error)
             {
-                Deny();
+                SetConsent(ConsentStatus.Denied);
                 Debug.LogWarning($"Analytics unavailable ({error.GetType().Name}).");
             }
         }
@@ -76,7 +88,7 @@ namespace Golfie.Services
 
         public void Suspend()
         {
-            Deny();
+            SetConsent(ConsentStatus.Denied);
             Enabled = false;
             _playerId = null;
             _session = null;
@@ -88,14 +100,19 @@ namespace Golfie.Services
 
         public void SetEnabled(bool enabled)
         {
-            if (enabled) Grant();
+            if (enabled)
+            {
+                if (!CanOptIn) throw new InvalidOperationException("Analytics is unavailable for this player.");
+                Grant();
+            }
             else
             {
-                Deny();
+                SetConsent(ConsentStatus.Denied);
                 Enabled = false;
             }
-            if (_playerId == null) return;
-            _settings.SetAnalyticsConsent(_playerId, enabled);
+            // An offline launch can withdraw a saved choice before Authentication runs.
+            if (PreferenceOwner is not { Length: > 0 } player) return;
+            _settings.SetAnalyticsConsent(player, enabled);
             if (enabled && _session != null) RecordAssignment(_session);
         }
 
@@ -147,6 +164,11 @@ namespace Golfie.Services
 
         public void RecordAccountLinked() => Report(Interaction.AccountLinked);
         public void RecordAd(AdPlacement placement) => Report(Interaction.AdDisplayed, placement: placement);
+        public void RecordAdReward(AdPlacement placement, AdReceipt receipt)
+        {
+            if (Enabled) Record(new EconomyActionEvent(placement, receipt));
+        }
+
         public void RecordPurchase(PurchaseResult grant)
         {
             if (Enabled) Record(new EconomyActionEvent(grant));

@@ -10,13 +10,15 @@ namespace Golfie.Services
     public sealed class SettingsService : ISettingsService
     {
         private readonly string _scope;
+        private readonly string _practiceKey;
         private AgeGroup _age;
-        private string _activePlayer;
+        private string _activePlayer, _nextPractice;
         private bool _volumeChanged;
 
         public SettingsService(string environmentId)
         {
             _scope = $"Golfie.{Application.cloudProjectId}.{environmentId}";
+            _practiceKey = _scope + ".practice";
             SelectProfile((AgeGroup)PlayerPrefs.GetInt(AgePolicy.PreferenceKey));
         }
 
@@ -43,6 +45,19 @@ namespace Golfie.Services
             }
         }
 
+        // This is a map bookmark. It never enters an account save, unlocks a course or earns stars.
+        public string NextPracticeCourse
+        {
+            get => _nextPractice ??= PlayerPrefs.GetString(_practiceKey);
+            set
+            {
+                if (_nextPractice == value) return;
+                _nextPractice = value;
+                PlayerPrefs.SetString(_practiceKey, value);
+                Commit();
+            }
+        }
+
         // Select the offline installation before initializing UGS. This value never authorizes a request.
         public string ActivePlayer
         {
@@ -54,12 +69,6 @@ namespace Golfie.Services
                 PlayerPrefs.SetString(_scope, value);
                 Commit();
             }
-        }
-
-        public bool AdsAllowed
-        {
-            get => PlayerPrefs.GetInt(ChoiceKey(_activePlayer, "ads")) == 1;
-            set => SaveChoice(ChoiceKey(_activePlayer, "ads"), value);
         }
 
         public bool DoNotSell

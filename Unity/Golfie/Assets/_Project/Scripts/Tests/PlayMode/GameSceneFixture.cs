@@ -105,9 +105,9 @@ namespace Golfie.Economy.Tests
         private sealed class FixtureSettings : ISettingsService
         {
             public AgeGroup Age { get; set; } = AgeGroup.Adult;
+            public string NextPracticeCourse { get; set; }
             public event Action AgeChanged { add { } remove { } }
             public string ActivePlayer { get; set; }
-            public bool AdsAllowed { get; set; }
             public bool DoNotSell { get; set; } = true;
             public void RestoreVolumes(UnityEngine.Audio.AudioMixer mixer) { }
             public float GetVolume(UnityEngine.Audio.AudioMixerGroup group) => 1f;

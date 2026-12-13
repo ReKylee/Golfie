@@ -48,6 +48,14 @@ namespace Golfie.Cloud
 
             var keys = new List<string> { SaveKeys.Attempt.Name, SaveKeys.Offline.Name, SaveKeys.Progress.Name };
             if (pendingBatchId != null) keys.Add(SaveKeys.Batches.Name);
+            bool resolveAds = request.AdTickets is { Count: > 0 };
+            if (resolveAds)
+            {
+                foreach (var ticket in request.AdTickets)
+                    if (!AdProgress.PaysCurrency(ticket.Key) || !Guid.TryParseExact(ticket.Value, "N", out _))
+                        throw new ArgumentException("Invalid ad ticket.");
+                keys.Add(AdvertisementLedger.Key.Name);
+            }
             var data = await PlayerData.ReadAsync(_api, context, player, keys);
             var attempt = data.LoadRecord(SaveKeys.Attempt);
             var (session, rules) = await _rules.SessionAsync(context, request.InstalledKeys, attempt?.RulesVersion);
@@ -63,6 +71,8 @@ namespace Golfie.Cloud
                 data.SetRecord(AdvertisementLedger.Key, AdvertisementLedger.Initialize(session.ServerUnixTime));
             }
             long revision = data.LoadRecord(SaveKeys.Revision);
+            if (resolveAds)
+                session.AdReceipts = data.LoadRecord(AdvertisementLedger.Key).Resolve(request.AdTickets, session.ServerUnixTime);
             if (pendingBatchId != null)
             {
                 session.ConfirmedBatch = data.FindBatch(pendingBatchId);

@@ -12,25 +12,22 @@ namespace Golfie.UI
     public sealed class ParentalGate : MonoBehaviour
     {
         [SerializeField] private Popup panel;
-        [SerializeField] private TMP_Text heading, prompt;
-        [SerializeField] private TMP_InputField input;
-        [SerializeField] private Button confirm, cancel;
+        [SerializeField] private TMP_Text heading, prompt, instruction;
+        [SerializeField] private NumberPad keypad;
+        [SerializeField] private Button cancel;
 
         private TaskCompletionSource<bool> _decision;
         private int _answer;
 
         private void Awake()
         {
-            confirm.onClick.AddListener(Submit);
+            keypad.Submitted += Submit;
             cancel.onClick.AddListener(Cancel);
         }
 
         private void Start()
         {
             if (ServiceProvider.Settings.Age != AgeGroup.Unknown) return;
-            heading.text = "Welcome to Golfie";
-            prompt.text = "How old are you?\nWe only save your age group on this device.";
-            cancel.gameObject.SetActive(false);
             panel.Open();
         }
 
@@ -45,25 +42,24 @@ namespace Golfie.UI
             int b = Random.Range(5, 10);
             _answer = a * b;
             heading.text = "Ask a parent";
-            prompt.text = $"Parent or guardian, enter {a} × {b} to continue to the store.";
+            prompt.text = $"{a} x {b} = ?";
+            instruction.text = "A parent or guardian must answer to open the store.";
             cancel.gameObject.SetActive(true);
             panel.Open();
             return _decision.Task;
         }
 
-        private void Submit()
+        private void Submit(int value)
         {
-            if (!int.TryParse(input.text, out int value)) return;
-            input.text = string.Empty;
             if (_decision == null)
             {
-                if (value < 1 || value > 120)
+                var group = AgePolicy.FromYears(value);
+                if (group == AgeGroup.Unknown)
                 {
                     prompt.text = "Enter your age in years.";
                     return;
                 }
-                ServiceProvider.Settings.Age = value < 13 ? AgeGroup.Under13 :
-                    value < 18 ? AgeGroup.Teen : AgeGroup.Adult;
+                ServiceProvider.Settings.Age = group;
                 panel.Close();
                 return;
             }
@@ -76,7 +72,6 @@ namespace Golfie.UI
         {
             var request = _decision;
             _decision = null;
-            input.text = string.Empty;
             panel.Close();
             request?.TrySetResult(approved);
         }
@@ -84,7 +79,7 @@ namespace Golfie.UI
         private void OnDestroy()
         {
             _decision?.TrySetResult(false);
-            confirm.onClick.RemoveListener(Submit);
+            keypad.Submitted -= Submit;
             cancel.onClick.RemoveListener(Cancel);
         }
     }

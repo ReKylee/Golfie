@@ -49,6 +49,7 @@ namespace Golfie.Save
         event Action<OfflinePermit> OfflineClaimsBlocked;
         event Action<AttemptData, CommandKind> OfflineRoundChanged;
         event Action<CommandResult> GiftConfirmed;
+        event Action<AdPlacement, AdReceipt> AdRewardConfirmed;
         event Action<SessionInfo> AssignmentConfirmed;
         Task AttachPlayerAsync(string playerId);
         void BeginConnection();
@@ -59,7 +60,7 @@ namespace Golfie.Save
 
     public interface IAdSave : ISaveService
     {
-        Task<string> PrepareAdAsync(AdPlacement placement);
+        Task<string> PrepareAdAsync(AdPlacement placement, bool retainReceipt);
     }
 
     /// <summary>

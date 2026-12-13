@@ -77,6 +77,7 @@ namespace Golfie.Save
         public event Action<OfflinePermit> OfflineClaimsBlocked;
         public event Action<AttemptData, CommandKind> OfflineRoundChanged;
         public event Action<CommandResult> GiftConfirmed;
+        public event Action<AdPlacement, AdReceipt> AdRewardConfirmed;
         public event Action<SessionInfo> AssignmentConfirmed;
 
         public event Action RefreshRequested;
@@ -176,6 +177,7 @@ namespace Golfie.Save
             {
                 KnownRevision = known, InstalledKeys = _installation.InstalledKeys,
                 ReceiptId = claims == null ? pending?.Id : null,
+                AdTickets = _data.AdTickets,
                 OfflineClaims = claims,
                 HasMorePending = HasOfflineAttempt || PendingCount > (pending?.Count ?? 0)
             };
@@ -212,8 +214,10 @@ namespace Golfie.Save
                 confirmation.Hash != pending.Fingerprint || confirmation.Result == null))
                 throw new InvalidDataException("The saved receipt belongs to another request.");
             var gift = opened.Gift;
+            var adReceipts = opened.AdReceipts;
             bool blocked = opened.ClaimRejected;
-            if (snapshot || availability || confirmation != null || blocked || Session.RequiresIntegrity != opened.RequiresIntegrity)
+            if (snapshot || availability || confirmation != null || adReceipts != null || blocked ||
+                Session.RequiresIntegrity != opened.RequiresIntegrity)
             {
                 // The recovered receipt and newer balances share a single atomic pointer change.
                 await CommitAsync(next => next.AcceptSession(opened, allowRebase), staged, changed);
@@ -229,6 +233,10 @@ namespace Golfie.Save
             AssignmentConfirmed?.Invoke(Session);
             if (blocked) OfflineClaimsBlocked?.Invoke(current.Offline);
             if (gift != null) GiftConfirmed?.Invoke(gift);
+            if (adReceipts != null)
+                foreach (var receipt in adReceipts)
+                    if (receipt.Value.Revision > 0)
+                        AdRewardConfirmed?.Invoke(receipt.Key, receipt.Value);
             if (snapshot || confirmation != null) ProgressChanged?.Invoke();
             if (confirmation != null) CommandsApplied?.Invoke((claims ?? current.Request()).Commands, confirmation.Result);
             return confirmation?.Result;
@@ -315,6 +323,7 @@ namespace Golfie.Save
             OfflineRoundChanged = null;
             OfflineClaimsBlocked = null;
             GiftConfirmed = null;
+            AdRewardConfirmed = null;
         }
     }
 }

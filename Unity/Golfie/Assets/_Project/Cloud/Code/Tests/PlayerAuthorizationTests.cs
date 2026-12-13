@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using Golfie.Contracts;
 using NUnit.Framework;
 using Unity.Services.CloudCode.Core;
 
@@ -32,10 +33,21 @@ namespace Golfie.Cloud.Tests
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.OpenSession));
             Assert.That(async () => await economy.ExecuteBatch(context, null!),
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.ExecuteBatch));
+            Assert.That(async () => await economy.PrepareAd(context, AdPlacement.Shop, "proof"),
+                Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.PrepareAd));
             Assert.That(async () => await economy.PreparePurchase(context, null!),
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.PreparePurchase));
             Assert.That(async () => await economy.RedeemPurchase(context, null!),
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.RedeemPurchase));
+        }
+
+        [Test]
+        public void AdReservationRequiresProofBeforeAccessingProtectedData()
+        {
+            var context = new Context("player", "player", "player-token");
+            var economy = new PlayerEconomy(null!, null!, null!);
+            Assert.That(async () => await economy.PrepareAd(context, AdPlacement.Shop, string.Empty),
+                Throws.TypeOf<UnauthorizedAccessException>());
         }
 
         private sealed class Context : IExecutionContext

@@ -9,36 +9,30 @@ namespace Golfie.Courses
     [CreateAssetMenu(menuName = "Golfie/Course Catalog", fileName = "CourseCatalog")]
     public sealed class CourseCatalog : ScriptableObject
     {
-        [SerializeField, Required]
-        [Tooltip("Area ID in the assigned Remote Config course catalogs.")]
+        [SerializeField, Required, Tooltip("The Remote Config area shown on the home screen.")]
         private string catalogId = "core";
 
-        [NonSerialized] private CourseCatalogDefinition _definition;
-        [NonSerialized] private Dictionary<string, int> _indexById = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> _slots = new(StringComparer.Ordinal);
+        [ShowInInspector, ReadOnly] private CourseDefinition[] _courses = Array.Empty<CourseDefinition>();
 
         public string Id => catalogId;
-        [ShowInInspector, ReadOnly] public CourseCatalogDefinition Definition => _definition;
-        public int Count => _definition?.Courses.Length ?? 0;
-        public CourseDefinition this[int index] => _definition.Courses[index];
+        public int Count => _courses.Length;
+        public CourseDefinition this[int slot] => _courses[slot];
+        public int IndexOf(string id) => id != null && _slots.TryGetValue(id, out int slot) ? slot : -1;
 
-        // The definition belongs to EconomyConfig's graph; this view owns only its position lookup.
-        public void SetDefinition(CourseCatalogDefinition value)
+        /// <summary>
+        /// Binds ordered courses to this player's map without copying the assigned definitions.
+        /// </summary>
+        public void SetDefinition(CourseCatalogDefinition area)
         {
-            if (value != null && value.Id != catalogId)
-                throw new ArgumentException("The assigned course catalog does not match this area.", nameof(value));
-            var positions = new Dictionary<string, int>(value?.Courses.Length ?? 0, StringComparer.Ordinal);
-            if (value != null)
-                for (int i = 0; i < value.Courses.Length; i++) positions.Add(value.Courses[i].Id, i);
-            _definition = value;
-            _indexById = positions;
+            if (area != null && area.Id != catalogId)
+                throw new ArgumentException("The map belongs to another area.", nameof(area));
+            var courses = area?.Courses ?? Array.Empty<CourseDefinition>();
+            if (ReferenceEquals(courses, _courses)) return;
+            _slots.Clear();
+            for (int slot = 0; slot < courses.Length; ++slot)
+                _slots.Add(courses[slot].Id, slot);
+            _courses = courses;
         }
-
-        public CourseDefinition Find(string id)
-        {
-            int index = IndexOf(id);
-            return index >= 0 ? _definition.Courses[index] : null;
-        }
-
-        public int IndexOf(string id) => id != null && _indexById.TryGetValue(id, out int index) ? index : -1;
     }
 }

@@ -2,21 +2,23 @@
   "name": "Golfie.Editor",
   "rootNamespace": "Golfie.Editor",
   "references": [
+    "UnityEngine.UI",
     "Golfie.UI",
     "Golfie.Services",
     "Golfie.Economy",
     "Golfie.Contracts",
-    "Golfie.Save",
-    "Golfie.Purchasing",
-    "Unity.Purchasing",
-    "UnityEditor.TestRunner",
-    "UnityEngine.TestRunner",
     "Unity.RemoteConfig.Editor",
-    "Unity.Services.RemoteConfig.Editor.Authoring.Core",
     "Unity.Services.DeploymentApi",
     "Unity.Services.Core.Environments.Editor",
     "Unity.Addressables",
-    "Unity.Addressables.Editor"
+    "Unity.Addressables.Editor",
+    "Golfie.Bootstrap",
+    "Golfie.Save",
+    "Golfie.Purchasing",
+    "Golfie.Services.Advertisements",
+    "Golfie.Services.Accounts",
+    "Golfie.Services.Economy",
+    "Golfie.Services.Analytics"
   ],
   "includePlatforms": [
     "Editor"

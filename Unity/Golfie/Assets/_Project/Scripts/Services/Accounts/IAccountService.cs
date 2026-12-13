@@ -3,30 +3,40 @@ using System.Threading.Tasks;
 
 namespace Golfie.Services
 {
-	/// <summary>
-	///     The player's game identity. Login-provider identifiers and credentials stay inside authentication.
-	/// </summary>
-	public interface IAccountService
-	{
-		string PlayerId { get; }
-		string Username { get; }
-		bool IsLinked { get; }
-		bool CanSwitchAccount { get; }
-		event Action IdentityChanged;
+    /// <summary>
+    /// Exposes the selected player without exposing Unity credentials to the game.
+    /// </summary>
+    public interface IAccountService
+    {
+        string PlayerId { get; }
+        string Username { get; }
+        bool IsLinked { get; }
+        bool RequiresSignIn { get; }
+        bool CanSwitchAccount { get; }
+        event Action IdentityChanged;
 
-		Task<bool> ConnectAsync();
-		Task LinkAsync();
-		Task RestoreAsync();
-		Task RenameAsync(string username);
-		void CancelBrowser();
-	}
+        /// <summary>
+        /// Requests one authenticated refresh. Concurrent requests share the same operation.
+        /// </summary>
+        Task SyncAsync();
 
-	/// <summary>
-	///     The selected sign-in already belongs to a different player; switching requires an explicit choice.
-	/// </summary>
-	public sealed class AccountLinkConflictException : InvalidOperationException
-	{
-		internal AccountLinkConflictException(Exception innerException)
-			: base("This sign-in belongs to another player.", innerException) { }
-	}
+        /// <summary>
+        /// Adds a Unity Player Account to this player without transferring progress.
+        /// </summary>
+        Task LinkAsync();
+
+        /// <summary>
+        /// Switches to an existing linked player after explicit confirmation.
+        /// </summary>
+        Task RestoreAsync();
+
+        Task RenameAsync(string username);
+        void CancelBrowser();
+    }
+
+    public sealed class AccountLinkConflictException : InvalidOperationException
+    {
+        internal AccountLinkConflictException(Exception cause)
+            : base("This Unity Player Account belongs to another player.", cause) { }
+    }
 }

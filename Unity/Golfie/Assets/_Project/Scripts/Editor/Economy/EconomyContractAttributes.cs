@@ -29,28 +29,13 @@ namespace Golfie.Editor.Economy
         public override void ProcessChildMemberAttributes(InspectorProperty parentProperty, MemberInfo member, List<Attribute> attributes)
         {
             Type owner = member.DeclaringType;
-            if (owner == typeof(EconomyManifest))
-            {
-                if (member.Name == nameof(EconomyManifest.Version)) attributes.Add(new ReadOnlyAttribute());
-                else
-                {
-                    Type type = member.Name switch
-                    {
-                        nameof(EconomyManifest.Progression) => typeof(ProgressionDefinition),
-                        nameof(EconomyManifest.Wins) => typeof(WinDefinition),
-                        nameof(EconomyManifest.DailyGifts) => typeof(RewardDefinition[]),
-                        nameof(EconomyManifest.Club) => typeof(ClubDefinition),
-                        nameof(EconomyManifest.Continue) => typeof(ContinueDefinition),
-                        nameof(EconomyManifest.Abilities) => typeof(AbilityDefinition),
-                        nameof(EconomyManifest.CourseCatalogs) => typeof(CourseCatalogDefinition),
-                        nameof(EconomyManifest.Catalogs) => typeof(CatalogDefinition),
-                        _ => null
-                    };
-                    if (type != null) attributes.Add(new ResourceReferenceAttribute(type));
-                }
-            }
             if (owner == typeof(RankDefinition) && member.Name == nameof(RankDefinition.BadgeColor))
                 attributes.Add(new RankColorAttribute());
+            if (owner == typeof(CourseCatalogDefinition) && member.Name == nameof(CourseCatalogDefinition.MapPrefabAddress))
+            {
+                attributes.Add(new LabelTextAttribute("Map prefab"));
+                attributes.Add(new CourseMapReferenceAttribute());
+            }
             if (owner == typeof(GrantDefinition))
             {
                 if (member.Name == nameof(GrantDefinition.Key))

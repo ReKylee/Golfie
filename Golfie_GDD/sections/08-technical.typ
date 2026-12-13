@@ -1,57 +1,63 @@
 #import "../common.typ": *
 
+#pagebreak(weak: true)
 = Technical design <technical>
 
 == Online services <cloud>
 
-Golfie uses Unity Gaming Services for identity, critical player data and trusted economy execution. Unity Remote Config owns independently versioned rules and catalogs. An EconomyManifest pins those resources, which compose the shared EconomyDefinition. EconomyConfig is a native ScriptableObject with bundled defaults and the player's latest assigned snapshot; its lookups come from the shared EconomyIndex. Native course content and Addressables assets supply the playable scenes and visuals.
+The map opens from the device. Unity Authentication signs in anonymously in the background. A player can link a Unity Player Account for recovery on another device. Linking keeps the same player ID. Switching accounts restores the selected player's own progress, pending operations and assigned rules.
 
 #table(
   columns: (auto, 1fr),
-  [Service], [Use],
-  [Authentication], [Start anonymously and link a Unity Player Account for recovery. The authenticated player ID identifies the save.],
-  [Cloud Code], [Validate gameplay commands, calculate spending and rewards, verify store evidence and commit protected player data.],
-  [Cloud Save], [Player-readable protected balances, ownership, attempts, progress and deduplication records. The app reads these directly through ISaveService.],
-  [Remote Config], [Select an immutable manifest and its exact domain resources. Game Overrides assign A/B variants through the active version pointer.],
-  [Unity IAP], [Fetch the store's price, open checkout, recover pending orders and confirm delivery after the verified grant.],
-  [Analytics], [Opt-in session reporting, confirmed economy events and assignment identifiers for experiment analysis.],
-  [Cloud Content Delivery], [Delivery activation is deferred pending billing and bucket setup. Core content stays local; future event assets use native remote Addressables groups.],
-  [Leaderboards], [Planned rankings based on server-confirmed XP, stars and stickers.],
+  [Service], [Responsibility],
+  [Remote Config], [Keep a version and optional deadline in each domain, ability, course area or shop. A Game Override replaces the value for an audience and time window.],
+  [Cloud Code], [Resolve the player's assignment, check eligibility and calculate changes. Only the server can award progress or spend currency.],
+  [Cloud Save], [Store protected balances, progress, attempts, authorizations and receipts. The owner can read these records. Trusted services write them.],
+  [Triggers], [Forward changed competitive totals to Leaderboards and flag private purchase reviews for operators.],
+  [Unity IAP], [Fetch localized prices, open checkout and recover interrupted orders. Confirm delivery after the server records the grant.],
+  [LevelPlay], [Request eligible placements. A verified server callback must precede any rewarded grant.],
+  [Analytics], [With consent, record assignments and confirmed actions. Keep receipts, access tokens and credentials out of events.],
+  [Addressables], [Keep core assets local. Remote event groups need Cloud Content Delivery (CCD) billing, a bucket and a verified release.],
 )
 
 == Rewards, purchases and cheating <security>
 
-@architecture maps service ownership and transaction flow. Local settings stay in PlayerPrefs through ISettingsService. ISaveService owns the confirmed account cache and pending commands. The cache helps the game open offline; it never authorizes a cloud reward.
+The generated `PlayerEconomyClient` calls the native Cloud Code module in the authenticated
+#link("https://docs.unity.com/en-us/cloud-code/3.1.0/modules/stateful-cloud-code/state-scopes")[player scope].
+The server checks the owner and handles commands for one account in order. A protected transaction writes the changes, revision and retry result together (@decision). The client never submits a replacement balance.
 
-*Online transactions.* Public Cloud Code functions take identity from Unity's execution context. They call a #link("https://docs.unity.com/en-us/cloud-code/3.1.0/modules/stateful-cloud-code/state-scopes")[player-scoped function] through the official server SDK. Calls for one player run in order. The scoped entry requires #link("https://docs.unity.com/en-us/cloud-code/3.1.0/modules/stateful-cloud-code/function-access-control")[service access] and checks the scope before reading data. It keeps no second copy of the wallet in module state.
+*Course results.* Bind each attempt to an account, a course and the accepted rules. Check moves, pickups, stickers and ability costs before paying a win. These checks limit a fraudulent claim but cannot establish that the ball reached the hole. Playable courses, the Club guide and trustworthy completion evidence remain development work.
 
-Each batch has a stable ID, payload hash and expected revision. The server returns a recorded result for an identical retry. It commits changed values, the next revision and the deduplication record in one protected batch. A conflict requires a refresh. #link("https://docs.unity.com/en-us/cloud-save/concepts/player-data")[Protected player data] allows the owning player to read while reserving writes for trusted services.
+*App integrity.* Require request-bound #link("https://developer.android.com/google/play/integrity/standard")[Play Integrity] proof for production mutations. The module identifies the isolated development environment from the execution context. A client or promotional setting cannot waive the proof requirement. Google must verify real payments in every environment.
 
-*Level wins.* Bind an attempt to the authenticated player, course and rules version. Validate moves, pickups, sticker bounds and booster use before computing a payout. These checks cannot prove that a ball reached the hole. Remote Config controls course approval. Playable layouts and trustworthy completion validation remain release work. Manual result controls exist only in Editor and development builds and use the same Cloud Code checks.
+*Provider callbacks.* A client animation or SDK callback cannot authorize a grant. Production needs authenticated ingress for #link("https://docs.unity.com/en-us/grow/levelplay/platform/settings/server-to-server-callback")[LevelPlay rewards] and #link("https://developer.android.com/google/play/billing/rtdn-reference")[Google Play notifications]. Verify the provider evidence and apply each outcome once. Reverse only an identifiable entitlement still held by the account. Keep ambiguous or spent purchases for private review.
 
-*App integrity.* Android commands and checkout requests include fresh #link("https://developer.android.com/google/play/integrity/standard")[Play Integrity] proof bound to the request. Cloud Code checks the package, certificate, allowed app version, license and device verdict. Only the trusted development environment may disable this proof through its Remote Config policy for Editor and service tests. Other environments always require it. Purchase-provider checks and course approval remain enforced. App integrity does not prove a gameplay result or payment.
-
-*Daily gifts and ads.* Gifts use server UTC and permit one claim per account per day. Rewarded ads remain planned; a trusted #link("https://docs.unity.com/en-us/grow/levelplay/platform/settings/server-to-server-callback")[LevelPlay callback] must be verified and deduplicated before an ad grants value.
-
-*Store purchases.* Cloud Code authorizes one checkout flow for at most 15 minutes, ending no later than the sale. Google Play binds the payment to the account and flow. Verify that the order was created during this window, or that its exact pending token was recorded while authorization was valid. Consume authorization and save the grant and token receipt atomically before #link("https://docs.unity.com/en-us/iap/purchases")[confirming the Unity IAP order]. Interrupted delivery retries the same purchase. Paid orders rejected by delivery remain unconfirmed and expose a review reference.
-
+#pagebreak()
 == Offline play and updates <save>
 
-An online session can issue a bounded offline permit. The device stores each completed offline round with its permit, slot and original command ID. Rewards remain pending until Cloud Code accepts the batch. Daily gifts, paid boosters, Continues and checkout require a connection. Local clocks and balances cannot create value.
+A player without a saved account can practise with the included content. Signing in during a practice round leaves that round in practice. Returning players see their last complete installation and confirmed progress before the game contacts Unity. No connection is needed to restore these.
 
-A published manifest and its domain resources cannot change. Keep them available while attempts, offline permits or unresolved purchases can still refer to them. Pending payment resolution can outlast an offline permit. The server resolves those versions from trusted state; new actions use the player's current assignment. The structured economy Editor validates the shared model, publishes changed resources and their manifest, then activates the version. Pulling remote values requires a preview before local replacement. Minimum app version enforcement belongs to release policy.
+#table(
+  columns: (1.05fr, 2fr),
+  [Situation], [Player outcome],
+  [Before disconnection], [Cloud Code issues a permit for up to six wins in seven days. It records eligible courses and the applicable area, payout and progression versions.],
+  [Win offline], [Save the course result, command ID, permit and slot on the device. Show pending rewards separately. They cannot fund purchases or unlock another rewarded course.],
+  [Permit unavailable or full], [Keep practice available. Spending, paid abilities, Continues, gifts, ads and checkout require a connection.],
+  [Reconnect after a shop sale or a change in another area], [The unrelated change leaves the claim eligible. Check the account, expiry, unused slot and original result.],
+  [Course, win or progression rules changed], [Decline affected claims. An expired applicable event or permit also ends eligibility. Explain the result and preserve unresolved evidence.],
+  [Accepted result], [Apply Coins, XP, best stars, stickers and any album reward once. Competitive totals stay unchanged.],
+)
 
-== Designer and service tools
+The game estimates deadlines using server time and elapsed time while running. After a restart the device clock can guide presentation only. A new event needs a server assignment. End sales at their known deadlines and preserve owned items. An ongoing online attempt keeps the terms it started with.
 
-The economy Editor uses searchable catalog cards with native asset previews and selected item details. Grants, prices,
-windows and manifest references edit the canonical Remote Config types. Progression, reward and Club charts preview the
-same shared arithmetic used by the server. Publication rejects missing content as well as invalid economic references.
+== Designer workflow
 
-An Editor-only service window exposes the current identity, confirmed save, pending-command status and native store
-availability. It uses the existing service interfaces for sign-in and synchronization. Local purchase tests run the
-isolated native-order fixtures through Unity Test Runner and cannot grant cloud value or enable Analytics consent.
+Open *Services > Golfie*, choose the environment and compare local resources with deployed values. Change the version on the domain being edited. Preview payouts and check native assets and references. Retain earlier terms before activating new ones. Review incoming changes before replacing local files.
+
+Use #link("https://docs.unity.com/en-us/remote-config/templates")[Unity Remote Config Templates] for JSON values. The Editor checks references across resources. A #link("https://docs.unity.com/en-us/services/solutions/seasonal-events")[Game Override] can change the shop and win rewards together. Separate keys allow events to overlap. Unity resolves competing overrides for a key by priority.
+
+Publish required assets first. Publish base values in *Deployment* and individual campaigns in *Events*. The Editor retains earlier terms before activation. Players receive changes on their next sync. An open game refreshes at a known expiry, on reconnect or after 30 minutes in the background. @installation shows how updates reach offline play.
 
 == Performance targets <budgets>
 
-60 fps on a mid-range Android phone and at least 30 fps on one with 3 GB of RAM, up to 40 draw calls in a level, 350 MB of
-memory, a 5 s cold start and 1 s to load the next level. Economy requests batch queued commands and send changed keys together. Individual shots stay on the device.
+Target 60 fps on midrange Android phones and at least 30 fps on a 3 GB device. Budget 350 MB of memory, 40 draw calls in a level, 5 seconds for cold startup and 1 second between levels. Keep shots local. Reuse shop cards, pooled coin meshes and atlas textures. Measure on hardware after a change to the player build.

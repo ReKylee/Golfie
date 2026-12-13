@@ -75,6 +75,7 @@ MonoBehaviour:
   m_overridePlayerVersion: '[UnityEditor.PlayerSettings.bundleVersion]'
   m_GroupAssets:
   - {fileID: 11400000, guid: 570c91a1ec9251148b2f9a500ab5b94d, type: 2}
+  - {fileID: 11400000, guid: fb91f4f25f848ca49b4de99176cb4774, type: 2}
   - {fileID: 11400000, guid: f706d0f08d39e8d44bddbf7587d0cafc, type: 2}
   - {fileID: 11400000, guid: 2801c181058d9a14faddfc4bf5ba0d9d, type: 2}
   m_BuildSettings:
@@ -120,7 +121,9 @@ MonoBehaviour:
   m_GroupTemplateObjects:
   - {fileID: 11400000, guid: f9ab85a2bc40c6b468ba25bda6b18d67, type: 2}
   - {fileID: 11400000, guid: c012cae6e3b3da54ab377d5c93708d59, type: 2}
-  m_InitializationObjects: []
+  - {fileID: 11400000, guid: f401cf36e00c0c948a246017b4c8002d, type: 2}
+  m_InitializationObjects:
+  - {fileID: 11400000, guid: 158a8a029cffd124bb9ade72eada0e5a, type: 2}
   m_CertificateHandlerType:
     m_AssemblyName: 
     m_ClassName: 
@@ -130,6 +133,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1f836a9ca8254934e9d0521c9cd0a19b, type: 2}
   - {fileID: 11400000, guid: 2fb70ede1180c6d4d8082a0332e8c4b3, type: 2}
   - {fileID: 11400000, guid: 3800b4921c7b0d34c922123a10b54e19, type: 2}
+  - {fileID: 11400000, guid: 6688bfeff6f27ae4d9e4215d8112311c, type: 2}
   m_ActiveProfileId: fbbf0f9c56703c840a16779863cba336
   m_CcdManagedData:
     EnvironmentId: 

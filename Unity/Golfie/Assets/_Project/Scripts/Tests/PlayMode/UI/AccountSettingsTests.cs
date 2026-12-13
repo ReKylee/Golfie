@@ -89,12 +89,25 @@ namespace Golfie.UI.Tests
             Assert.That(_playerId.text, Is.EqualTo("player-a"));
             Assert.That(_username.text, Is.EqualTo("Birdie#67890"));
             Assert.That(_connect.interactable, Is.False);
-            Assert.That(_account.ConnectCalls, Is.Zero);
+            Assert.That(_account.SyncCalls, Is.Zero);
 
             _root.SetActive(false);
             _account.Username = "Another#12345";
             _account.NotifyChanged();
             Assert.That(_username.text, Is.EqualTo("Birdie#67890"), "Hidden settings must release the identity subscription.");
+        }
+
+        [Test]
+        public void LostCredentialOffersRestoreWithoutCreatingOrLinkingAGuest()
+        {
+            _account.RequiresSignIn = true;
+            _account.NotifyChanged();
+
+            Assert.That(_connect.interactable, Is.False);
+            Assert.That(_username.interactable, Is.False);
+            _restore.onClick.Invoke();
+            Assert.That(_account.RestoreCalls, Is.EqualTo(1));
+            Assert.That(_account.LinkCalls, Is.Zero);
         }
 
         [Test]
@@ -201,51 +214,5 @@ namespace Golfie.UI.Tests
         private T Control<T>(string name) where T : Component => Child(name).gameObject.AddComponent<T>();
 
         private TMP_Text Text(string name) => Control<TextMeshProUGUI>(name);
-
-        private sealed class FakeAccount : IAccountService
-        {
-            public string PlayerId { get; set; } = "player-a";
-            public string Username { get; set; } = "Golfer#12345";
-            public bool IsLinked { get; set; }
-            public bool CanSwitchAccount { get; set; } = true;
-            public int ConnectCalls, LinkCalls, RestoreCalls, CancelCalls;
-            public string RequestedName;
-            public TaskCompletionSource<bool> PendingLink;
-            public event Action IdentityChanged;
-
-            public void NotifyChanged() => IdentityChanged?.Invoke();
-
-            public Task<bool> ConnectAsync()
-            {
-                ConnectCalls++;
-                return Task.FromResult(true);
-            }
-
-            public Task LinkAsync()
-            {
-                LinkCalls++;
-                return PendingLink?.Task ?? Task.CompletedTask;
-            }
-
-            public Task RestoreAsync()
-            {
-                RestoreCalls++;
-                return Task.CompletedTask;
-            }
-
-            public Task RenameAsync(string username)
-            {
-                RequestedName = username;
-                Username = username + "#54321";
-                NotifyChanged();
-                return Task.CompletedTask;
-            }
-
-            public void CancelBrowser()
-            {
-                CancelCalls++;
-                PendingLink?.TrySetCanceled();
-            }
-        }
     }
 }

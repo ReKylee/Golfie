@@ -63,18 +63,20 @@ namespace Golfie.UI
             _retry.onClick.AddListener(Retry);
         }
 
-        private string Conflict => _save.NeedsReview ? _save.SyncMessage : null;
+        private string Conflict => _save.CanDiscardPending ? _save.SyncMessage : null;
 
         public void Refresh()
         {
             if (!_panel) return;
             if (_reviewedConflict != Conflict) _reviewedConflict = null;
             bool confirm = _reviewedConflict != null;
-            string message = _save.SyncMessage;
+            string message = ServiceProvider.Account?.RequiresSignIn == true
+                ? "Restore your Unity Player Account in Settings to sync."
+                : _save.SyncMessage;
             _panel.gameObject.SetActive(!string.IsNullOrEmpty(message));
-            _message.rectTransform.anchorMax = new Vector2(_save.NeedsReview ? 0.6f : 0.8f, 1);
-            _message.text = confirm ? "Discard all pending results? Your confirmed balance stays." : message;
-            _review.gameObject.SetActive(_save.NeedsReview);
+            _message.rectTransform.anchorMax = new Vector2(_save.CanDiscardPending ? 0.6f : 0.8f, 1);
+            _message.text = confirm ? "Discard the rejected batch? Your confirmed balance stays." : message;
+            _review.gameObject.SetActive(_save.CanDiscardPending);
             _review.interactable = _retry.interactable = !_busy && !_save.IsSyncing;
             _left.text = confirm ? "Keep" : "Review";
             _right.text = confirm ? "Discard" : "Retry";
@@ -92,14 +94,15 @@ namespace Golfie.UI
             _busy = true;
             try
             {
+                bool retryConflict = _save.NeedsReview && _reviewedConflict == null;
                 if (_reviewedConflict != null && _reviewedConflict == Conflict)
                     await _save.DiscardPendingAsync();
                 _reviewedConflict = null;
                 Refresh();
-                if (ServiceProvider.Account != null && !await ServiceProvider.Account.ConnectAsync()) return;
-                if (!ReferenceEquals(_save, ServiceProvider.Save)) return;
-                await _save.OpenSessionAsync();
-                await _save.FlushAsync();
+                await ServiceProvider.Account.SyncAsync();
+                // Only a deliberate retry can clear a review on this player's queue.
+                if (retryConflict && ReferenceEquals(_save, ServiceProvider.Save) && _save.IsOnline && _save.NeedsReview)
+                    await _save.FlushAsync();
             }
             catch (Exception error)
             {

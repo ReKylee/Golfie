@@ -1,11 +1,8 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
-using System.Threading;
 using System.Threading.Tasks;
 using Golfie.Contracts;
-using Golfie.Economy.Tests;
 using NUnit.Framework;
 
 namespace Golfie.Save.Tests
@@ -13,501 +10,202 @@ namespace Golfie.Save.Tests
     [Category("Integration")]
     public sealed class UnitySaveStateTests
     {
-        private const string Environment = "local-state-test";
-        private const string Player = "state-test-player";
-        private string _directory, _path;
-        private UnitySaveService _save;
+        private const string Project = "test-project";
+        private const string Environment = "test-environment";
+        private const string Included = "golfie_advertising_v1,golfie_club_v1,golfie_continue_v1," +
+            "golfie_courses_core_v1,golfie_daily_gifts_v1,golfie_progression_v1,golfie_shop_core_v1,golfie_wins_v1";
+        private const string Wins = "golfie_wins_v2";
+        private static readonly string Updated = Included.Replace("golfie_wins_v1", Wins);
+        private string _directory;
+        private EconomyDefinition _bundle;
 
         [SetUp]
         public void SetUp()
         {
-            _directory = Path.Combine(Path.GetTempPath(), "Golfie-SaveState-" + Guid.NewGuid().ToString("N"));
-            _path = Path.Combine(_directory, "cloudsave-v6",
-                RequestFingerprint.AccountId(Environment + "/" + Player) + ".json");
+            _directory = Path.Combine(Path.GetTempPath(), "Golfie-Save-" + Guid.NewGuid().ToString("N"));
+            _bundle = new EconomyDefinition
+            {
+                Version = Included,
+                CourseCatalogs = new[] { new CourseCatalogDefinition
+                {
+                    Id = "core", Courses = new[] { new CourseDefinition { Id = "first", Approved = true } }
+                } },
+                ShopCatalogs = new[] { new ShopCatalogDefinition { Id = "core" } }
+            };
         }
 
         [TearDown]
         public void TearDown()
         {
-            _save?.Dispose();
             if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
         }
 
-        [TestCase(-365)]
-        [TestCase(365)]
-        public async Task RestartDoesNotTreatCachedServerTimeAsCurrent(int cachedDays)
-        {
-            var data = Data();
-            data.Session.ServerUnixTime = DateTimeOffset.UtcNow.AddDays(cachedDays).ToUnixTimeSeconds();
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-
-            long before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            long estimate = _save.EstimatedServerUnixTime;
-            long after = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-
-            Assert.That(estimate, Is.InRange(before, after));
-            Assert.That(estimate, Is.Not.EqualTo(_save.Session.ServerUnixTime));
-        }
-
         [Test]
-        public async Task OfflineAbandonReportsRejectionUntilItCanCommit()
+        public async Task DisposalDuringContentPreparationCannotPublishIntoAnotherAccount()
         {
-            var data = Data();
-            data.LocalPermitId = Guid.NewGuid().ToString("N");
-            data.LocalAttempt = new AttemptData
-            {
-                Id = Guid.NewGuid().ToString("N"), CourseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id,
-                RulesVersion = data.Session.Definition.Version
-            };
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-            _save.SetSuspended(true);
-
-            Assert.That((await _save.AbandonOfflineAsync()).Status, Is.EqualTo(CommandStatus.Rejected));
-            Assert.That(PlayerSave.Read(_path, Environment, Player).LocalAttempt.Id, Is.EqualTo(data.LocalAttempt.Id));
-
-            _save.SetSuspended(false);
-            Assert.That((await _save.AbandonOfflineAsync()).Status, Is.EqualTo(CommandStatus.Applied));
-            Assert.That(_save.ActiveAttempt, Is.Null);
-            Assert.That(PlayerSave.Read(_path, Environment, Player).LocalAttempt, Is.Null);
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task InvalidSessionAdoptionCannotReplaceLiveOrDurableUncertainState(bool retained)
-        {
-            var data = PlayerSaveTests.State();
-            data.PlayerId = Player;
-            data.Environment = Environment;
-            data.Session.ProfileKey = "test-project/" + Environment + "/" + Player;
-            data.Session.AccountId = RequestFingerprint.AccountId(data.Session.ProfileKey);
-            data.Write(_path);
-            string durable = File.ReadAllText(_path);
-            _save = await CreateSaveAsync();
-            var previousSession = _save.Session;
-            var candidate = data.Clone();
-            candidate.Session = PlayerSave.Copy(data.Session);
-            var invalid = candidate.Session.Definition;
-            if (retained)
-            {
-                invalid = PlayerSave.Copy(data.Session).Definition;
-                invalid.Version = invalid.Manifest.Version = 2;
-                candidate.Session.RetainedDefinitions = new[] { invalid };
-            }
-            invalid.Progression.InitialRequirement = 0;
-            candidate.Values[SaveKeys.Coins.Name] = 999;
-
-            // Exercise the real durable-before-publish boundary without a network or a substitute service.
-            var error = await FailureAsync<InvalidDataException>(CommitAsync(next =>
-            {
-                next.Session = candidate.Session;
-                next.Values[SaveKeys.Coins.Name] = 999;
-            }));
-
-            Assert.That(error.InnerException, Is.InstanceOf<ArgumentException>());
-            Assert.That(_save.Session, Is.SameAs(previousSession));
-            Assert.That(_save.Load(SaveKeys.Coins), Is.EqualTo(100));
-            Assert.That(_save.PendingCount, Is.EqualTo(1));
-            Assert.That(File.ReadAllText(_path), Is.EqualTo(durable));
-            Assert.That(PlayerSave.Read(_path, Environment, Player).InFlight.BatchId, Is.EqualTo(data.InFlight.BatchId));
-        }
-
-        [Test]
-        public async Task ReplacedServerPermitKeepsLocalCourseAndClaimBoundToOriginalVersion()
-        {
-            var data = Data();
-            int originalVersion = data.Session.Definition.Version;
-            string courseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id;
-            int originalMoves = data.Session.Definition.CourseCatalogs[0].Courses[0].MoveLimit;
-            string permitId = Guid.NewGuid().ToString("N");
-            data.LocalPermitId = permitId;
-            data.LocalSlot = 2;
-            data.LocalAttempt = new AttemptData
-            {
-                Id = Guid.NewGuid().ToString("N"), CourseId = courseId, RulesVersion = originalVersion
-            };
-            data.Offline = new OfflinePermit
-            {
-                Id = permitId, RulesVersion = originalVersion, Capacity = 6,
-                ExpiresAt = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
-            };
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-
-            var incoming = PlayerSave.Copy(data.Session);
-            incoming.Definition.Version = incoming.Definition.Manifest.Version = originalVersion + 1;
-            incoming.Definition.CourseCatalogs[0].Courses[0].MoveLimit = originalMoves + 5;
-            incoming.RetainedDefinitions = Array.Empty<EconomyDefinition>();
-            data.RetainLocalDefinitions(incoming);
-            var candidate = data.Clone();
-            candidate.Session = incoming;
-            candidate.Offline = new OfflinePermit
-            {
-                Id = Guid.NewGuid().ToString("N"), RulesVersion = originalVersion + 1, Capacity = 6,
-                ExpiresAt = data.Offline.ExpiresAt
-            };
-            await CommitAsync(next =>
-            {
-                next.Session = candidate.Session;
-                next.Offline = candidate.Offline;
-            });
-
-            var config = UnityEngine.ScriptableObject.CreateInstance<Golfie.Economy.EconomyConfig>();
+            var install = Storage();
+            Activate(install, Open(install, Included));
+            using var save = UnitySaveService.CreatePractice();
+            int notifications = 0;
+            save.SessionChanged += () => notifications++;
+            save.StatusChanged += () => notifications++;
             try
             {
-                config.SetDefinitions(_save.Session.Definition, _save.Session.RetainedDefinitions);
-                Assert.That(config.FindCourse(courseId, originalVersion).MoveLimit, Is.EqualTo(originalMoves));
-                Assert.That(config.FindCourse(courseId).MoveLimit, Is.EqualTo(originalMoves + 5));
+                await save.AttachPlayerAsync(_directory, Environment, "first", _ => throw new InvalidOperationException(),
+                    Project, _bundle, _ =>
+                    {
+                        save.Dispose();
+                        return Task.CompletedTask;
+                    });
+                Assert.Fail("A disposed account cannot adopt this installation.");
             }
-            finally { UnityEngine.Object.DestroyImmediate(config); }
-
-            var result = await _save.CompleteOfflineAsync(new GameCommand
+            catch (ObjectDisposedException)
             {
-                Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.Win,
-                AttemptId = data.LocalAttempt.Id, CourseId = courseId, RulesVersion = originalVersion,
-                RemainingMoves = 1
-            });
-            Assert.That(result.Status, Is.EqualTo(CommandStatus.Pending));
-            var durable = PlayerSave.Read(_path, Environment, Player);
-            Assert.That(durable.Pending[0].AttemptId, Is.EqualTo(permitId));
-            Assert.That(durable.Pending[0].OfflineSlot, Is.EqualTo(2));
-            Assert.That(durable.Pending[0].RulesVersion, Is.EqualTo(originalVersion));
-            Assert.That(durable.Offline.Id, Is.EqualTo(candidate.Offline.Id));
-            Assert.That(durable.Offline.Id, Is.Not.EqualTo(permitId));
-            Assert.That(_save.Load(SaveKeys.Coins), Is.Zero, "Only the server may accept this old-permit claim.");
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task UnresolvedOnlineBeginCannotStartAnOfflineRound(bool inFlight)
-        {
-            var data = Data();
-            string courseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id;
-            var begin = new GameCommand
-            {
-                Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.Begin,
-                CourseId = courseId, RulesVersion = data.Session.Definition.Version
-            };
-            data.Offline = new OfflinePermit
-            {
-                Id = Guid.NewGuid().ToString("N"), RulesVersion = begin.RulesVersion, Capacity = 6,
-                ExpiresAt = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
-            };
-            data.Pending.Add(begin);
-            if (inFlight)
-                data.InFlight = new ExecuteBatchRequest
-                {
-                    BatchId = Guid.NewGuid().ToString("N"), ExpectedRevision = data.Revision,
-                    Commands = new[] { PlayerSave.Copy(begin) }
-                };
-            data.Write(_path);
-            string durable = File.ReadAllText(_path);
-            _save = await CreateSaveAsync();
-
-            var result = await _save.BeginOfflineAsync(courseId);
-
-            Assert.That(result.Status, Is.EqualTo(CommandStatus.Rejected));
-            Assert.That(_save.ActiveAttempt, Is.Null);
-            Assert.That(_save.HasOfflineAttempt, Is.False);
-            Assert.That(_save.PendingCount, Is.EqualTo(1));
-            Assert.That(File.ReadAllText(_path), Is.EqualTo(durable),
-                "A rejected offline start must not consume a slot or discard the uncertain online start.");
-            var restored = PlayerSave.Read(_path, Environment, Player);
-            Assert.That(restored.Pending[0].Id, Is.EqualTo(begin.Id));
-            Assert.That(restored.InFlight?.BatchId, Is.EqualTo(data.InFlight?.BatchId));
-        }
-
-        [TestCase(CommandKind.Win, 0)]
-        [TestCase(CommandKind.OfflineWin, 1)]
-        public async Task PendingResultsStillAllowTheNextOfflineRound(CommandKind kind, int expectedSlot)
-        {
-            var data = Data();
-            string courseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id;
-            data.Offline = new OfflinePermit
-            {
-                Id = Guid.NewGuid().ToString("N"), RulesVersion = data.Session.Definition.Version,
-                Capacity = 6, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
-            };
-            if (kind == CommandKind.Win)
-                data.Attempt = new AttemptData
-                {
-                    Id = Guid.NewGuid().ToString("N"), CourseId = courseId,
-                    RulesVersion = data.Session.Definition.Version
-                };
-            var pending = new GameCommand
-            {
-                Id = Guid.NewGuid().ToString("N"), Kind = kind, CourseId = courseId,
-                RulesVersion = data.Session.Definition.Version,
-                AttemptId = data.Attempt?.Id ?? data.Offline.Id, OfflineSlot = 0
-            };
-            data.Pending.Add(pending);
-            data.InFlight = new ExecuteBatchRequest
-            {
-                BatchId = Guid.NewGuid().ToString("N"), ExpectedRevision = data.Revision,
-                Commands = new[] { PlayerSave.Copy(pending) }
-            };
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-
-            var result = await _save.BeginOfflineAsync(courseId);
-
-            Assert.That(result.Status, Is.EqualTo(CommandStatus.Applied));
-            Assert.That(_save.HasOfflineAttempt, Is.True);
-            Assert.That(_save.ActiveAttempt.CourseId, Is.EqualTo(courseId));
-            Assert.That(_save.PendingCount, Is.EqualTo(1));
-            Assert.That(_save.Load(SaveKeys.Coins), Is.Zero, "Pending rewards remain unspendable.");
-            var restored = PlayerSave.Read(_path, Environment, Player);
-            Assert.That(restored.LocalPermitId, Is.EqualTo(data.Offline.Id));
-            Assert.That(restored.LocalSlot, Is.EqualTo(expectedSlot));
-            Assert.That(restored.Offline.NextSlot, Is.Zero, "Only an accepted server claim advances the permit.");
-            Assert.That(restored.Pending[0].Id, Is.EqualTo(pending.Id));
-            Assert.That(restored.InFlight.BatchId, Is.EqualTo(data.InFlight.BatchId));
-        }
-
-        [Test]
-        public async Task CommitPreparesOnAWorkerAndPublishesOnTheCallerContext()
-        {
-            var data = Data();
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-            int callerThread = Thread.CurrentThread.ManagedThreadId;
-            var paused = await PauseBeforeAdoptionAsync(next => next.Values[SaveKeys.Coins.Name] = 25);
-            try
-            {
-                Assert.That(paused.WorkerThread, Is.Not.EqualTo(callerThread));
-                Assert.That(paused.Operation.IsCompleted, Is.False);
-                Assert.That(_save.Load(SaveKeys.Coins), Is.Zero,
-                    "The worker must not publish its candidate into the live service.");
-                Assert.That(PlayerSave.Read(_path, Environment, Player).Values[SaveKeys.Coins.Name], Is.EqualTo(25));
+                Assert.That(save.Session, Is.Null);
+                Assert.That(notifications, Is.Zero);
+                Assert.That(Storage().Restore().Values[SaveKeys.Coins.Name], Is.EqualTo(80));
             }
-            finally { paused.Context.Run(); }
-            await paused.Operation;
-
-            Assert.That(_save.Load(SaveKeys.Coins), Is.EqualTo(25));
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task LifecycleChangePreservesCompletedWriteWithoutPublishingEvents(bool dispose)
-        {
-            var data = Data();
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-            int progress = 0, sessions = 0, status = 0;
-            _save.ProgressChanged += () => progress++;
-            _save.SessionChanged += () => sessions++;
-            _save.StatusChanged += () => status++;
-            var command = new GameCommand
-            {
-                Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.OfflineWin,
-                CourseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id,
-                RulesVersion = data.Session.Definition.Version, AttemptId = Guid.NewGuid().ToString("N")
-            };
-            var paused = await PauseBeforeAdoptionAsync(next => next.Pending.Add(PlayerSave.Copy(command)));
-            if (dispose) _save.Dispose();
-            else _save.SetSuspended(true);
-            paused.Context.Run();
-            if (dispose) await FailureAsync<ObjectDisposedException>(paused.Operation);
-            else await FailureAsync<InvalidOperationException>(paused.Operation);
-
-            var durable = PlayerSave.Read(_path, Environment, Player);
-            Assert.That(durable.Pending.Count, Is.EqualTo(1));
-            Assert.That(durable.Pending[0].Id, Is.EqualTo(command.Id));
-            Assert.That(_save.PendingCount, Is.EqualTo(dispose ? 0 : 1));
-            Assert.That(progress + sessions, Is.Zero);
-            Assert.That(status, Is.EqualTo(dispose ? 0 : 1),
-                "Only the explicit suspension transition may notify before resume.");
-
-            _save.SetSuspended(false);
-            Assert.That(progress, Is.EqualTo(dispose ? 0 : 1));
-            Assert.That(sessions, Is.EqualTo(dispose ? 0 : 1));
-            Assert.That(status, Is.EqualTo(dispose ? 0 : 2));
-            _save.SetSuspended(false);
-            Assert.That(progress, Is.EqualTo(dispose ? 0 : 1), "Resume must not publish the same change twice.");
         }
 
         [Test]
-        public async Task OfflineSuccessIsDurableBeforeNotificationAndKeepsTheGateUntilCompletion()
+        public async Task UpdatedDomainsSurviveRestartWithoutRewritingUnchangedContent()
         {
-            var data = Data();
-            string courseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id;
-            data.Offline = new OfflinePermit
-            {
-                Id = Guid.NewGuid().ToString("N"), RulesVersion = data.Session.Definition.Version,
-                Capacity = 6, ExpiresAt = DateTimeOffset.UtcNow.AddDays(1).ToUnixTimeSeconds()
-            };
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-            int callerThread = Thread.CurrentThread.ManagedThreadId;
-            int notifications = 0;
-            _save.ProgressChanged += () =>
-            {
-                notifications++;
-                Assert.That(Thread.CurrentThread.ManagedThreadId, Is.EqualTo(callerThread));
-                Assert.That(_save.IsSyncing, Is.True);
-                var durable = PlayerSave.Read(_path, Environment, Player);
-                Assert.That(durable.LocalAttempt.Id, Is.EqualTo(_save.ActiveAttempt.Id));
-                var busy = _save.BeginOfflineAsync(courseId);
-                Assert.That(busy.IsCompleted, Is.True, "A busy offline action must reject without waiting for the gate.");
-                Assert.That(busy.GetAwaiter().GetResult().Status, Is.EqualTo(CommandStatus.Rejected));
-            };
+            var install = Storage();
+            var session = Open(install, Updated);
+            session.Resources = new Dictionary<string, string> { [Wins] = "{\"XpCompletion\":77}" };
+            var saved = Activate(install, session);
+            Assert.That(session.Definition.CourseCatalogs, Is.SameAs(_bundle.CourseCatalogs));
+            Assert.That(session.Definition.ShopCatalogs, Is.SameAs(_bundle.ShopCatalogs));
+            string path = Directory.GetFiles(_directory, "golfie_*.json", SearchOption.AllDirectories)[0];
+            var modified = File.GetLastWriteTimeUtc(path);
+            var unchanged = Open(install, Updated);
+            Assert.That(install.Resolve(unchanged, saved), Is.Null);
+            Assert.That(unchanged.Definition, Is.SameAs(session.Definition));
 
-            var result = await _save.BeginOfflineAsync(courseId);
-
-            Assert.That(result.Status, Is.EqualTo(CommandStatus.Applied));
-            Assert.That(notifications, Is.EqualTo(1));
-            Assert.That(_save.IsSyncing, Is.False);
-            Assert.That(_save.ActiveAttempt.Id, Is.EqualTo(result.Id));
-            Assert.That(_save.Load(SaveKeys.Coins), Is.Zero);
+            using var offline = await RestoreAsync();
+            Assert.That(offline.IsOnline, Is.False);
+            Assert.That(offline.Session.Definition.Wins.XpCompletion, Is.EqualTo(77));
+            Assert.That(offline.Load(SaveKeys.Coins), Is.EqualTo(80));
+            Assert.That(Directory.GetFiles(_directory, "golfie_*.json", SearchOption.AllDirectories), Has.Length.EqualTo(1));
+            Assert.That(File.GetLastWriteTimeUtc(path), Is.EqualTo(modified));
+            string checkpoint = Directory.GetFiles(_directory, "player_*.json", SearchOption.AllDirectories)[0];
+            Assert.That(File.ReadAllText(checkpoint), Does.Not.Contain("XpCompletion"));
         }
 
         [Test]
-        public async Task FailedOfflineWriteDoesNotAcknowledgeOrPublishTheCandidate()
+        public void AccountsShareResourcesButKeepIndependentAssignmentsAcrossRollbackAndBuildUpdates()
         {
-            var data = Data();
-            data.LocalPermitId = Guid.NewGuid().ToString("N");
-            data.LocalAttempt = new AttemptData
-            {
-                Id = Guid.NewGuid().ToString("N"), CourseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id,
-                RulesVersion = data.Session.Definition.Version
-            };
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-            string durable = File.ReadAllText(_path);
-            Directory.CreateDirectory(_path + ".tmp");
-            int notifications = 0;
-            _save.ProgressChanged += () => notifications++;
+            var player = Storage();
+            var session = Open(player, Updated);
+            session.Resources = new Dictionary<string, string> { [Wins] = "{\"XpCompletion\":77}" };
+            Activate(player, session);
 
-            var error = await FailureAsync<Exception>(_save.AbandonOfflineAsync());
+            var second = Storage("second");
+            Assert.That(second.Restore().Session, Is.Null);
+            Assert.That(second.InstalledKeys, Does.Contain(Wins));
+            Activate(second, Open(second, Updated));
+            Activate(player, Open(player, Included));
+            Assert.That(Storage().Restore().Session.Definition, Is.SameAs(_bundle));
+            Assert.That(Storage("second").Restore().Session.Definition.Wins.XpCompletion, Is.EqualTo(77));
+            Assert.That(Storage(environment: "other").InstalledKeys, Does.Not.Contain(Wins));
+            Assert.That(Storage(project: "other").Restore().Session, Is.Null);
 
+            _bundle = session.Definition;
+            Assert.That(Storage("second").Restore().Session.Definition, Is.SameAs(_bundle));
+            Assert.That(Directory.GetFiles(_directory, "golfie_*.json", SearchOption.AllDirectories), Is.Empty);
+        }
+
+        [Test]
+        public void PartialDownloadAndInterruptedCommitLeaveThePriorSelectionIntact()
+        {
+            var install = Storage();
+            var original = Activate(install, Open(install, Included));
+            var replacement = Open(install, Updated);
+            Assert.Throws<InvalidDataException>(() => install.Resolve(replacement, original));
+
+            replacement.Resources = new Dictionary<string, string> { [Wins] = "{\"XpCompletion\":77}" };
+            var staged = install.Resolve(replacement, original);
+            var next = original.Candidate();
+            next.AcceptSession(replacement);
+            string path = Directory.GetFiles(_directory, "player_*.json", SearchOption.AllDirectories)[0];
+            Directory.CreateDirectory(path + ".tmp");
+            var error = Assert.Catch<Exception>(() => install.Commit(next, staged));
             Assert.That(error, Is.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
-            Assert.That(_save.ActiveAttempt.Id, Is.EqualTo(data.LocalAttempt.Id));
-            Assert.That(File.ReadAllText(_path), Is.EqualTo(durable));
-            Assert.That(notifications, Is.Zero);
-            Assert.That(_save.IsSyncing, Is.False);
+            Assert.That(Storage().Restore().Session.Selection, Is.EqualTo(Included));
         }
 
         [Test]
-        public async Task WaitingSubmissionOwnsItsCommandBeforeTheCallerCanChangeIt()
+        public async Task OfflineSlotAndUncertainBatchSurviveRestartWithoutBankingPendingRewards()
         {
-            var data = Data();
-            data.Attempt = new AttemptData
+            var install = Storage();
+            Activate(install, Open(install, Included));
+            using (var offline = await RestoreAsync())
             {
-                Id = Guid.NewGuid().ToString("N"), CourseId = data.Session.Definition.CourseCatalogs[0].Courses[0].Id,
-                RulesVersion = data.Session.Definition.Version
-            };
-            data.Write(_path);
-            _save = await CreateSaveAsync();
-            var command = new GameCommand
-            {
-                Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.Win,
-                CourseId = data.Attempt.CourseId, AttemptId = data.Attempt.Id,
-                RulesVersion = data.Attempt.RulesVersion, RemainingMoves = 2
-            };
-            string originalId = command.Id;
-            var gate = (SemaphoreSlim)typeof(UnitySaveService)
-                .GetField("_gate", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_save);
-            await gate.WaitAsync();
-            Task<CommandResult> operation;
-            try
-            {
-                operation = _save.SubmitAsync(command);
-                Assert.That(operation.IsCompleted, Is.False);
-                command.Id = Guid.NewGuid().ToString("N");
-                command.AttemptId = Guid.NewGuid().ToString("N");
-                command.RemainingMoves = 999;
+                var started = await offline.BeginOfflineAsync("first");
+                Assert.That(started.Status, Is.EqualTo(CommandStatus.Applied));
             }
-            finally { gate.Release(); }
-
-            var result = await operation;
-
-            Assert.That(result.Status, Is.EqualTo(CommandStatus.Pending));
-            Assert.That(result.Id, Is.EqualTo(originalId));
-            var durable = PlayerSave.Read(_path, Environment, Player);
-            Assert.That(durable.Pending[0].Id, Is.EqualTo(originalId));
-            Assert.That(durable.Pending[0].AttemptId, Is.EqualTo(data.Attempt.Id));
-            Assert.That(durable.Pending[0].RemainingMoves, Is.EqualTo(2));
-        }
-
-        private async Task<(Task Operation, QueuedContext Context, int WorkerThread)> PauseBeforeAdoptionAsync(
-            Action<PlayerSave> update)
-        {
-            var started = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var release = new ManualResetEventSlim();
-            var context = new QueuedContext();
-            var previous = SynchronizationContext.Current;
-            Task operation;
-            try
+            using (var resumed = await RestoreAsync())
             {
-                SynchronizationContext.SetSynchronizationContext(context);
-                operation = CommitAsync(next =>
+                Assert.That(resumed.ActiveAttempt.RulesVersion, Is.EqualTo(Included));
+                var submitted = await resumed.CompleteOfflineAsync(new GameCommand
                 {
-                    started.TrySetResult(Thread.CurrentThread.ManagedThreadId);
-                    if (!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The test did not release its worker.");
-                    update(next);
+                    Id = Guid.NewGuid().ToString("N"), AttemptId = resumed.ActiveAttempt.Id, CourseId = "first"
                 });
+                Assert.That(submitted.Status, Is.EqualTo(CommandStatus.Pending));
+                Assert.That(resumed.Load(SaveKeys.Coins), Is.EqualTo(80));
+                Assert.That(resumed.CanBeginOffline("first"), Is.False);
             }
-            finally { SynchronizationContext.SetSynchronizationContext(previous); }
-            try
-            {
-                Assert.That(await Task.WhenAny(started.Task, Task.Delay(5000)), Is.SameAs(started.Task));
-                release.Set();
-                Assert.That(await Task.WhenAny(context.Posted, Task.Delay(5000)), Is.SameAs(context.Posted));
-                return (operation, context, await started.Task);
-            }
-            finally { release.Set(); }
+
+            var queued = install.Restore();
+            var request = queued.PrepareBatch();
+            install.Commit(queued);
+            var recovered = Storage().Restore();
+            Assert.That(recovered.Pending[0].OfflineSlot, Is.Zero);
+            Assert.That(recovered.Request().BatchId, Is.EqualTo(request.BatchId));
+            Assert.That(RequestFingerprint.Batch(install.Profile, recovered.Request()), Is.EqualTo(queued.InFlight.Fingerprint));
         }
 
-        private sealed class QueuedContext : SynchronizationContext
+        [TestCase("wins", false)]
+        [TestCase("courses_core", false)]
+        [TestCase("shop_core", true)]
+        public async Task OnlyRelevantDeadlinesCloseRewardedOfflinePlay(string domain, bool eligible)
         {
-            private readonly ConcurrentQueue<(SendOrPostCallback Callback, object State)> _callbacks = new();
-            private readonly TaskCompletionSource<bool> _posted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            public Task Posted => _posted.Task;
-
-            public override void Post(SendOrPostCallback callback, object state)
-            {
-                _callbacks.Enqueue((callback, state));
-                _posted.TrySetResult(true);
-            }
-
-            public void Run()
-            {
-                var previous = Current;
-                try
-                {
-                    SetSynchronizationContext(this);
-                    while (_callbacks.TryDequeue(out var callback)) callback.Callback(callback.State);
-                }
-                finally { SetSynchronizationContext(previous); }
-            }
+            var install = Storage();
+            var session = Open(install, Included);
+            session.Offline.Deadlines = new Dictionary<string, long> { [domain] = 1 };
+            Activate(install, session);
+            using var offline = await RestoreAsync();
+            Assert.That(offline.CanBeginOffline("first"), Is.EqualTo(eligible));
+            Assert.That(offline.IsOnline, Is.False);
         }
 
-        private static PlayerSave Data()
+        private EconomyInstallation Storage(string player = "first", string environment = Environment, string project = Project) =>
+            new(_directory, project, environment, player, _bundle);
+
+        private Task<UnitySaveService> RestoreAsync() =>
+            UnitySaveService.CreateAsync(_directory, Environment, "first", _ => throw new InvalidOperationException(),
+                Project, _bundle, _ => Task.CompletedTask);
+
+        private static SessionInfo Open(EconomyInstallation installation, string version) => new()
         {
-            var data = PlayerSave.New(Environment, Player);
-            string profile = "test-project/" + Environment + "/" + Player;
-            data.Session = new SessionInfo
+            Selection = version, RevisionAtOpen = 1, ProfileKey = installation.Profile,
+            AccountId = RequestFingerprint.AccountId(installation.Profile),
+            Progress = new Dictionary<string, int> { [SaveKeys.Coins.Name] = 80 },
+            Offline = new OfflinePermit
             {
-                Definition = EconomyConfigTests.LoadDefinition(), ProfileKey = profile,
-                AccountId = RequestFingerprint.AccountId(profile)
-            };
-            return data;
-        }
+                Id = Guid.NewGuid().ToString("N"), EligibleCourses = new[] { "first" },
+                Capacity = 1, RulesVersion = new EconomyDefinition { Version = version }.RewardVersion,
+                ExpiresAt = DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 3600
+            }
+        };
 
-        private Task<UnitySaveService> CreateSaveAsync() => UnitySaveService.CreateAsync(_directory, Environment, Player,
-            _ => Task.FromException<string>(new InvalidOperationException("This local test does not request integrity.")));
-
-        private Task CommitAsync(Action<PlayerSave> update) =>
-            (Task)typeof(UnitySaveService).GetMethod("CommitAsync", BindingFlags.Instance | BindingFlags.NonPublic)
-                .Invoke(_save, new object[] { update, null });
-
-        private static async Task<T> FailureAsync<T>(Task operation) where T : Exception
+        private static PlayerSave Activate(EconomyInstallation installation, SessionInfo session)
         {
-            try { await operation; }
-            catch (T error) { return error; }
-            Assert.Fail("Expected " + typeof(T).Name + ".");
-            return null;
+            var next = installation.Restore();
+            var staged = installation.Resolve(session, next);
+            next.AcceptSession(session);
+            installation.Commit(next, staged, prune: true);
+            return next;
         }
     }
 }

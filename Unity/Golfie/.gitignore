@@ -141,3 +141,10 @@ crashlytics-build.properties
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
 .vscode/
+
+# Local Cloud Code server and LevelPlay package metadata
+/Assets/CloudCode.meta
+/Assets/CloudCode/CloudCodeLocalServerSettings.asset*
+/Assets/LevelPlay.meta
+/Assets/LevelPlay/Editor.meta
+/Assets/LevelPlay/Editor/LevelPlayVersions.json*

@@ -1,0 +1,11 @@
+{
+  "name": "Golfie.Services.Content",
+  "rootNamespace": "Golfie.Services",
+  "references": [
+    "Golfie.Contracts",
+    "Golfie.Courses",
+    "Golfie.Economy",
+    "Unity.Addressables",
+    "Unity.ResourceManager"
+  ]
+}

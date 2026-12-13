@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Golfie.Contracts;
+using EconomyResources = Golfie.Editor.Economy.EconomyResources;
 using Golfie.Purchasing;
 using NUnit.Framework;
 using Unity.Services.DeploymentApi.Editor;
@@ -25,16 +26,16 @@ namespace Golfie.Economy.Tests
             Assert.That(audience.Matches("player", "assigned", null), Is.False);
         }
 
-        [Test]
-        public void PricesOnlySurviveRefreshesWithTheSameAssignment()
+        [TestCase("player", "first", "sale", true)]
+        [TestCase("player", "second", "sale", false)]
+        [TestCase("other", "first", "sale", false)]
+        [TestCase("player", "first", "regular", false)]
+        public void PricesOnlySurviveRefreshesWithTheSameAssignment(string player, string release, string tag, bool valid)
         {
             string[] tags = { "sale" };
             var audience = new CatalogAudience("player", "first", tags);
-            Assert.That(audience.Matches("player", "first", new[] { "sale" }), Is.True);
-            Assert.That(audience.Matches("player", "second", tags), Is.False);
-            Assert.That(audience.Matches("other", "first", tags), Is.False);
-            tags[0] = "regular";
-            Assert.That(audience.Matches("player", "first", tags), Is.False);
+            tags[0] = tag;
+            Assert.That(audience.Matches(player, release, tags), Is.EqualTo(valid));
         }
     }
 
@@ -44,10 +45,12 @@ namespace Golfie.Economy.Tests
         private const string USku = "com.theclub.golfie.coin.bundle.small";
         private static OfferDefinition Offer(string listing = "coin_bundle_small", string sku = USku) =>
             new() { CatalogListingId = listing, USku = sku, Kind = PurchaseKind.Iap };
-        private static EconomyDefinition Assigned(params OfferDefinition[] offers) => new()
+        private static EconomyDefinition Assigned(params OfferDefinition[] offers)
         {
-            Catalogs = new[] { new CatalogDefinition { Id = "test", Offers = offers } }
-        };
+            var definition = new EconomyDefinition { ShopCatalogs = new[] { new ShopCatalogDefinition { Id = "core" } } };
+            definition.ShopCatalogs[0].Offers = offers;
+            return definition;
+        }
 
         // Unity constructs these products internally. Reproduce a second fetch without a store connection.
         private static StoreProduct Fetched(string listing, decimal price) =>
@@ -66,10 +69,10 @@ namespace Golfie.Economy.Tests
             var assigned = Assigned(Offer());
             var cached = Fetched("catalog/coin_bundle_small", 5);
             var products = new List<StoreProduct> { cached };
-            var remote = GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { cached.definition });
-            Assert.That(GooglePlayCatalog.FetchedIds(assigned, remote, products).Values.Single(), Is.EqualTo("catalog/coin_bundle_small"));
+            var remote = StoreCatalog.FilterDefinitions(new List<ProductDefinition> { cached.definition });
+            Assert.That(StoreCatalog.FetchedIds(assigned, remote, products).Values.Single(), Is.EqualTo("catalog/coin_bundle_small"));
             remote.Clear();
-            Assert.That(GooglePlayCatalog.FetchedIds(assigned, remote, products), Is.Empty);
+            Assert.That(StoreCatalog.FetchedIds(assigned, remote, products), Is.Empty);
         }
 
         [Test]
@@ -79,38 +82,57 @@ namespace Golfie.Economy.Tests
             const string nativeId = "catalog/coin_bundle_small";
             var cached = Fetched("catalog/old", 5);
             var sale = Fetched(nativeId, 3);
-            var definitions = GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { sale.definition });
+            var definitions = StoreCatalog.FilterDefinitions(new List<ProductDefinition> { sale.definition });
             var products = new List<StoreProduct> { cached };
-            Assert.That(GooglePlayCatalog.FetchedIds(assigned, definitions, products), Is.Empty);
+            Assert.That(StoreCatalog.FetchedIds(assigned, definitions, products), Is.Empty);
             typeof(StoreProduct).GetMethod("AddCatalogListing", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(cached, new object[] { sale.catalogListings[nativeId] });
-            var matched = GooglePlayCatalog.FetchedIds(assigned, definitions, products).Single();
+            var matched = StoreCatalog.FetchedIds(assigned, definitions, products).Single();
             Assert.That(matched.Value, Is.EqualTo(nativeId));
-            var current = GooglePlayCatalog.CurrentListing(matched.Key, matched.Value, cached);
-            var quote = UnityIapService.Quote(current);
-            Assert.That(quote.Price, Is.EqualTo("€3"));
-            var changed = GooglePlayCatalog.CurrentListing(matched.Key, matched.Value, Fetched(nativeId, 5));
-            Assert.That(UnityIapService.Quote(changed), Is.Not.EqualTo(quote));
-            Assert.That(GooglePlayCatalog.CurrentListing(matched.Key, matched.Value, Fetched("catalog/old", 3)), Is.Null);
-            products.Add(sale);
-            Assert.That(GooglePlayCatalog.FetchedIds(assigned, definitions, products), Is.Empty);
+            var current = StoreCatalog.CurrentListing(matched.Key, matched.Value, cached);
+            Assert.That(UnityIapService.Quote(current).Price, Is.EqualTo("€3"));
+        }
+
+        [Test]
+        public void NewPriceInvalidatesTheDisplayedQuote()
+        {
+            const string id = "catalog/coin_bundle_small";
+            var offer = Offer();
+            var shown = StoreCatalog.CurrentListing(offer, id, Fetched(id, 3));
+            var changed = StoreCatalog.CurrentListing(offer, id, Fetched(id, 5));
+            Assert.That(UnityIapService.Quote(changed), Is.Not.EqualTo(UnityIapService.Quote(shown)));
+        }
+
+        [Test]
+        public void AnotherListingCannotSupplyTheSameQuote()
+        {
+            Assert.That(StoreCatalog.CurrentListing(Offer(), "catalog/coin_bundle_small", Fetched("catalog/old", 3)), Is.Null);
+        }
+
+        [Test]
+        public void DuplicateProductsCannotSupplyAnUnambiguousPrice()
+        {
+            var sale = Fetched("catalog/coin_bundle_small", 3);
+            var products = new List<StoreProduct> { Fetched("catalog/old", 5), sale };
+            var definitions = new List<ProductDefinition> { sale.definition };
+            Assert.That(StoreCatalog.FetchedIds(Assigned(Offer()), definitions, products), Is.Empty);
         }
 
         [Test]
         public void UnityIapListingsMatchCanonicalOffersAndGrantOwnership()
         {
-            var assigned = EconomyConfigTests.LoadDefinition();
-            var items = new EconomyIndex(assigned).Items;
-            var expected = assigned.Catalogs.SelectMany(catalog => catalog.Offers).Where(offer => offer.Kind == PurchaseKind.Iap)
-                .ToDictionary(offer => offer.CatalogListingId, StringComparer.Ordinal);
+            var assigned = EconomyResources.LoadDefinition();
+            var items = assigned.Items;
+            var expected = assigned.Offers.Values.Select(entry => entry.Offer).Where(offer => offer.Kind == PurchaseKind.Iap);
             var definitions = new List<ProductDefinition>();
             foreach (string path in Directory.EnumerateFiles("Assets/_Project/Data/Shop/Listings", "*.ucat", SearchOption.AllDirectories))
             {
                 var listing = ReadListing(path);
                 var errors = listing.Validate().Where(s => s.Level == SeverityLevel.Error).Select(s => s.Detail);
                 Assert.That(errors, Is.Empty, path);
-                string listingId = GooglePlayCatalog.CatalogListingId(listing.CatalogListingId);
-                Assert.That(expected.TryGetValue(listingId, out var offer), Is.True, path);
+                string listingId = StoreCatalog.CatalogListingId(listing.CatalogListingId);
+                Assert.That(assigned.Offers.TryGetValue(listingId, out var entry), Is.True, path);
+                var offer = entry.Offer;
                 Assert.That(listing.uSku, Is.EqualTo(offer.USku), path);
                 var type = Enum.Parse<ProductType>(listing.ProductType.ToString());
                 bool ownership = items[offer.USku].Grants.Any(grant => grant.Limit == 1);
@@ -119,9 +141,9 @@ namespace Golfie.Economy.Tests
                     type, listing.CatalogListingId));
             }
             Assert.That(definitions.Select(d => (d.catalogListingId, d.id)),
-                Is.EquivalentTo(expected.Values.Select(p => ("catalog/" + p.CatalogListingId, p.USku))));
+                Is.EquivalentTo(expected.Select(p => ("catalog/" + p.CatalogListingId, p.USku))));
             var products = definitions.Select(d => Fetched(d, 1)).ToList();
-            Assert.That(GooglePlayCatalog.FetchedIds(assigned, GooglePlayCatalog.FilterDefinitions(definitions), products).Count,
+            Assert.That(StoreCatalog.FetchedIds(assigned, StoreCatalog.FilterDefinitions(definitions), products).Count,
                 Is.EqualTo(products.Count));
         }
 
@@ -136,50 +158,57 @@ namespace Golfie.Economy.Tests
             };
             foreach (var definition in definitions)
             {
-                var single = GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { definition });
+                var single = StoreCatalog.FilterDefinitions(new List<ProductDefinition> { definition });
                 var products = new List<StoreProduct> { Fetched(definition, 3) };
-                var matched = GooglePlayCatalog.FetchedIds(assigned, single, products);
+                var matched = StoreCatalog.FetchedIds(assigned, single, products);
                 Assert.That(matched.Values.Single(), Is.EqualTo(definition.catalogListingId));
             }
-            Assert.That(GooglePlayCatalog.FilterDefinitions(definitions), Is.Empty);
+            Assert.That(StoreCatalog.FilterDefinitions(definitions), Is.Empty);
         }
 
         [Test]
-        public void RejectsDuplicateMissingAndMismatchedNativeListings()
+        public void DuplicateNormalizedListingIdsAreAmbiguous()
         {
-            var assigned = Assigned(Offer());
             const string medium = "com.theclub.golfie.coin.bundle.medium";
             var definitions = new List<ProductDefinition>
             {
                 new(USku, USku, ProductType.Consumable, "catalog/coin_bundle_small"),
                 new(medium, medium, ProductType.Consumable, "coin_bundle_small")
             };
-            Assert.That(GooglePlayCatalog.FilterDefinitions(definitions), Is.Empty);
-            foreach (var invalid in new ProductDefinition[]
-            {
-                new(USku, USku, ProductType.Consumable, ""),
-                new(USku, ProductType.Consumable),
-                new(USku, USku, ProductType.Consumable, "catalog/Coin_Bundle_Small"),
-                new(USku, medium, ProductType.Consumable, "catalog/coin_bundle_small")
-            })
-                Assert.That(GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { invalid }), Is.Empty);
-            var mismatched = Fetched("catalog/coin_bundle_medium", 3);
-            var remote = GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { mismatched.definition });
-            Assert.That(GooglePlayCatalog.FetchedIds(assigned, remote, new List<StoreProduct> { mismatched }), Is.Empty);
+            Assert.That(StoreCatalog.FilterDefinitions(definitions), Is.Empty);
+        }
+
+        [TestCase(USku, "")]
+        [TestCase(USku, null)]
+        [TestCase(USku, "catalog/Coin_Bundle_Small")]
+        [TestCase("com.theclub.golfie.coin.bundle.medium", "catalog/coin_bundle_small")]
+        public void NativeDefinitionsRequireAValidListingAndMatchingStoreSku(string storeSku, string listing)
+        {
+            var invalid = listing == null ? new ProductDefinition(USku, ProductType.Consumable)
+                : new ProductDefinition(USku, storeSku, ProductType.Consumable, listing);
+            Assert.That(StoreCatalog.FilterDefinitions(new List<ProductDefinition> { invalid }), Is.Empty);
         }
 
         [Test]
-        public void DuplicateListingAcrossAssignedCatalogsCannotOpenCheckout()
+        public void NativeListingMustMatchTheAssignedSku()
         {
             var assigned = Assigned(Offer());
-            assigned.Catalogs = new[]
-            {
-                assigned.Catalogs[0],
-                new CatalogDefinition { Id = "another_catalog", Offers = new[] { Offer() } }
-            };
+            var mismatched = Fetched("catalog/coin_bundle_medium", 3);
+            var remote = StoreCatalog.FilterDefinitions(new List<ProductDefinition> { mismatched.definition });
+            Assert.That(StoreCatalog.FetchedIds(assigned, remote, new List<StoreProduct> { mismatched }), Is.Empty);
+        }
+
+        [Test]
+        public void NewAssignmentMapsItsOwnOfferReferences()
+        {
+            var previous = Assigned(Offer());
+            var current = Assigned(Offer());
             var product = Fetched("catalog/coin_bundle_small", 3);
-            var remote = GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { product.definition });
-            Assert.That(GooglePlayCatalog.FetchedIds(assigned, remote, new List<StoreProduct> { product }), Is.Empty);
+            var remote = StoreCatalog.FilterDefinitions(new List<ProductDefinition> { product.definition });
+            var ids = StoreCatalog.FetchedIds(current, remote, new List<StoreProduct> { product });
+
+            Assert.That(ids.Keys.Single(), Is.SameAs(current.Offers["coin_bundle_small"].Offer));
+            Assert.That(ids.ContainsKey(previous.Offers["coin_bundle_small"].Offer), Is.False);
         }
 
         [Test]
@@ -187,10 +216,11 @@ namespace Golfie.Economy.Tests
         {
             var offer = Offer();
             offer.Kind = PurchaseKind.Wallet;
+            offer.CoinsPrice = 1;
             var product = Fetched("catalog/coin_bundle_small", 3);
-            var remote = GooglePlayCatalog.FilterDefinitions(new List<ProductDefinition> { product.definition });
-            Assert.That(GooglePlayCatalog.FetchedIds(Assigned(offer), remote, new List<StoreProduct> { product }), Is.Empty);
-            Assert.That(GooglePlayCatalog.CurrentListing(offer, product.definition.catalogListingId, product), Is.Null);
+            var remote = StoreCatalog.FilterDefinitions(new List<ProductDefinition> { product.definition });
+            Assert.That(StoreCatalog.FetchedIds(Assigned(offer), remote, new List<StoreProduct> { product }), Is.Empty);
+            Assert.That(StoreCatalog.CurrentListing(offer, product.definition.catalogListingId, product), Is.Null);
         }
     }
 }

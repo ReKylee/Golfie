@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 #if UNITY_ANDROID && !UNITY_EDITOR
 using Google.Play.Common;
@@ -7,10 +8,16 @@ using Google.Play.Integrity;
 
 namespace Golfie.Purchasing
 {
+    public interface IIntegrityService
+    {
+        Task<string> RequestAsync(string requestHash);
+    }
+
     /// <summary>
-    /// A shared, warmed Google provider. Every protected request receives its own bound token.
+    /// Shares a prepared Standard Integrity provider across the account and purchase services.
+    /// Proofs are single-request values and never enter the save or the retry queue.
     /// </summary>
-    public sealed class PlayIntegrity
+    public sealed class PlayIntegrity : IIntegrityService
     {
         private readonly long _projectNumber;
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -24,8 +31,6 @@ namespace Golfie.Purchasing
         {
             if (_projectNumber <= 0)
                 throw new InvalidOperationException("Configure the Google Cloud project number.");
-            if (string.IsNullOrEmpty(requestHash) || requestHash.Length != 43)
-                throw new ArgumentException("A SHA-256 request fingerprint is required.", nameof(requestHash));
 #if UNITY_ANDROID && !UNITY_EDITOR
             return RequestTokenAsync(requestHash);
 #else
@@ -37,30 +42,31 @@ namespace Golfie.Purchasing
         private async Task<string> RequestTokenAsync(string requestHash)
         {
             _manager ??= new StandardIntegrityManagerV2();
-            for (int attempt = 0; attempt < 2; attempt++)
+            try { return await RequestOnceAsync(requestHash); }
+            catch (IntegrityFailure error) when (error.Code == StandardIntegrityErrorCode.IntegrityTokenProviderInvalid)
             {
-                var preparing = _preparing ??= Await(_manager.PrepareIntegrityToken(new PrepareIntegrityTokenRequest(_projectNumber)));
-                try
-                {
-                    var provider = await preparing;
-                    var token = await Await(provider.Request(new StandardIntegrityTokenRequest(requestHash)));
-                    if (string.IsNullOrWhiteSpace(token.Token))
-                        throw new InvalidOperationException("Google Play returned no integrity token.");
-                    return token.Token;
-                }
-                catch (IntegrityFailure error) when (attempt == 0 &&
-                    error.Code == StandardIntegrityErrorCode.IntegrityTokenProviderInvalid)
-                {
-                    if (ReferenceEquals(_preparing, preparing)) _preparing = null;
-                }
-                catch
-                {
-                    if (ReferenceEquals(_preparing, preparing) && (preparing.IsFaulted || preparing.IsCanceled))
-                        _preparing = null;
-                    throw;
-                }
+                // Only Google's explicit provider invalidation permits re-preparing and trying again.
+                return await RequestOnceAsync(requestHash);
             }
-            throw new InvalidOperationException("The Google Play integrity provider could not be refreshed.");
+        }
+
+        private async Task<string> RequestOnceAsync(string requestHash)
+        {
+            var preparation = _preparing ??= Await(_manager.PrepareIntegrityToken(
+                new PrepareIntegrityTokenRequest(_projectNumber)));
+            try
+            {
+                var provider = await preparation;
+                var proof = await Await(provider.Request(new StandardIntegrityTokenRequest(requestHash)));
+                if (string.IsNullOrWhiteSpace(proof.Token)) throw new InvalidOperationException("Google Play returned no proof.");
+                return proof.Token;
+            }
+            catch (Exception error) when (!preparation.IsCompletedSuccessfully ||
+                error is IntegrityFailure { Code: StandardIntegrityErrorCode.IntegrityTokenProviderInvalid })
+            {
+                if (_preparing == preparation) _preparing = null;
+                throw;
+            }
         }
 
         private static async Task<T> Await<T>(PlayAsyncOperation<T, StandardIntegrityError> operation)
@@ -79,8 +85,9 @@ namespace Golfie.Purchasing
 
             operation.Completed += Completed;
             // Keep completion attached after a timeout so a late native error is disposed.
-            var finished = await Task.WhenAny(completion.Task, Task.Delay(TimeSpan.FromSeconds(60)));
-            if (finished != completion.Task) throw new TimeoutException("Google Play integrity timed out.");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+            using var registration = timeout.Token.Register(() =>
+                completion.TrySetException(new TimeoutException("Google Play integrity timed out.")));
             return await completion.Task;
         }
 

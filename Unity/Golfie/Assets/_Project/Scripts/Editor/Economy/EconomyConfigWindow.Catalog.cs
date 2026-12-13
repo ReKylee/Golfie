@@ -12,14 +12,14 @@ namespace Golfie.Editor.Economy
     internal sealed partial class EconomyConfigWindow
     {
         private readonly Dictionary<string, CatalogCard> _cards = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, int[]> _offersBySku = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<int>> _offersBySku = new(StringComparer.Ordinal);
         private string[] _cardIds = Array.Empty<string>(), _filteredCardIds = Array.Empty<string>();
         private string _catalogSearch = "", _catalogSelectionId;
         private bool _showItemDetails, _catalogSettings, _deliverySettings, _catalogFieldsChanged;
         private Vector2 _galleryScroll, _detailScroll;
         private static GUIStyle _cardName, _placeholder;
 
-        // View data only. The editable values remain in the selected canonical CatalogDefinition.
+        // View data only. The editable values remain in the selected canonical ShopCatalogDefinition.
         private readonly struct CatalogCard
         {
             internal readonly string Sku, Title, Price;
@@ -41,16 +41,14 @@ namespace Golfie.Editor.Economy
         {
             _cards.Clear();
             _offersBySku.Clear();
-            if (_draft.Value is not CatalogDefinition catalog) return;
-            var offers = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+            if (_draft.Value is not ShopCatalogDefinition catalog) return;
             for (int i = 0; i < catalog.Offers.Length; i++)
             {
                 string sku = catalog.Offers[i]?.USku;
                 if (string.IsNullOrEmpty(sku)) continue;
-                if (!offers.TryGetValue(sku, out var indexes)) offers.Add(sku, indexes = new List<int>());
+                if (!_offersBySku.TryGetValue(sku, out var indexes)) _offersBySku.Add(sku, indexes = new List<int>());
                 indexes.Add(i);
             }
-            foreach (var pair in offers) _offersBySku[pair.Key] = pair.Value.ToArray();
             var owned = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < catalog.Items.Length; i++)
             {
@@ -58,7 +56,7 @@ namespace Golfie.Editor.Economy
                 owned.Add(sku);
                 _cards.Add("item:" + i, Card(sku, i));
             }
-            foreach (string sku in offers.Keys)
+            foreach (string sku in _offersBySku.Keys)
                 if (!owned.Contains(sku)) _cards.Add("reference:" + sku, Card(sku, -1));
             _cardIds = _cards.Keys.ToArray();
             if (_catalogSelectionId == null || !_cards.ContainsKey(_catalogSelectionId))
@@ -71,11 +69,11 @@ namespace Golfie.Editor.Economy
                 string price = "No offer";
                 if (_offersBySku.TryGetValue(sku, out var indexes))
                 {
+                    if (indexes.Count > 1) return new CatalogCard(sku, title, indexes.Count + " offers", index);
                     var offer = catalog.Offers[indexes[0]];
                     price = offer.Kind == PurchaseKind.Iap ? "Store purchase" :
                         offer.CoinsPrice > 0 && offer.DiamondsPrice > 0 ? offer.CoinsPrice + " Coins + " + offer.DiamondsPrice + " Diamonds" :
                         offer.DiamondsPrice > 0 ? offer.DiamondsPrice + " Diamonds" : offer.CoinsPrice + " Coins";
-                    if (indexes.Length > 1) price = indexes.Length + " offers";
                 }
                 return new CatalogCard(sku, title, price, index);
             }
@@ -85,7 +83,7 @@ namespace Golfie.Editor.Economy
             _cards[id].Title.IndexOf(_catalogSearch, StringComparison.OrdinalIgnoreCase) >= 0 ||
             _cards[id].Sku.IndexOf(_catalogSearch, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
 
-        private void DrawCatalog(Rect rect, CatalogDefinition catalog)
+        private void DrawCatalog(Rect rect, ShopCatalogDefinition catalog)
         {
             bool wide = rect.width >= 850;
             using (new GUILayout.AreaScope(new Rect(rect.x, rect.y, rect.width, 26)))
@@ -181,7 +179,7 @@ namespace Golfie.Editor.Economy
             if (AssetPreview.IsLoadingAssetPreview(asset.GetEntityId())) Repaint();
         }
 
-        private void DrawCatalogDetails(Rect rect, CatalogDefinition catalog)
+        private void DrawCatalogDetails(Rect rect, ShopCatalogDefinition catalog)
         {
             using var area = new GUILayout.AreaScope(rect);
             _detailScroll = EditorGUILayout.BeginScrollView(_detailScroll, GUILayout.ExpandHeight(true));
@@ -195,8 +193,8 @@ namespace Golfie.Editor.Economy
                 if (_catalogSettings)
                 {
                     EditorGUILayout.LabelField("Catalog settings", EditorStyles.boldLabel);
-                    DrawEditable(root.Children[nameof(CatalogDefinition.Id)]);
-                    DrawEditable(root.Children[nameof(CatalogDefinition.Window)]);
+                    DrawEditable(root.Children[nameof(ShopCatalogDefinition.Id)]);
+                    DrawEditable(root.Children[nameof(ShopCatalogDefinition.Window)]);
                     DrawDeliverySettings();
                     GUILayout.Space(18);
                 }
@@ -206,7 +204,7 @@ namespace Golfie.Editor.Economy
                     if (_contentIssues.TryGetValue(card.Sku, out string issue)) EditorGUILayout.HelpBox(issue + ". Publication is blocked while this item is offered or granted.", MessageType.Warning);
                     if (card.ItemIndex >= 0)
                     {
-                        var item = root.Children[nameof(CatalogDefinition.Items)].Children[card.ItemIndex];
+                        var item = root.Children[nameof(ShopCatalogDefinition.Items)].Children[card.ItemIndex];
                         DrawEditable(item.Children[nameof(ItemDefinition.USku)]);
                         GUILayout.Space(10);
                         EditorGUILayout.LabelField("Grants", EditorStyles.boldLabel);
@@ -252,7 +250,7 @@ namespace Golfie.Editor.Economy
             GUILayout.Space(8);
         }
 
-        private void DrawItemOffers(InspectorProperty root, CatalogDefinition catalog, CatalogCard card)
+        private void DrawItemOffers(InspectorProperty root, ShopCatalogDefinition catalog, CatalogCard card)
         {
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -272,7 +270,7 @@ namespace Golfie.Editor.Economy
                     if (GUILayout.Button("Remove", EditorStyles.miniButton, GUILayout.Width(60)))
                         EditCatalog(catalog, () => catalog.Offers = catalog.Offers.Where((_, i) => i != index).ToArray());
                 }
-                var property = root.Children[nameof(CatalogDefinition.Offers)].Children[index];
+                var property = root.Children[nameof(ShopCatalogDefinition.Offers)].Children[index];
                 DrawEditable(property.Children[nameof(OfferDefinition.CatalogListingId)]);
                 DrawEditable(property.Children[nameof(OfferDefinition.Kind)]);
                 if (offer.Kind == PurchaseKind.Wallet || offer.CoinsPrice != 0 || offer.DiamondsPrice != 0)
@@ -293,7 +291,7 @@ namespace Golfie.Editor.Economy
             _catalogFieldsChanged |= EditorGUI.EndChangeCheck();
         }
 
-        private void ShowAddCatalogMenu(CatalogDefinition catalog)
+        private void ShowAddCatalogMenu(ShopCatalogDefinition catalog)
         {
             var menu = new GenericMenu();
             menu.AddItem(new GUIContent("New item"), false, () => EditCatalog(catalog, () =>
@@ -310,14 +308,14 @@ namespace Golfie.Editor.Economy
             menu.ShowAsContext();
         }
 
-        private void AddOffer(CatalogDefinition catalog, string sku) => EditCatalog(catalog, () =>
+        private void AddOffer(ShopCatalogDefinition catalog, string sku) => EditCatalog(catalog, () =>
         {
             catalog.Offers = catalog.Offers.Append(new OfferDefinition { USku = sku }).ToArray();
             if (!_cards.Values.Any(card => card.Sku == sku && card.ItemIndex >= 0)) _catalogSelectionId = "reference:" + sku;
             _showItemDetails = true;
         });
 
-        private void EditCatalog(CatalogDefinition catalog, Action edit) => EditorApplication.delayCall += () =>
+        private void EditCatalog(ShopCatalogDefinition catalog, Action edit) => EditorApplication.delayCall += () =>
         {
             if (!this || !ReferenceEquals(_draft?.Value, catalog)) return;
             edit();

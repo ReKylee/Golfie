@@ -1,0 +1,9 @@
+{
+  "name": "Golfie.Services.Advertisements",
+  "rootNamespace": "Golfie.Advertisements",
+  "references": [
+    "Golfie.Contracts",
+    "Golfie.Save",
+    "Unity.LevelPlay"
+  ]
+}

@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Golfie.Contracts;
+using Golfie.Save;
+using Unity.Services.CloudCode.Apis;
+using Unity.Services.CloudCode.Core;
+
+namespace Golfie.Cloud
+{
+    public sealed partial class PlayerEconomy
+    {
+        internal static readonly string[] AdKeys =
+            { AdvertisementLedger.Key.Name, SaveKeys.Attempt.Name, SaveKeys.Progress.Name };
+
+        /// <summary>
+        /// Reserves a placement against the current protected player and the active round's accepted rules.
+        /// </summary>
+        [CloudCodeFunction("PrepareAd", Access.Player)]
+        public async Task<string> PrepareAd([CloudCodeService] IExecutionContext context, AdPlacement placement)
+        {
+            var (player, _) = Player(context);
+            if ((uint)placement > (uint)AdPlacement.Interstitial) return string.Empty;
+            var data = await PlayerData.ReadAsync(_api, context, player, AdKeys);
+            if (data.RevisionLock == null || data.Load(AdvertisementLedger.Key) is not { } ledger) return string.Empty;
+
+            string attempt = placement is AdPlacement.Undo or AdPlacement.Continue
+                ? data.Load(SaveKeys.Attempt)?.RulesVersion : null;
+            var (active, _, deadlines, round) = await _rules.ActiveAsync(context, attempt);
+            string ticket = ledger.Prepare(data, active.Definition.Advertising, round.Definition, placement,
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds(), deadlines.GetValueOrDefault("advertising"));
+            if (ticket == null || data.Changes.Count > 0 && !await data.CommitAsync(_api, context, player))
+                return string.Empty;
+            return ticket;
+        }
+    }
+
+    /// <summary>
+    /// Only the authenticated callback ingress may submit verified LevelPlay events.
+    /// </summary>
+    public sealed class AdCallbacks
+    {
+        private readonly IGameApiClient _api;
+        private readonly IPushClient _push;
+
+        public AdCallbacks(IGameApiClient api, IPushClient push)
+        {
+            _api = api;
+            _push = push;
+        }
+
+        [CloudCodeFunction("ConfirmLevelPlayReward", Access.Service)]
+        public async Task<bool> ConfirmLevelPlayReward([CloudCodeService] IExecutionContext context,
+            string playerId, AdPlacement placement, string ticketId, string eventId)
+        {
+            if (!string.IsNullOrEmpty(context.PlayerId) || string.IsNullOrEmpty(context.ServiceToken))
+                throw new UnauthorizedAccessException("The reward callback requires a service identity.");
+            if (string.IsNullOrWhiteSpace(playerId) || playerId.Length > 128 ||
+                eventId is not { Length: > 0 and <= 128 } || !Guid.TryParseExact(ticketId, "N", out _))
+                return false;
+            var data = await PlayerData.ReadAsync(_api, context, playerId, PlayerEconomy.AdKeys);
+            var ledger = data.Load(AdvertisementLedger.Key);
+            if (ledger == null || data.RevisionLock == null || !ledger.Confirm(data, placement, ticketId,
+                eventId, DateTimeOffset.UtcNow.ToUnixTimeSeconds())) return false;
+            if (data.Changes.Count == 0) return true;
+            if (!await data.CommitAsync(_api, context, playerId)) return false;
+            await PlayerData.PushChangesAsync(_push, context, playerId);
+            return true;
+        }
+    }
+}

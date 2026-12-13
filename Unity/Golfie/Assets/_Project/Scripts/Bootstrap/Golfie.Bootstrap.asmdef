@@ -1,0 +1,18 @@
+{
+  "name": "Golfie.Bootstrap",
+  "rootNamespace": "Golfie.Services",
+  "references": [
+    "Golfie.Contracts",
+    "Golfie.Courses",
+    "Golfie.Services",
+    "Golfie.Services.Accounts",
+    "Golfie.Services.Settings",
+    "Golfie.Services.Analytics",
+    "Golfie.Services.Content",
+    "Golfie.Services.Economy",
+    "Golfie.Services.Leaderboards",
+    "Golfie.Services.Advertisements",
+    "Golfie.Save",
+    "Golfie.Purchasing"
+  ]
+}

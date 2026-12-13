@@ -4,15 +4,17 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Golfie.Contracts;
 using Golfie.Courses;
-
 using Golfie.Save;
 using Golfie.Services;
+using Golfie.UI;
+using NUnit.Framework;
+using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.AddressableAssets;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Golfie.Economy.Tests
@@ -40,16 +42,18 @@ namespace Golfie.Economy.Tests
     [PrebuildSetup(typeof(GameSceneStartup)), PostBuildCleanup(typeof(GameSceneStartup))]
     public abstract class GameSceneFixture
     {
-        protected AssetReferenceT<EconomyConfig> ConfigReference { get; set; }
+        protected static EconomyDefinition ShippedConfig =>
+            Golfie.Editor.Economy.EconomyResources.LoadDefinition();
         protected SnapshotSave Save { get; private set; }
 
-        protected CourseCatalog Configure(EconomyConfig config, CourseCatalog courses = null)
+        protected CourseCatalog Configure(EconomyDefinition config, CourseCatalog courses = null)
         {
             if (!courses)
                 courses = AssetDatabase.LoadAssetAtPath<CourseCatalog>("Assets/_Project/Data/Config/CourseCatalog.asset");
-            Save = new SnapshotSave(Golfie.Editor.Economy.EconomyResources.LoadDefinition());
+            Save = new SnapshotSave(config);
+            ServiceProvider.Content = new AddressableContent(config, courses.Id);
             ServiceProvider.Save = Save;
-            ServiceProvider.Settings = new Golfie.Services.SettingsService("test-" + Guid.NewGuid().ToString("N"));
+            ServiceProvider.Settings = new FixtureSettings();
             ServiceProvider.Economy = new EconomyService(config, courses, Save);
             return ServiceProvider.Economy.Courses;
         }
@@ -58,6 +62,27 @@ namespace Golfie.Economy.Tests
         {
             using var serialized = new SerializedObject(component);
             return (T)serialized.FindProperty(name).objectReferenceValue;
+        }
+
+        protected static IEnumerator WaitForHome(HomeScreen home)
+        {
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (!home.IsReady && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(home.IsReady, Is.True);
+        }
+
+        protected static void AssertPlayableHoles(HomeScreen home, int unlocked)
+        {
+            var map = Field<ScrollRect>(home, "map").content.GetComponent<CourseMap>();
+            var courses = ServiceProvider.Economy.Courses;
+            Assert.That(map.Count, Is.EqualTo(courses.Count));
+            for (int i = 0; i < map.Count; i++)
+            {
+                var node = map[i];
+                Assert.That(node.Course, Is.SameAs(courses[i]));
+                Assert.That(Field<TMP_Text>(node, "number").text, Is.EqualTo($"Hole {i + 1}"));
+                Assert.That(node.GetComponent<Button>().IsInteractable(), Is.EqualTo(i < unlocked), $"Hole {i + 1}");
+            }
         }
 
         [UnityTearDown]
@@ -72,26 +97,49 @@ namespace Golfie.Economy.Tests
             ServiceProvider.Settings = null;
             ServiceProvider.Economy = null;
             ServiceProvider.Iap = null;
-            if (ConfigReference?.IsValid() == true) ConfigReference.ReleaseAsset();
-            ConfigReference = null;
+            ServiceProvider.Content?.Dispose();
+            ServiceProvider.Content = null;
+        }
+
+        private sealed class FixtureSettings : ISettingsService
+        {
+            public AgeGroup Age { get; set; } = AgeGroup.Adult;
+            public event Action AgeChanged { add { } remove { } }
+            public string ActivePlayer { get; set; }
+            public void RestoreVolumes(UnityEngine.Audio.AudioMixer mixer) { }
+            public float GetVolume(UnityEngine.Audio.AudioMixerGroup group) => 1f;
+            public void SetVolume(UnityEngine.Audio.AudioMixerGroup group, float volume) { }
+            public bool GetAnalyticsConsent(string playerId) => false;
+            public void SetAnalyticsConsent(string playerId, bool enabled) { }
+            public void Flush() { }
         }
 
         // Fixed confirmed snapshots isolate presentation tests from the Cloud Code authority.
         protected sealed class SnapshotSave : ISaveService
         {
             private readonly Dictionary<string, object> _values = new(StringComparer.Ordinal);
-            public string PlayerId => "ui-test-player";
             public SessionInfo Session { get; private set; }
-            public long EstimatedServerUnixTime => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            public AttemptData ActiveAttempt => Load(SaveKeys.Attempt);
+            public long EstimatedServerUnixTime { get; private set; } = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+            internal void AdvanceTime(long seconds)
+            {
+                EstimatedServerUnixTime += seconds;
+                ((EconomyService)ServiceProvider.Economy).NotifySaleWindowChanged();
+            }
+            public string PlayerId => Session?.AccountId;
+            public AttemptData ActiveAttempt { get; private set; }
+            public bool CanBeginOffline(string courseId) => false;
+            public CommandResult TakeGift() => null;
             public bool IsOnline { get; private set; } = true;
             public bool IsSyncing => false;
             public bool NeedsReview => !string.IsNullOrEmpty(SyncMessage);
             public bool HasOfflineAttempt => false;
+            public bool CanDiscardPending => NeedsReview && PendingCount > 0;
             public int PendingCount { get; private set; }
             public string SyncMessage { get; private set; } = string.Empty;
             public GameCommand LastCommand { get; private set; }
             internal CommandStatus SubmitStatus { get; set; } = CommandStatus.Rejected;
+            internal Action<string> ReadObserved { get; set; }
             public event Action ProgressChanged;
             public event Action SessionChanged;
             public event Action StatusChanged;
@@ -105,11 +153,19 @@ namespace Golfie.Economy.Tests
                 {
                     Definition = definition,
                     ServerUnixTime = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-                    AccountId = PlayerId,
+                    AccountId = "ui-test-player",
                     ProfileKey = "ui-test-profile",
                     ConfigAssignmentHash = "ui-test-assignment"
                 };
                 SessionChanged?.Invoke();
+            }
+
+            internal void UsePracticeMode()
+            {
+                Session = null;
+                IsOnline = false;
+                SessionChanged?.Invoke();
+                StatusChanged?.Invoke();
             }
 
             internal void SetOnline(bool online)
@@ -132,7 +188,7 @@ namespace Golfie.Economy.Tests
                 ProgressChanged?.Invoke();
             }
 
-            internal void AssignAttempt(AttemptData attempt) => _values[SaveKeys.Attempt.Name] = attempt;
+            internal void AssignAttempt(AttemptData attempt) => ActiveAttempt = attempt;
 
             internal void PublishApplied(GameCommand command, CommandResult result) =>
                 CommandsApplied?.Invoke(new[] { command }, new BatchResult
@@ -140,8 +196,14 @@ namespace Golfie.Economy.Tests
                     Status = CommandStatus.Applied, Results = new[] { result }
                 });
 
-            public T Load<T>(SaveKey<T> key) =>
-                _values.TryGetValue(key.Name, out var value) ? (T)value : key.DefaultValue;
+            public int Load(SaveKey<int> key) => Read(key);
+            public long Load(SaveKey<long> key) => Read(key);
+
+            private T Read<T>(SaveKey<T> key)
+            {
+                ReadObserved?.Invoke(key.Name);
+                return _values.TryGetValue(key.Name, out var value) ? (T)value : key.DefaultValue;
+            }
 
             public Task<CommandResult> SubmitAsync(GameCommand command)
             {
@@ -153,8 +215,6 @@ namespace Golfie.Economy.Tests
                 });
             }
 
-            public Task OpenSessionAsync() => Task.CompletedTask;
-            public Task RefreshAsync() => Task.CompletedTask;
             public Task FlushAsync() => Task.CompletedTask;
             public Task<CommandResult> BeginOfflineAsync(string courseId) =>
                 Task.FromResult(new CommandResult { Status = CommandStatus.Rejected });

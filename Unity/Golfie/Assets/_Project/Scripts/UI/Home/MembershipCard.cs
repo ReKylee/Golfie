@@ -1,3 +1,4 @@
+using Golfie.Contracts;
 using Golfie.Services;
 using Golfie.Save;
 using LitMotion;
@@ -25,6 +26,8 @@ namespace Golfie.UI
 		private RectTransform xpFill;
 
 		private MotionHandle _fill;
+		private ProgressionDefinition _shownRules;
+		private int _shownXp;
 		private ISaveService _progress;
 		private IAccountService _account;
 
@@ -36,32 +39,53 @@ namespace Golfie.UI
 			if (_account != null) _account.IdentityChanged += RefreshName;
 			RefreshName();
 			_progress.ProgressChanged += RefreshProgress;
-			_progress.SessionChanged += RefreshProgress;
+			_progress.SessionChanged += RefreshSession;
 			RefreshProgress();
 		}
 
 		private void OnDisable()
 		{
 			_progress.ProgressChanged -= RefreshProgress;
-			_progress.SessionChanged -= RefreshProgress;
+			_progress.SessionChanged -= RefreshSession;
 			if (_account != null) _account.IdentityChanged -= RefreshName;
 			_fill.TryCancel();
+			_shownRules = null;
 		}
 
 		private void RefreshName()
 		{
-			playerName.text = string.IsNullOrEmpty(_account?.Username) ? "Guest" : _account.Username;
+			playerName.text = string.IsNullOrEmpty(_account?.PlayerId) ? "Offline" :
+				!string.IsNullOrEmpty(_account.Username) ? _account.Username :
+				_account.IsLinked ? "Unity Player" : "Guest";
+		}
+
+		private void RefreshSession()
+		{
+			if (!ReferenceEquals(_shownRules, _progress.Session?.Definition.Progression)) RefreshProgress();
 		}
 
 		private void RefreshProgress()
 		{
+			var rules = _progress.Session?.Definition.Progression;
+			if (rules == null)
+			{
+				_fill.TryCancel();
+				_shownRules = null;
+				rankName.text = "Practice";
+				accountLevel.text = xpLabel.text = string.Empty;
+				badge.enabled = false;
+				xpFill.anchorMax = new Vector2(0f, xpFill.anchorMax.y);
+				return;
+			}
 			int xp = _progress.Load(SaveKeys.Experience);
-			var economy = ServiceProvider.Economy;
-			if (economy.Config.Progression == null) return;
-			var rank = economy.Config.Progression.Evaluate(xp);
+			if (ReferenceEquals(_shownRules, rules) && _shownXp == xp) return;
+			_shownRules = rules;
+			_shownXp = xp;
+			var rank = rules.Evaluate(xp);
 			rankName.text = rank.Rank.Title;
 			accountLevel.text = rank.Level.ToString();
 			var color = rank.Rank.BadgeColor;
+			badge.enabled = true;
 			badge.color = new Color(color.R, color.G, color.B, color.A);
 			xpLabel.text = $"{rank.XpIntoLevel:N0} / {rank.XpForNextLevel:N0} XP";
 
@@ -70,7 +94,7 @@ namespace Golfie.UI
 			if (!Mathf.Approximately(xpFill.anchorMax.x, progress))
 				_fill = LMotion.Create(xpFill.anchorMax.x, progress, 0.9f)
 							   .WithEase(Ease.OutCubic).WithDelay(0.4f)
-							   .Bind(x => xpFill.anchorMax = new Vector2(x, xpFill.anchorMax.y)).AddTo(this);
+							   .Bind(xpFill, static (x, fill) => fill.anchorMax = new Vector2(x, fill.anchorMax.y));
 		}
 	}
 }

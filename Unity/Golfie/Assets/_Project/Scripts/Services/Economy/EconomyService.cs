@@ -9,176 +9,174 @@ using Object = UnityEngine.Object;
 namespace Golfie.Economy
 {
     /// <summary>
-    /// Creates gameplay commands from confirmed progress and the player's assigned rules.
+    /// Binds a player's current assignment to the map and pins commands to their accepted rules.
     /// </summary>
     public sealed class EconomyService : IEconomyService
     {
+        private readonly EconomyDefinition _bundled;
         private readonly ISaveService _save;
-        public EconomyConfig Config { get; }
-        public CourseCatalog Courses { get; }
-        public bool CanSpend => _save.Session != null && _save.IsOnline && !_save.IsSyncing &&
-            !_save.NeedsReview && _save.PendingCount == 0;
+        private TaskCompletionSource<bool> _practice;
 
-        public EconomyService(EconomyConfig config, CourseCatalog courses, ISaveService save)
+        public EconomyDefinition Definition { get; private set; }
+        public CourseCatalog Courses { get; }
+        public string BundledMapAddress => _bundled.Areas[Courses.Id].MapPrefabAddress;
+        public bool IsPractice => _save.Session == null;
+        public bool CanSpend => !IsPractice && !PracticingRound && _save.IsOnline &&
+            !_save.IsSyncing && !_save.NeedsReview && _save.PendingCount == 0;
+
+        internal Task PracticeEnded => _practice?.Task ?? Task.CompletedTask;
+
+        // A reconnect cannot promote an in-flight practice shot to a rewarded attempt.
+        public bool PracticingRound
         {
-            if (!config) throw new ArgumentNullException(nameof(config));
-            if (!courses) throw new ArgumentNullException(nameof(courses));
+            get => _practice != null;
+            set
+            {
+                if (value)
+                    _practice ??= new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                else if (_practice != null)
+                {
+                    _practice.SetResult(true);
+                    _practice = null;
+                }
+            }
+        }
+
+        public EconomyService(EconomyDefinition bundled, CourseCatalog courses, ISaveService save)
+        {
+            _bundled = bundled ?? throw new ArgumentNullException(nameof(bundled));
             _save = save ?? throw new ArgumentNullException(nameof(save));
-            Config = Object.Instantiate(config);
-            Config.hideFlags = HideFlags.DontSave;
             Courses = Object.Instantiate(courses);
             Courses.hideFlags = HideFlags.DontSave;
-            _save.SessionChanged += ApplySession;
-            ApplySession();
+            ApplyAssignment();
+            _save.SessionChanged += ApplyAssignment;
         }
 
-        private void ApplySession()
+        private void ApplyAssignment()
         {
-            var session = _save.Session;
-            if (session != null) Config.SetDefinitions(session.Definition, session.RetainedDefinitions);
-            Courses.SetDefinition(Config.FindCourseCatalog(Courses.Id));
-        }
-
-        public bool IsCourseUnlocked(string courseId, int version = 0) =>
-            IsCourseUnlocked(Config.FindCourse(courseId, version));
-
-        private bool IsCourseUnlocked(CourseDefinition course) =>
-            course != null && (_save.Load(SaveKeys.BestStars(course.Id)) > 0 ||
-                string.IsNullOrEmpty(course.PreviousId) || _save.Load(SaveKeys.BestStars(course.PreviousId)) > 0);
-
-        public bool IsOfferOpen(OfferDefinition offer)
-        {
-            var catalog = Config.CatalogFor(offer);
-            return catalog != null && IsOpen(catalog.Window) && IsOpen(offer.Window);
-        }
-
-        public bool CanPurchase(OfferDefinition offer)
-        {
-            if (!CanSpend || _save.ActiveAttempt != null || !IsOfferOpen(offer)) return false;
-            if (offer.Kind == PurchaseKind.Wallet &&
-                (_save.Load(SaveKeys.Coins) < offer.CoinsPrice ||
-                 _save.Load(SaveKeys.Diamonds) < offer.DiamondsPrice)) return false;
-            var item = Config.FindItemDefinition(offer.USku);
-            if (item == null) return false;
-            foreach (var grant in item.Grants)
-                if (grant.Limit > 0 &&
-                    (long)_save.Load(new SaveKey<int>(grant.Key)) + grant.Amount > grant.Limit)
-                    return false;
-            return true;
-        }
-
-        private bool IsOpen(SaleDefinition window)
-        {
-            if (window == null || window.Kind == SaleKind.Always) return true;
-            if (window.Kind == SaleKind.Closed) return false;
-            long start = window.StartsAt;
-            if (window.Kind == SaleKind.FirstWin)
+            var next = _save.Session?.Definition ?? _bundled;
+            if (ReferenceEquals(Definition, next)) return;
+            if (!ReferenceEquals(Definition?.CourseCatalogs, next.CourseCatalogs))
             {
-                int cleared = _save.Load(SaveKeys.FirstWinTime(window.FirstWinCourseId));
-                if (cleared <= 0) return false;
-                start = SaveKeys.FirstWinEpoch.ToUnixTimeSeconds() + cleared;
+                next.Areas.TryGetValue(Courses.Id, out var area);
+                Courses.SetDefinition(area);
             }
-            long now = _save.EstimatedServerUnixTime;
-            return now >= start && window.DurationSeconds > 0 && now - start < window.DurationSeconds;
+            Definition = next;
+        }
+
+        public EconomyDefinition RoundRules(AttemptData attempt)
+        {
+            if (attempt.RulesVersion == Definition.Version) return Definition;
+            foreach (var accepted in _save.Session.RetainedDefinitions)
+                if (accepted.Version == attempt.RulesVersion) return accepted;
+            throw new InvalidOperationException("The active round's accepted rules are missing.");
+        }
+
+        public int? AbilityPrice(AbilityDefinition ability, int uses)
+        {
+            if (ability.MaxUsesPerAttempt > 0 && uses >= ability.MaxUsesPerAttempt) return null;
+            var free = SaveKeys.FreeUses(ability.Id);
+            return ability.FreeUsesAvailable(_save.Load(free.Remaining), _save.Load(free.Week),
+                AbilityDefinition.WeekAt(_save.EstimatedServerUnixTime)) > 0 ? 0 : ability.CoinsPrice;
+        }
+
+        public (int BestStars, bool Unlocked) GetCourseProgress(CourseDefinition course,
+            (string Id, int Stars) previous = default)
+        {
+            if (IsPractice) return (0, true);
+            int stars = _save.Load(SaveKeys.BestStars(course.Id));
+            return (stars, stars > 0 || string.IsNullOrEmpty(course.PreviousId) ||
+                (previous.Id == course.PreviousId ? previous.Stars : _save.Load(SaveKeys.BestStars(course.PreviousId))) > 0);
+        }
+
+        private bool Offline => !_save.IsOnline || _save.PendingCount != 0;
+
+        public bool ShouldPractice(CourseDefinition course)
+        {
+            if (IsPractice) return true;
+            if (_save.ActiveAttempt is { } active) return active.CourseId != course.Id;
+            if (!course.Approved || _save.NeedsReview) return true;
+            if (Offline) return !_save.CanBeginOffline(course.Id);
+            long deadline = EconomyResources.RewardDeadline(Definition, _save.Session.Deadlines, course.Id);
+            return deadline > 0 && deadline <= _save.EstimatedServerUnixTime;
         }
 
         public Task<CommandResult> BeginAsync(string courseId)
         {
-            if (_save.Session == null) return Rejected("Connect once before starting a rewarded round.");
+            if (PracticingRound || IsPractice) return Rejected("Practice rounds have no rewards.");
             if (_save.ActiveAttempt != null) return Rejected("Finish or abandon the current round.");
-            bool offline = !_save.IsOnline || _save.PendingCount > 0;
-            var permit = offline ? _save.Load(SaveKeys.Offline) : null;
-            if (offline && permit == null) return Rejected("Connect to prepare offline rounds.");
-            int version = offline ? permit.RulesVersion : _save.Session.Definition.Version;
-            var assigned = Config.FindCourse(courseId, version);
-            if (assigned?.Approved != true) return Rejected("This course is unavailable for rewarded play.");
-            if (!IsCourseUnlocked(assigned)) return Rejected("This course is locked.");
-            if (offline) return _save.BeginOfflineAsync(courseId);
-            var request = CurrentCommand(CommandKind.Begin);
-            request.CourseId = courseId;
-            return _save.SubmitAsync(request);
+            if (Offline) return _save.BeginOfflineAsync(courseId);
+            if (!Definition.Courses.TryGetValue(courseId, out var course) || !course.Approved ||
+                !GetCourseProgress(course).Unlocked) return Rejected("This course is unavailable for rewards.");
+            var command = Command(CommandKind.Begin);
+            command.CourseId = courseId;
+            return _save.SubmitAsync(command);
         }
 
         public Task<CommandResult> CompleteAsync(int remainingMoves, int coinPickups, int stickerBits)
         {
             var attempt = _save.ActiveAttempt;
-            if (attempt == null) return Rejected("There is no active round.");
-            var request = RoundCommand(CommandKind.Win, attempt);
-            request.RemainingMoves = remainingMoves;
-            request.CoinPickups = coinPickups;
-            request.StickerBits = stickerBits;
-            return _save.HasOfflineAttempt
-                ? _save.CompleteOfflineAsync(request) : _save.SubmitAsync(request);
+            if (attempt == null || PracticingRound) return Rejected("There is no rewarded round.");
+            var win = Command(CommandKind.Win, attempt);
+            win.RemainingMoves = remainingMoves;
+            win.CoinPickups = coinPickups;
+            win.StickerBits = stickerBits;
+            return _save.HasOfflineAttempt ? _save.CompleteOfflineAsync(win) : _save.SubmitAsync(win);
         }
 
         public Task<CommandResult> AbandonAsync()
         {
-            if (_save.HasOfflineAttempt) return _save.AbandonOfflineAsync();
-            var attempt = _save.ActiveAttempt;
-            return attempt == null ? Rejected("There is no active round.") :
-                _save.SubmitAsync(RoundCommand(CommandKind.Abandon, attempt));
+            if (PracticingRound || _save.ActiveAttempt is not { } attempt)
+                return Rejected("There is no rewarded round.");
+            return _save.HasOfflineAttempt ? _save.AbandonOfflineAsync() :
+                _save.SubmitAsync(Command(CommandKind.Abandon, attempt));
         }
 
-        public Task<CommandResult> ClaimDailyGiftAsync() => !CanSpend
-            ? Rejected("Connect before claiming a daily gift.")
-            : _save.SubmitAsync(CurrentCommand(CommandKind.DailyGift));
+        public Task<CommandResult> UseAbilityAsync(string abilityId) =>
+            SpendInRoundAsync(CommandKind.UseAbility, abilityId);
+
+        public Task<CommandResult> ContinueAsync() => SpendInRoundAsync(CommandKind.Continue);
+
+        private Task<CommandResult> SpendInRoundAsync(CommandKind kind, string abilityId = null)
+        {
+            if (!CanSpend || _save.HasOfflineAttempt || _save.ActiveAttempt is not { } attempt)
+                return Rejected("This action requires an online round.");
+            var command = Command(kind, attempt);
+            command.AbilityId = abilityId;
+            return _save.SubmitAsync(command);
+        }
+
+        public event Action SaleWindowChanged;
+        public ShopEligibility Shop => new(Definition, _save, CanSpend && _save.ActiveAttempt == null, _save.EstimatedServerUnixTime);
+
+        internal void NotifySaleWindowChanged() => SaleWindowChanged?.Invoke();
+        internal long NextSaleBoundary(long now) => new ShopEligibility(Definition, _save, false, now).NextBoundary();
 
         public Task<CommandResult> BuyAsync(OfferDefinition offer)
         {
-            if (!CanPurchase(offer) || offer.Kind != PurchaseKind.Wallet)
+            if (offer.Kind != PurchaseKind.Wallet || Shop.Availability(offer) != OfferAvailability.Purchasable)
                 return Rejected("Refresh the shop before purchasing.");
-            var request = CurrentCommand(CommandKind.Buy);
-            request.CatalogListingId = offer.CatalogListingId;
-            request.USku = offer.USku;
-            return _save.SubmitAsync(request);
+            var command = Command(CommandKind.Buy);
+            command.CatalogListingId = offer.CatalogListingId;
+            command.USku = offer.USku;
+            return _save.SubmitAsync(command);
         }
 
         public Task<CommandResult> UpgradeClubAsync(int tier)
         {
             if (!CanSpend) return Rejected("Connect before upgrading.");
-            var request = CurrentCommand(CommandKind.Upgrade);
-            request.Tier = tier;
-            return _save.SubmitAsync(request);
+            var command = Command(CommandKind.Upgrade);
+            command.Tier = tier;
+            return _save.SubmitAsync(command);
         }
 
-        public Task<CommandResult> UseAbilityAsync(string abilityId)
+        private GameCommand Command(CommandKind kind, AttemptData attempt = null) => new()
         {
-            var attempt = _save.ActiveAttempt;
-            if (!CanSpend || _save.HasOfflineAttempt || attempt == null)
-                return Rejected("This action requires an online round.");
-            if (Config.FindAbility(abilityId, attempt.RulesVersion) == null)
-                return Rejected("This ability is unavailable for this round.");
-            var request = RoundCommand(CommandKind.UseAbility, attempt);
-            request.AbilityId = abilityId;
-            return _save.SubmitAsync(request);
-        }
-
-        public Task<CommandResult> ContinueAsync()
-        {
-            var attempt = _save.ActiveAttempt;
-            return !CanSpend || _save.HasOfflineAttempt || attempt == null
-                ? Rejected("This action requires an online round.")
-                : _save.SubmitAsync(RoundCommand(CommandKind.Continue, attempt));
-        }
-
-        public async Task PrepareOfflineAsync()
-        {
-            if (!CanSpend || _save.ActiveAttempt != null) return;
-            var permit = _save.Load(SaveKeys.Offline);
-            if (permit != null && permit.RulesVersion == _save.Session.Definition.Version &&
-                permit.ExpiresAt > _save.EstimatedServerUnixTime && permit.NextSlot < permit.Capacity) return;
-            await _save.SubmitAsync(CurrentCommand(CommandKind.PrepareOffline));
-        }
-
-        private GameCommand CurrentCommand(CommandKind kind) => new()
-        {
-            Id = Guid.NewGuid().ToString("N"), Kind = kind, RulesVersion = _save.Session.Definition.Version
-        };
-
-        private static GameCommand RoundCommand(CommandKind kind, AttemptData attempt) => new()
-        {
-            Id = Guid.NewGuid().ToString("N"), Kind = kind, RulesVersion = attempt.RulesVersion,
-            CourseId = attempt.CourseId, AttemptId = attempt.Id
+            Id = Guid.NewGuid().ToString("N"),
+            Kind = kind,
+            RulesVersion = attempt?.RulesVersion ?? Definition.Version,
+            CourseId = attempt?.CourseId,
+            AttemptId = attempt?.Id
         };
 
         private static Task<CommandResult> Rejected(string reason) =>
@@ -186,17 +184,10 @@ namespace Golfie.Economy
 
         public void Dispose()
         {
-            _save.SessionChanged -= ApplySession;
-            if (Application.isPlaying)
-            {
-                Object.Destroy(Courses);
-                Object.Destroy(Config);
-            }
-            else
-            {
-                Object.DestroyImmediate(Courses);
-                Object.DestroyImmediate(Config);
-            }
+            _save.SessionChanged -= ApplyAssignment;
+            PracticingRound = false;
+            if (Application.isPlaying) Object.Destroy(Courses);
+            else Object.DestroyImmediate(Courses);
         }
     }
 }

@@ -1,15 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Golfie.Save;
 using Newtonsoft.Json.Linq;
 using Unity.RemoteConfig.Editor;
 using Unity.Services.Core.Editor.Environments;
 using Unity.Services.DeploymentApi.Editor;
-using Unity.Services.RemoteConfig.Editor.Authoring.Core.Model;
 using UnityEditor;
 
 namespace Golfie.Editor.Economy
@@ -42,32 +38,22 @@ namespace Golfie.Editor.Economy
 
             internal void Check()
             {
-                CheckSelection();
-                if (Deployments.Instance.EnvironmentProvider.Current != EnvironmentId)
-                    throw new InvalidOperationException("The deployment environment changed. Compare again before continuing.");
-            }
-
-            internal void CheckSelection()
-            {
                 var environments = EnvironmentsApi.Instance;
                 if (CloudProjectSettings.projectId != Project || Deployments.Instance.ProjectIdProvider.ProjectId != Project ||
-                    environments.ActiveEnvironmentId?.ToString() != EnvironmentId || environments.ActiveEnvironmentName != EnvironmentName)
+                    Deployments.Instance.EnvironmentProvider.Current != EnvironmentId || environments.ActiveEnvironmentId?.ToString() != EnvironmentId ||
+                    environments.ActiveEnvironmentName != EnvironmentName)
                     throw new InvalidOperationException("The Unity project or environment changed. Compare again before continuing.");
             }
         }
 
-        private sealed class DeploymentEnvironment : IEnvironmentProvider
-        {
-            private readonly Target _target;
-            internal DeploymentEnvironment(Target target) => _target = target;
-            public string Current { get { _target.CheckSelection(); return _target.EnvironmentId; } }
-        }
+        internal static async Task<Dictionary<string, JToken>> FetchRemoteAsync(Target target, CancellationToken cancellation) =>
+            ReadRemoteConfig(await FetchSettingsAsync(target, cancellation));
 
-        internal static async Task<Dictionary<string, JToken>> FetchRemoteAsync(Target target, CancellationToken cancellation)
+        internal static async Task<JObject> FetchSettingsAsync(Target target, CancellationToken cancellation)
         {
-            target.Check();
-            // The SDK queues requests and broadcasts their results through static events.
-            while (!RemoteConfigWebApiClient.webRequestsAreDone) await Task.Delay(50, cancellation);
+            // The SDK broadcasts results without a request ID. Do not subscribe mid-request.
+            if (!RemoteConfigWebApiClient.webRequestsAreDone)
+                throw new InvalidOperationException("A Remote Config request is in progress. Retry when it finishes.");
             cancellation.ThrowIfCancellationRequested();
             target.Check();
 
@@ -88,7 +74,7 @@ namespace Golfie.Editor.Economy
                     var config = await completion.Task;
                     cancellation.ThrowIfCancellationRequested();
                     target.Check();
-                    return ReadRemoteConfig(config);
+                    return config;
                 }
             }
             finally
@@ -98,82 +84,89 @@ namespace Golfie.Editor.Economy
             }
         }
 
-        internal static async Task PublishAsync(PublishPlan plan, Target target, CancellationToken cancellation)
+        /// <summary>
+        /// Updates the active domains and their retained terms in one native settings request.
+        /// The 4.3 Deployment DTO omits schemaId, so preserve the full settings objects on updates.
+        /// </summary>
+        internal static async Task<bool> PublishAsync(PublishPlan plan, Target target, CancellationToken cancellation)
         {
-            target.Check();
+            var settings = await FetchSettingsAsync(target, cancellation);
+            string id = EconomyTemplates.ConfigId(settings, target);
+            var entries = (JArray)settings["value"];
+            var schemas = await EconomyTemplates.SubmitAsync(target, id, null, cancellation);
+            var comparison = EconomyTemplates.Compare(entries, schemas, plan.Keys, allowNew: true);
+            comparison.RequireMatch();
+            foreach (string key in plan.Keys)
+            {
+                comparison.Published.TryGetValue(key, out var entry);
+                plan.Remote.TryGetValue(key, out var prior);
+                if (!JToken.DeepEquals(entry?["value"], prior))
+                    throw new InvalidOperationException(key + " changed remotely. Compare again.");
+                if (!plan.Writes.TryGetValue(key, out var value)) continue;
+                if (entry == null)
+                {
+                    entry = new JObject { ["key"] = key, ["type"] = "json", ["schemaId"] = comparison.Bindings[key] };
+                    entries.Add(entry);
+                }
+                entry["value"] = value;
+            }
+            if (plan.Writes.Count == 0) return true;
             CheckSources(plan.SourceText);
-            var current = PlanPublish(ReadAll(), await FetchRemoteAsync(target, cancellation), plan.Version);
-            CheckSources(plan.SourceText);
-            await DeployPaths(current.DomainPaths, target, cancellation);
-            var afterDomains = PlanPublish(ReadAll(), await FetchRemoteAsync(target, cancellation), plan.Version);
-            if (afterDomains.DomainPaths.Length > 0) throw new InvalidOperationException("Some domain resources were not published. The manifest was not published.");
-            CheckSources(plan.SourceText);
-            if (afterDomains.ManifestPath != null) await DeployPaths(new[] { afterDomains.ManifestPath }, target, cancellation);
-            var completed = PlanPublish(ReadAll(), await FetchRemoteAsync(target, cancellation), plan.Version);
-            if (completed.HasChanges) throw new InvalidOperationException("Publication was incomplete. The active version was not changed.");
+            await EconomyTemplates.SubmitAsync(target, id, entries, cancellation);
+
+            return await VerifyPublicationAsync(plan, target, cancellation, schemas);
         }
 
-        internal static async Task ActivateAsync(int version, Target target, CancellationToken cancellation)
+        // A successful PUT can be followed by a stale read. Keep the preview available for a
+        // read-only recheck instead of resending a write or refreshing on a timer.
+        internal static async Task<bool> VerifyPublicationAsync(PublishPlan plan, Target target,
+            CancellationToken cancellation, JArray schemas = null)
         {
-            var local = ReadAll();
-            var plan = PlanPublish(local, await FetchRemoteAsync(target, cancellation), version);
-            if (plan.HasChanges) throw new InvalidOperationException("Publish this version's resources and manifest before activating it.");
-            target.Check();
-            CheckSources(plan.SourceText);
-            var active = Require(local, SaveKeys.ConfigKey);
-            await WriteAsync(active, version, File.ReadAllText(active.File.Path), cancellation);
-            target.Check();
-            await DeployPaths(new[] { active.File.Path }, target, cancellation);
-            var remote = await FetchRemoteAsync(target, cancellation);
-            if (!remote.TryGetValue(SaveKeys.ConfigKey, out var value) || value.ToObject<int>() != version)
-                throw new InvalidOperationException("The active version could not be verified. Check Services > Deployment.");
+            var settings = await FetchSettingsAsync(target, cancellation);
+            string id = EconomyTemplates.ConfigId(settings, target);
+            schemas ??= await EconomyTemplates.SubmitAsync(target, id, null, cancellation);
+            var comparison = EconomyTemplates.Compare((JArray)settings["value"], schemas, plan.Keys);
+            foreach (string key in plan.Keys)
+            {
+                comparison.Published.TryGetValue(key, out var entry);
+                var value = entry?["value"];
+                plan.Remote.TryGetValue(key, out var before);
+                if (plan.Writes.TryGetValue(key, out var expected))
+                {
+                    if (SameValue(key, expected, value)) continue;
+                    if (JToken.DeepEquals(before, value)) return false;
+                }
+                else if (JToken.DeepEquals(value, before)) continue;
+                throw new InvalidOperationException(key + " changed remotely during publication. Compare again.");
+            }
+            comparison.RequireMatch();
+            return true;
         }
 
-        internal static async Task PublishSettingAsync(RemoteConfigEntry entry, Target target, CancellationToken cancellation)
+        internal static async Task DeployOverrideAsync(string path, PublishPlan plan, Target target, CancellationToken cancellation)
         {
-            if (entry.Key != IntegrityKey) throw new ArgumentException("This is not an operational setting.");
-            if (!(bool)ReadValue(entry) && target.EnvironmentName != "development")
-                throw new InvalidOperationException("Integrity can only be disabled in the development environment.");
-            ValidateEntry(entry);
             target.Check();
-            await DeployPaths(new[] { entry.File.Path }, target, cancellation);
-            var remote = await FetchRemoteAsync(target, cancellation);
-            if (!remote.TryGetValue(entry.Key, out var value) || !SameValue(entry.Key, Token(entry.Value), value))
-                throw new InvalidOperationException("The operational setting could not be verified after publication.");
-        }
-
-        private static async Task DeployPaths(IReadOnlyList<string> paths, Target target, CancellationToken cancellation)
-        {
-            if (paths.Count == 0) return;
-            target.Check();
-            foreach (string path in paths) AssetDatabase.ImportAsset(path);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
             var deployments = Deployments.Instance;
             if (deployments.DeploymentWindow == null) throw new InvalidOperationException("The Unity Deployment package is not ready.");
             deployments.DeploymentWindow.OpenWindow();
             await Task.Yield();
-            target.Check();
+            cancellation.ThrowIfCancellationRequested();
+            // Opening the window replaces Unity's placeholder implementation.
             var window = deployments.DeploymentWindow;
-            if (window.GetCurrentDeployment() != null) throw new InvalidOperationException("Another Unity deployment is running. Wait for it to finish.");
-            var items = window.GetFromFiles(paths);
-            if (items.Count != paths.Count || items.Any(item => item == null))
-                throw new InvalidOperationException("Unity could not import every selected Remote Config file.");
-            var originalEnvironment = deployments.EnvironmentProvider;
-            var capturedEnvironment = new DeploymentEnvironment(target);
-            deployments.EnvironmentProvider = capturedEnvironment;
-            try
-            {
-                // The RC handler reads this provider again before PUT and ignores cancellation.
-                var result = await window.Deploy(items, cancellation);
-                target.Check();
-                if (result.Deployed.Count != paths.Count || items.Any(item => item.Status.MessageSeverity == SeverityLevel.Error))
-                    throw new InvalidOperationException("Unity reported a deployment failure. See Services > Deployment for the affected resource.");
-            }
-            finally
-            {
-                if (ReferenceEquals(deployments.EnvironmentProvider, capturedEnvironment))
-                    deployments.EnvironmentProvider = originalEnvironment;
-            }
-        }
+            if (window.GetCurrentDeployment() != null)
+                throw new InvalidOperationException("Another Unity deployment is running. Wait for it to finish.");
+            CheckSources(plan.SourceText);
+            var items = window.GetFromFiles(new[] { path });
+            if (items.Count != 1 || items[0] == null)
+                throw new InvalidOperationException("Unity could not import " + path + ".");
 
+            // GameOverridesDeployCommand captures the active environment and project on entry.
+            target.Check();
+            var result = await window.Deploy(items, cancellation);
+            target.Check();
+            if (result.Deployed.Count != 1 || items[0].Status.MessageSeverity == SeverityLevel.Error)
+                throw new InvalidOperationException("Unity could not deploy " + path + ". See Services > Deployment for details.");
+        }
     }
 }

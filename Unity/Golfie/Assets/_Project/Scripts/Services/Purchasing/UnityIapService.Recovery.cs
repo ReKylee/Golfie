@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine.Purchasing;
 
@@ -7,105 +6,56 @@ namespace Golfie.Purchasing
 {
     internal sealed partial class UnityIapService
     {
-        private readonly HashSet<string> _productResolutions = new(StringComparer.Ordinal);
-        private Task _resolvingProducts;
+        private TaskCompletionSource<bool> _recovery;
+        private Task _restoring, _resolving;
+        private bool _ordersLoaded;
 
-        // Recover paid orders independently of opening the Shop or obtaining a localized price.
+        // Sign-in and shop entry share recovery. Google Play also replays purchases on foreground.
         public Task RestoreAsync()
         {
-            if (_disposed) return Task.FromException(new ObjectDisposedException(nameof(UnityIapService)));
+            if (!Initialize() || _ordersLoaded) return Task.CompletedTask;
             if (_restoring is { IsCompleted: false }) return _restoring;
-            if (_ordersLoaded || UnityIAPServices.GetDefaultStore() != GooglePlay.Name) return Task.CompletedTask;
-            return _restoring = RestoreCoreAsync();
+            return _restoring = FetchOrdersAsync();
         }
 
-        private async Task RestoreCoreAsync()
+        private async Task FetchOrdersAsync()
         {
-            if (!_save.IsOnline || _save.Session == null) return;
-            Initialize();
-            _profileKey = _save.Session.ProfileKey;
-            RequireCurrentPlayer();
-            await ConnectAsync();
-            RequireCurrentPlayer();
-
-            var fetched = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            void Loaded(string store, Orders orders)
-            {
-                if (store == GooglePlay.Name) fetched.TrySetResult(true);
-            }
-            void Failed(string store, PurchasesFetchFailureDescription failure)
-            {
-                if (store == GooglePlay.Name)
-                    fetched.TrySetException(new InvalidOperationException("Google Play could not recover purchases."));
-            }
-            void Disconnected(string store, StoreConnectionFailureDescription failure)
-            {
-                if (store == GooglePlay.Name)
-                    fetched.TrySetException(new InvalidOperationException("Google Play disconnected during purchase recovery."));
-            }
-
-            _controller.OnPurchasesFetched += Loaded;
-            _controller.OnPurchasesFetchFailed += Failed;
-            _controller.OnStoreDisconnected += Disconnected;
+            await _store.ConnectAsync();
+            if (!IsCurrentPlayer) return;
+            _recovery = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             try
             {
-                _controller.FetchPurchases(GooglePlay.Name);
-                await WithTimeout(fetched.Task);
-                RequireCurrentPlayer();
+                Controller.FetchPurchases();
+                await StoreCatalog.AwaitNative(_recovery.Task);
             }
-            finally
-            {
-                _controller.OnPurchasesFetched -= Loaded;
-                _controller.OnPurchasesFetchFailed -= Failed;
-                _controller.OnStoreDisconnected -= Disconnected;
-            }
+            finally { _recovery = null; }
         }
 
-        private async Task ResolvePendingProductAsync(string hash)
+        private void Restored(Orders orders)
         {
-            if (!_productResolutions.Add(hash))
-                throw new InvalidOperationException("Google Play has not resolved this product. Reload the shop to retry.");
-            // Leave the native callback before inspecting the task assigned by its caller.
+            _recovery?.TrySetResult(true);
+            if (!IsCurrentPlayer) return;
+            _ordersLoaded = true;
+            // The SDK suppresses OnPurchasePending for previously seen transactions.
+            foreach (var order in orders.PendingOrders) Received(order);
+            foreach (var order in orders.DeferredOrders) Received(order);
+        }
+
+        private void RestoreFailed(PurchasesFetchFailureDescription failure)
+        {
+            _ordersLoaded = false;
+            _recovery?.TrySetException(new InvalidOperationException("Google Play purchase recovery failed."));
+        }
+
+        private async Task ResolveProductsAsync()
+        {
+            // Leave the native callback so the current history request can finish first.
             await Task.Yield();
-            var restoring = _restoring;
-            if (restoring is { IsCompleted: false }) await restoring;
-            RequireCurrentPlayer();
-            if (_resolvingProducts is not { IsCompleted: false }) _resolvingProducts = ResolveProductsCoreAsync();
-            await _resolvingProducts;
-            RequireCurrentPlayer();
-            if (!HasKnownProduct(_deliveries[hash].Order))
-                throw new InvalidOperationException("Google Play could not resolve the purchased product.");
-        }
-
-        private async Task ResolveProductsCoreAsync()
-        {
-            // Only a real unresolved paid order needs this metadata; empty histories fetch no catalog.
-            if (_loading is not { IsCompleted: false }) _loading = RefreshAsync(restore: false);
-            await _loading;
-            RequireCurrentPlayer();
+            if (_restoring is { IsCompleted: false }) await _restoring;
+            if (!IsCurrentPlayer) return;
+            await LoadPricesAsync();
             _ordersLoaded = false;
             await RestoreAsync();
-        }
-
-        private static bool HasKnownProduct(Order order)
-        {
-            var items = order?.CartOrdered?.Items();
-            return items?.Count == 1 && items[0].Product != null && items[0].Product.type != ProductType.Unknown;
-        }
-
-        private Task ConnectAsync()
-        {
-            if (_controller.GetConnectionState(GooglePlay.Name) == ConnectionState.Connected) return Task.CompletedTask;
-            if (_connecting is { IsCompleted: false }) return _connecting;
-            return _connecting = ConnectCoreAsync();
-        }
-
-        private async Task ConnectCoreAsync()
-        {
-            await WithTimeout(_controller.Connect(GooglePlay.Name));
-            RequireCurrentPlayer();
-            if (_controller.GetConnectionState(GooglePlay.Name) != ConnectionState.Connected)
-                throw new InvalidOperationException("Cannot connect to Google Play.");
         }
     }
 }

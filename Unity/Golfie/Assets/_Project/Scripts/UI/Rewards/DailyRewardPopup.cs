@@ -1,5 +1,7 @@
 using System;
+using Golfie.Advertisements;
 using Golfie.Contracts;
+using Golfie.Services;
 using LitMotion;
 using Sirenix.OdinInspector;
 using TMPro;
@@ -25,11 +27,40 @@ namespace Golfie.UI.Rewards
 		private ScrollRect _scroll;
 		private DailyRewardTile[] _tiles;
 
-		private void OnDisable() => _entrance.TryCancel();
+		[SerializeField, Required] private Button doubleGift;
+		private IAdsService _ads;
+
+		private void OnEnable()
+		{
+			_ads = ServiceProvider.Ads;
+			if (_ads != null) _ads.Changed += RefreshOffer;
+			doubleGift.onClick.AddListener(DoubleGift);
+			RefreshOffer();
+		}
+
+		private void OnDisable()
+		{
+			_entrance.TryCancel();
+			doubleGift.onClick.RemoveListener(DoubleGift);
+			if (_ads != null) _ads.Changed -= RefreshOffer;
+			_ads = null;
+		}
+
+		private void RefreshOffer()
+		{
+			doubleGift.gameObject.SetActive(_ads?.Available(AdPlacement.Gift) == true);
+		}
+
+		private async void DoubleGift()
+		{
+			if (_ads == null || _ads.IsBusy) return;
+			if (await _ads.ShowAsync(AdPlacement.Gift) && this && isActiveAndEnabled)
+				popup.Close();
+		}
 
 		public void Initialize(RewardDefinition[] gifts)
 		{
-			if (gifts == null || gifts.Length == 0) return;
+			if (gifts == null || gifts.Length == 0 || ReferenceEquals(_gifts, gifts)) return;
 			_gifts = gifts;
 			if (_tiles != null && _tiles.Length == gifts.Length)
 			{

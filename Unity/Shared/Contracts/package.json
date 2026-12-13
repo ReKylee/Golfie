@@ -1,6 +1,0 @@
-{
-  "name": "com.theclub.golfie.contracts",
-  "version": "1.0.0",
-  "displayName": "Golfie Contracts",
-  "description": "Engine-free economy definitions, Cloud Code messages and typed player-data keys shared by the Unity client and C# module."
-}

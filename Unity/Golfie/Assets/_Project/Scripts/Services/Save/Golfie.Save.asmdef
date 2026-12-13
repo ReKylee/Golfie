@@ -3,7 +3,7 @@
   "rootNamespace": "Golfie.Save",
   "references": [
     "Golfie.Contracts",
-    "Unity.Services.CloudSave",
+    "Golfie.Cloud.Client",
     "Unity.Services.CloudCode",
     "Unity.Services.Authentication",
     "Unity.Services.Core",

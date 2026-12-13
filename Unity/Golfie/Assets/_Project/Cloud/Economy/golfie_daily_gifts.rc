@@ -1,0 +1,38 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/remote-config.schema.json",
+  "entries": {
+    "golfie_daily_gifts": {
+      "Version": 1,
+      "Gifts": [
+        {
+          "Coins": 50,
+          "Diamonds": 0
+        },
+        {
+          "Coins": 75,
+          "Diamonds": 0
+        },
+        {
+          "Coins": 100,
+          "Diamonds": 0
+        },
+        {
+          "Coins": 125,
+          "Diamonds": 0
+        },
+        {
+          "Coins": 150,
+          "Diamonds": 0
+        },
+        {
+          "Coins": 200,
+          "Diamonds": 0
+        },
+        {
+          "Coins": 0,
+          "Diamonds": 1
+        }
+      ]
+    }
+  }
+}

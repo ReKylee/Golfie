@@ -2,97 +2,132 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Golfie.Services;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
+using Domains = Golfie.Contracts.EconomyResources;
 using Golfie.Contracts;
-using Golfie.Save;
-using Unity.Services.RemoteConfig.Editor.Authoring.Core.Model;
+using Newtonsoft.Json.Linq;
 
 namespace Golfie.Editor.Economy
 {
     public static partial class EconomyResources
     {
         public const string Root = "Assets/_Project/Cloud/Economy";
-        public const string SchemaPath = "Assets/_Project/Cloud/Schemas/economy-resource.schema.json";
-        public const string BundledConfigPath = "Assets/_Project/Data/Config/EconomyConfig.asset";
-        internal const string IntegrityKey = "golfie_require_integrity";
+        private const string BootstrapPath = "Assets/_Project/Scenes/Bootstrap.unity";
 
-        public static EconomyDefinition LoadDefinition(int? version = null) =>
-            LoadDefinition(ReadAll(), version);
+        public static EconomyDefinition LoadDefinition() => Resolve(ReadAll());
 
-        internal static EconomyDefinition LoadDefinition(IReadOnlyDictionary<string, RemoteConfigEntry> entries, int? version = null)
+        // Preview scenes let the designer inspect the saved defaults without switching scenes.
+        public static EconomyDefinition ReadBundledDefinition()
         {
-            int selected = version ?? (int)ReadValue(Require(entries, SaveKeys.ConfigKey));
-            var manifest = (EconomyManifest)ReadValue(Require(entries, SaveKeys.ConfigVersion(selected)));
-            if (manifest.Version != selected)
-                throw new ArgumentException("The manifest version must match its Remote Config key.");
-            var parts = new Dictionary<string, object>(StringComparer.Ordinal);
-            foreach (var resource in manifest.Resources())
-                parts.Add(resource.Key, ReadValue(Require(entries, resource.Key)));
-            var definition = manifest.Compose(parts);
-            _ = new EconomyIndex(definition);
-            return definition;
+            var scene = EditorSceneManager.OpenPreviewScene(BootstrapPath);
+            try
+            {
+                using var serialized = new SerializedObject(FindBootstrap(scene));
+                return (EconomyDefinition)serialized.FindProperty("bundled").boxedValue;
+            }
+            finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
 
-        internal static Dictionary<string, RemoteConfigEntry> ReadAll(string directory = Root, bool validate = true)
+        internal static EconomyDefinition RebuildDefaults()
         {
-            var entries = new Dictionary<string, RemoteConfigEntry>(StringComparer.Ordinal);
-            foreach (string path in Directory.GetFiles(directory, "*.rc", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal))
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new InvalidOperationException("Stop Play mode before updating the bundled economy.");
+            var entries = ReadAll();
+            var definition = Resolve(entries, new PublicationContent());
+            var scene = SceneManager.GetSceneByPath(BootstrapPath);
+            bool opened = !scene.isLoaded;
+            if (opened) scene = EditorSceneManager.OpenScene(BootstrapPath, OpenSceneMode.Additive);
+            else if (scene.isDirty)
+                throw new InvalidOperationException("Save or discard your changes to Bootstrap before updating its bundled economy.");
+            try
             {
-                var entry = ReadFile(path.Replace('\\', '/'), validate);
-                if (!entries.TryAdd(entry.Key, entry))
-                    throw new ArgumentException("Duplicate Remote Config key: " + entry.Key);
+                using var serialized = new SerializedObject(FindBootstrap(scene));
+                serialized.FindProperty("bundled").boxedValue = definition;
+                serialized.ApplyModifiedProperties();
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Unity could not save the Bootstrap scene.");
+                return definition;
+            }
+            finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
+        }
+
+        private static Bootstrap FindBootstrap(Scene scene)
+        {
+            foreach (var root in scene.GetRootGameObjects())
+                if (root.TryGetComponent(out Bootstrap bootstrap)) return bootstrap;
+            throw new InvalidOperationException("The Bootstrap scene is missing its startup component.");
+        }
+
+        private static EconomyDefinition Resolve(IReadOnlyDictionary<string, RemoteConfigSource> entries,
+            PublicationContent content = null, EconomyDefinition baseline = null, JObject variant = null)
+        {
+            var keys = entries.Values.Select(entry => Domains.Key(entry.Key, variant?[entry.Key]?.Value<int>("Version") ?? entry.Version))
+                .OrderBy(key => key, StringComparer.Ordinal);
+            var definition = Domains.Resolve(string.Join(",", keys), Read, baseline);
+
+            if (definition.Progression != baseline?.Progression) ValidateProgression(definition.Progression);
+            if (definition.Club != baseline?.Club) ValidateClub(definition.Club);
+            ValidateAbilities(definition);
+            bool coursesChanged = definition.CourseCatalogs != baseline?.CourseCatalogs;
+            if (coursesChanged || definition.Wins.StickerSlots != baseline?.Wins.StickerSlots)
+                ValidateCourses(definition);
+            // First-win sales reference courses, so a course change also affects shop validity.
+            if (coursesChanged || definition.ShopCatalogs != baseline?.ShopCatalogs)
+            {
+                var inventory = ValidateShop(definition);
+                content?.Validate(definition, inventory);
+            }
+            return definition;
+
+            object Read(string key, Type _)
+            {
+                string active = Domains.ActiveKey(key);
+                return Domains.Read(active, (JObject)variant?[active] ?? entries[active].Value);
+            }
+        }
+
+        internal static Dictionary<string, RemoteConfigSource> ReadAll()
+        {
+            var entries = new Dictionary<string, RemoteConfigSource>(StringComparer.Ordinal);
+            foreach (string path in Directory.EnumerateFiles(Root, "*.rc", SearchOption.AllDirectories))
+            {
+                var entry = ReadFile(path.Replace('\\', '/'));
+                string expected = ResourcePath(entry.Key);
+                if (entry.Path != expected)
+                    throw new ArgumentException($"{path}: the only file for {entry.Key} must be {expected}.");
+                entries.Add(entry.Key, entry);
             }
             return entries;
         }
 
-        internal static RemoteConfigEntry Require(IReadOnlyDictionary<string, RemoteConfigEntry> entries, string key) =>
+        private static string ResourcePath(string key)
+        {
+            if (!Domains.IsActive(key)) throw new ArgumentException("Expected an active Remote Config key: " + key);
+            Type type = Domains.TypeOf(key);
+            string folder = type == typeof(CourseCatalogDefinition) ? "Courses/" :
+                type == typeof(AbilityDefinition) ? "Abilities/" :
+                type == typeof(ShopCatalogDefinition) ? "ShopCatalogs/" : "";
+            return Root + "/" + folder + key + ".rc";
+        }
+
+        internal static RemoteConfigSource Require(IReadOnlyDictionary<string, RemoteConfigSource> entries, string key) =>
             entries.TryGetValue(key, out var entry) ? entry : throw new ArgumentException("Missing Remote Config resource: " + key);
 
-        internal static Type ValueType(string key)
+        internal static string DomainKey(object draft) => draft switch
         {
-            if (key == SaveKeys.ConfigKey) return typeof(int);
-            if (key == IntegrityKey) return typeof(bool);
-            if (!key.StartsWith("golfie_", StringComparison.Ordinal)) throw new ArgumentException("Unknown economy key: " + key);
-            int end = key.IndexOf('_', 7);
-            return (end < 0 ? "" : key.Substring(7, end - 7)) switch
-            {
-                "economy" => typeof(EconomyManifest),
-                "progression" => typeof(ProgressionDefinition),
-                "wins" => typeof(WinDefinition),
-                "daily" => typeof(RewardDefinition[]),
-                "club" => typeof(ClubDefinition),
-                "continue" => typeof(ContinueDefinition),
-                "ability" => typeof(AbilityDefinition),
-                "courses" => typeof(CourseCatalogDefinition),
-                "catalog" => typeof(CatalogDefinition),
-                _ => throw new ArgumentException("Unknown economy key: " + key)
-            };
-        }
+            AbilityDefinition ability => "golfie_ability_" + ability.Id,
+            ShopCatalogDefinition shop => "golfie_shop_" + shop.Id,
+            CourseCatalogDefinition area => "golfie_courses_" + area.Id,
+            _ => throw new InvalidOperationException("This domain can have only one active configuration.")
+        };
 
-        internal static string[] VersionKeys(IReadOnlyDictionary<string, RemoteConfigEntry> entries, int version)
+        internal static RemoteConfigSource CreateDomain(object draft)
         {
-            var definition = LoadDefinition(entries, version);
-            return definition.Manifest.Resources().Select(resource => resource.Key)
-                .Append(SaveKeys.ConfigVersion(version)).ToArray();
-        }
-
-        internal static RemoteConfigEntry Fork(RemoteConfigEntry source, object draft, IReadOnlyDictionary<string, RemoteConfigEntry> entries)
-        {
-            int suffix = source.Key.LastIndexOf("_v", StringComparison.Ordinal);
-            if (suffix < 0) throw new ArgumentException("Only versioned resources can be forked.");
-            string prefix = source.Key.Substring(0, suffix + 2);
-            int version = 1;
-            foreach (string key in entries.Keys)
-                if (key.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(key.Substring(prefix.Length), out int found))
-                    version = Math.Max(version, checked(found + 1));
-            string nextKey = prefix + version;
-            object nextValue = CopyValue(source.Key, draft);
-            if (nextValue is EconomyManifest manifest) manifest.Version = version;
-            string path = Path.Combine(Path.GetDirectoryName(source.File.Path)!, nextKey + ".rc").Replace('\\', '/');
-            var file = new RemoteConfigFile { Path = path, Entries = new List<RemoteConfigEntry>() };
-            var result = new RemoteConfigEntry { Key = nextKey, Value = ToToken(nextValue), File = file };
-            file.Entries.Add(result);
-            ValidateEntry(result);
-            return result;
+            string key = DomainKey(draft);
+            return new RemoteConfigSource(ResourcePath(key), Payload(draft, 1));
         }
     }
 }

@@ -73,7 +73,7 @@
     row-gutter: 7pt,
     align: (right, left),
     text(fill: ctp.subtext0.rgb)[Team], [Kylee Benisty and Peleg Ben Dor],
-    text(fill: ctp.subtext0.rgb)[Date], [7 December 2026],
+    text(fill: ctp.subtext0.rgb)[Date], [13 December 2026],
     text(fill: ctp.subtext0.rgb)[Platform], [Android, portrait, one thumb, 3D third-person camera (Unity 6)],
     text(fill: ctp.subtext0.rgb)[See also], [#economy-sheet],
   )

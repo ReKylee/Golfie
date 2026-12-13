@@ -1,30 +1,17 @@
 using System;
 using System.Globalization;
 using Golfie.Contracts;
+using Golfie.UI;
 using Sirenix.OdinInspector.Editor;
 using UnityEditor;
+using UnityEditor.AddressableAssets;
 using UnityEngine;
 
 namespace Golfie.Editor.Economy
 {
-    internal sealed class ResourceReferenceAttribute : Attribute
-    {
-        internal readonly Type Type;
-        internal ResourceReferenceAttribute(Type type) => Type = type;
-    }
-
     internal sealed class ItemReferenceAttribute : Attribute { }
     internal sealed class GrantReferenceAttribute : Attribute { }
-
-    internal sealed class ResourceReferenceDrawer : OdinAttributeDrawer<ResourceReferenceAttribute, string>
-    {
-        protected override void DrawPropertyLayout(GUIContent label)
-        {
-            var owner = (Property.Tree.WeakTargets[0] as EconomyConfigWindow.EditableValue)?.Owner;
-            if (!owner) { CallNextDrawer(label); return; }
-            ValueEntry.SmartValue = EconomyReferenceField.Draw(label, ValueEntry.SmartValue, owner.ResourcesOf(Attribute.Type));
-        }
-    }
+    internal sealed class CourseMapReferenceAttribute : Attribute { }
 
     internal sealed class ItemReferenceDrawer : OdinAttributeDrawer<ItemReferenceAttribute, string>
     {
@@ -43,6 +30,42 @@ namespace Golfie.Editor.Economy
             var owner = (Property.Tree.WeakTargets[0] as EconomyConfigWindow.EditableValue)?.Owner;
             if (!owner) { CallNextDrawer(label); return; }
             ValueEntry.SmartValue = EconomyReferenceField.Draw(label, ValueEntry.SmartValue, owner.GrantTargets);
+        }
+    }
+
+    internal sealed class CourseMapReferenceDrawer : OdinAttributeDrawer<CourseMapReferenceAttribute, string>
+    {
+        private string _selectionIssue;
+
+        protected override void DrawPropertyLayout(GUIContent label)
+        {
+            var owner = (Property.Tree.WeakTargets[0] as EconomyConfigWindow.EditableValue)?.Owner;
+            if (!owner) { CallNextDrawer(label); return; }
+            string address = ValueEntry.SmartValue;
+            owner.AddressableEntries.TryGetValue(address ?? string.Empty, out var entry);
+            var prefab = entry != null && entry.address == address
+                ? AssetDatabase.LoadAssetAtPath<GameObject>(entry.AssetPath) : null;
+            EditorGUI.BeginChangeCheck();
+            var selected = (GameObject)EditorGUILayout.ObjectField(label ?? GUIContent.none, prefab, typeof(GameObject), false);
+            if (EditorGUI.EndChangeCheck())
+            {
+                _selectionIssue = null;
+                if (!selected) ValueEntry.SmartValue = string.Empty;
+                else
+                {
+                    string path = AssetDatabase.GetAssetPath(selected);
+                    var settings = AddressableAssetSettingsDefaultObject.Settings;
+                    var picked = settings ? settings.FindAssetEntry(AssetDatabase.AssetPathToGUID(path), true) : null;
+                    if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != selected || !selected.TryGetComponent<CourseMap>(out _) ||
+                        picked == null || !EconomySchema.ValidMapAddress(picked.address) ||
+                        !owner.AddressableEntries.TryGetValue(picked.address, out var unique) || unique == null || unique.guid != picked.guid)
+                        _selectionIssue = "Choose a CourseMap prefab with a unique Addressables address.";
+                    else ValueEntry.SmartValue = picked.address;
+                }
+            }
+            if (_selectionIssue != null) EditorGUILayout.HelpBox(_selectionIssue, MessageType.Warning);
+            else if (!string.IsNullOrEmpty(address) && !prefab)
+                EditorGUILayout.HelpBox("Unresolved map address: " + address, MessageType.Warning);
         }
     }
 

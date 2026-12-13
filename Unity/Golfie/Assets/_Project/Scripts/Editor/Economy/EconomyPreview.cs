@@ -12,7 +12,7 @@ namespace Golfie.Editor.Economy
         internal static readonly Color Blue = new(.37f, .67f, .93f);
         private static readonly Color Green = new(.32f, .76f, .64f);
         private static GUIStyle _valueStyle;
-        private ProgressionRules _progression;
+        private ProgressionDefinition _progression;
         private AnimationCurve _curve;
         private Rect _curveBounds;
         private string _error;
@@ -28,9 +28,10 @@ namespace Golfie.Editor.Economy
             _totalCoins = _totalDiamonds = 0;
             try
             {
-                if (value is ProgressionDefinition progression)
+                if (value is ProgressionDefinition progression && progression.Ranks?.Length > 0)
                 {
-                    _progression = new ProgressionRules(progression);
+                    EconomyResources.ValidateProgression(progression);
+                    _progression = progression;
                     int levels = Math.Clamp(progression.Ranks[^1].MinimumLevel + 5, 20, 100);
                     var points = new Keyframe[levels];
                     long total = 0;

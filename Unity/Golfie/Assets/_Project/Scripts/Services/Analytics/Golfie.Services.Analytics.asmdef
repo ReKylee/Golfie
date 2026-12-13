@@ -1,0 +1,11 @@
+{
+  "name": "Golfie.Services.Analytics",
+  "rootNamespace": "Golfie.Services",
+  "references": [
+    "Golfie.Contracts",
+    "Golfie.Services.Settings",
+    "Unity.Services.Analytics",
+    "Unity.Services.Core",
+    "Unity.Services.Authentication"
+  ]
+}

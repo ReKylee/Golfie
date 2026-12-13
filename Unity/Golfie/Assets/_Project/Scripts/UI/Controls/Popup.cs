@@ -1,3 +1,5 @@
+using Golfie.Advertisements;
+using Golfie.Services;
 using LitMotion;
 using LitMotion.Extensions;
 using Sirenix.OdinInspector;
@@ -13,13 +15,29 @@ namespace Golfie.UI
 	public sealed class Popup : MonoBehaviour
 	{
 		[SerializeField] [Required] private RectTransform panel;
+		[SerializeField] private Vector2 visualOverflow = new(120f, 200f);
+		[SerializeField] private bool blocksBanners = true;
+
+		private IAdsService _ads;
 
 		private CanvasGroup _group;
 		private MotionHandle _motion;
 
 		private void Awake() => _group = GetComponent<CanvasGroup>();
 
-		private void OnDisable() => _motion.TryCancel();
+		private void OnEnable()
+		{
+			if (!blocksBanners) return;
+			_ads = ServiceProvider.Ads;
+			_ads?.SetBlockingPopup(true);
+		}
+
+		private void OnDisable()
+		{
+			_motion.TryCancel();
+			_ads?.SetBlockingPopup(false);
+			_ads = null;
+		}
 
 		public void Open()
 		{
@@ -28,11 +46,11 @@ namespace Golfie.UI
 			_group.interactable = true;
 			_group.blocksRaycasts = true;
 
-			// The title plate and close button extend beyond the panel.
+			// Account for authored controls that extend beyond the panel.
 			Vector2 available = ((RectTransform)transform).rect.size;
 			Vector2 target = Vector2.one * Mathf.Min(1f, Mathf.Min(
-				available.x / (panel.rect.width + 120f),
-				available.y / (panel.rect.height + 200f)));
+				available.x / (panel.rect.width + visualOverflow.x),
+				available.y / (panel.rect.height + visualOverflow.y)));
 			Vector2 start = _motion.IsPlaying() ? (Vector2)panel.localScale : target * 0.7f;
 			_motion.TryCancel();
 			_motion = LSequence.Create()

@@ -132,11 +132,11 @@ Titles and badge colors are provisional cosmetic milestones. The membership card
   [Gift], ..daily-gift.map(v => [#v #coin]), [#T.daily-gem #gem],
 )
 
-The default schedule above runs for #gift-days days. Opening the map claims the next gift once per UTC day.
-After the last gift or a missed day, the next claim starts at day 1. Rewarded-ad doubling is planned and remains disabled
-until the ad integration is implemented.
+The default schedule above runs for #gift-days days. The first online visit to the map each UTC day claims the next gift.
+After the last gift or a missed day, the next claim starts at day 1. Doubling requires a verified rewarded ad (@ads).
 
 == Leaderboard <leaderboards>
 
-Players compare XP, stars and stickers on separate tabs, each showing the global top 100 and the places around the
-player. XP measures play across wins, stars count each course's best result, and stickers count unique album entries. Ties go to whoever got there first.
+Each tab shows the global top 100 and the ranks around the player. Only online wins count. The boards track XP earned,
+the sum of each course's best online stars, and unique stickers earned online. The design gives the earlier score the tie.
+Offline wins can advance the account without moving any ranking.

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/remote-config.schema.json",
+  "entries": {
+    "golfie_wins": {
+      "Version": 1,
+      "XpCompletion": 40,
+      "XpAdditionalStar": 20,
+      "XpFirstCompletion": 40,
+      "XpNewSticker": 20,
+      "CoinsByStars": [
+        50,
+        100,
+        150
+      ],
+      "CoinsPerPickup": 5,
+      "StickerSlots": 11,
+      "StickersPerPage": 5,
+      "DiamondsPerPage": 1
+    }
+  }
+}

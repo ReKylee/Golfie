@@ -20,7 +20,7 @@ namespace Golfie.Services.Tests
 				consent.AnalyticsIntent = ConsentStatus.Unspecified;
 				EndUserConsent.SetConsentState(consent);
 				UnityServices.ExternalUserId = playerId;
-				PlayerAnalytics analytics = new(new SettingsService("analytics-test"), null);
+				PlayerAnalytics analytics = new(new SettingsService("analytics-test"));
 
 				if (suspend) analytics.Suspend();
 				else analytics.SetEnabled(false);

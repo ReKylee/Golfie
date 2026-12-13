@@ -21,6 +21,10 @@ MonoBehaviour:
     m_Schemas:
     - {fileID: 11400000, guid: 51d06cef04180c04588f75717617475d, type: 2}
     - {fileID: 11400000, guid: 028166136a0a8424a84c6b80766594ba, type: 2}
-    m_SchemaDisplayOrder: []
-  m_IncludeInBuild: 1
+    - {fileID: 11400000, guid: d11f062e998395749a86c51cf8985e7d, type: 2}
+    m_SchemaDisplayOrder:
+    - Default Local Group_PlayAssetDeliverySchema
+    - Default Local Group_BundledAssetGroupSchema
+    - Default Local Group_ContentUpdateGroupSchema
+  m_IncludeInBuild: 0
   m_IncludeInBuildMigrated: 1

@@ -1,5 +1,4 @@
 using System;
-using System.Threading.Tasks;
 using Golfie.Services;
 using NUnit.Framework;
 using TMPro;
@@ -139,10 +138,12 @@ namespace Golfie.UI.Tests
         {
             public bool Available { get; set; } = true;
             public bool Enabled { get; private set; }
-            public string PrivacyEmail => string.Empty;
             public string PrivacyUrl => "https://example.invalid/privacy";
             public bool Fail;
             public int Changes, Deletions;
+
+            public void RecordShopOpened() { }
+            public void RecordOfferSelected(Golfie.Contracts.OfferDefinition offer) { }
 
             public void RequestDataDeletion()
             {
@@ -157,21 +158,6 @@ namespace Golfie.UI.Tests
                 Enabled = enabled;
                 Changes++;
             }
-        }
-
-        private sealed class FakeAccount : IAccountService
-        {
-            public string PlayerId => "player-a";
-            public string Username => "Golfer#12345";
-            public bool IsLinked => false;
-            public bool CanSwitchAccount => true;
-            public event Action IdentityChanged;
-            public void NotifyChanged() => IdentityChanged?.Invoke();
-            public Task<bool> ConnectAsync() => Task.FromResult(true);
-            public Task LinkAsync() => Task.CompletedTask;
-            public Task RestoreAsync() => Task.CompletedTask;
-            public Task RenameAsync(string username) => Task.CompletedTask;
-            public void CancelBrowser() { }
         }
     }
 }

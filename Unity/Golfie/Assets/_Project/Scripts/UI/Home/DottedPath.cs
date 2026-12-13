@@ -1,13 +1,13 @@
 using System;
 using Sirenix.OdinInspector;
 using UnityEngine;
+using UnityEngine.Sprites;
 using UnityEngine.UI;
 
 namespace Golfie.UI
 {
     /// <summary>
-    /// Draws evenly spaced dots along a smooth curve through the given points, as one mesh.
-    /// Each dot is a quad with uv 0-1, so a Golfie/UI/Surface ellipse material shapes and shades it.
+    /// Draws evenly spaced sprite dots along a smooth curve through the given points, as one mesh.
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class DottedPath : MaskableGraphic
@@ -15,15 +15,19 @@ namespace Golfie.UI
         private const int StepsPerSegment = 24;
 
         [SerializeField, Required] private RectTransform[] points = Array.Empty<RectTransform>();
+        [Tooltip("Use a Full Rect sprite; disable rotation and tight packing in its atlas.")]
+        [SerializeField, Required] private Sprite dotSprite;
         [SerializeField, MinValue(1f)] private float spacing = 34f;
         [SerializeField, MinValue(1f)] private float dotSize = 14f;
 
         private Vector2[] _local = Array.Empty<Vector2>();
 
+        public override Texture mainTexture => dotSprite ? dotSprite.texture : base.mainTexture;
+
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
-            if (points.Length < 2 || !float.IsFinite(spacing) || spacing < 1f)
+            if (!dotSprite || points.Length < 2 || !float.IsFinite(spacing) || spacing < 1f)
                 return;
 
             if (!ReadPoints())
@@ -33,6 +37,7 @@ namespace Golfie.UI
             float untilNextDot = 0f;
             float halfSize = dotSize * 0.5f;
             Color32 tint = color;
+            Vector4 uv = DataUtility.GetOuterUV(dotSprite);
             for (int i = 0; i < _local.Length - 1; i++)
             {
                 // Catmull-Rom coefficients are constant across the segment.
@@ -50,7 +55,7 @@ namespace Golfie.UI
                     if (length <= 0f)
                         continue;
                     for (; untilNextDot <= length; untilNextDot += spacing)
-                        AddDot(vh, Vector2.LerpUnclamped(previous, current, untilNextDot / length), halfSize, tint);
+                        AddDot(vh, Vector2.LerpUnclamped(previous, current, untilNextDot / length), halfSize, tint, uv);
                     untilNextDot -= length;
                     previous = current;
                 }
@@ -71,13 +76,13 @@ namespace Golfie.UI
             return true;
         }
 
-        private static void AddDot(VertexHelper vh, Vector2 centre, float h, Color32 c)
+        private static void AddDot(VertexHelper vh, Vector2 centre, float h, Color32 c, Vector4 uv)
         {
             int first = vh.currentVertCount;
-            vh.AddVert(centre + new Vector2(-h, -h), c, new Vector4(0f, 0f));
-            vh.AddVert(centre + new Vector2(-h, h), c, new Vector4(0f, 1f));
-            vh.AddVert(centre + new Vector2(h, h), c, new Vector4(1f, 1f));
-            vh.AddVert(centre + new Vector2(h, -h), c, new Vector4(1f, 0f));
+            vh.AddVert(centre + new Vector2(-h, -h), c, new Vector4(uv.x, uv.y));
+            vh.AddVert(centre + new Vector2(-h, h), c, new Vector4(uv.x, uv.w));
+            vh.AddVert(centre + new Vector2(h, h), c, new Vector4(uv.z, uv.w));
+            vh.AddVert(centre + new Vector2(h, -h), c, new Vector4(uv.z, uv.y));
             vh.AddTriangle(first, first + 1, first + 2);
             vh.AddTriangle(first + 2, first + 3, first);
         }

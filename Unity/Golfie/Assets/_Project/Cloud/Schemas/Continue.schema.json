@@ -1,0 +1,38 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/ReKylee/Golfie/schemas/continue-v1",
+  "title": "Continue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "ExtraMoves",
+    "DiamondPrices"
+  ],
+  "properties": {
+    "Version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "EndsAt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 253402300799
+    },
+    "ExtraMoves": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "DiamondPrices": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 2147483647
+      },
+      "minItems": 1
+    }
+  }
+}

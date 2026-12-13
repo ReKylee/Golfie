@@ -5,75 +5,98 @@ using UnityEngine.Audio;
 namespace Golfie.Services
 {
     /// <summary>
-    /// Device preferences. Player progress is owned by ISaveService.
+    /// Persists device preferences without writing progress or authentication credentials.
     /// </summary>
     public sealed class SettingsService : ISettingsService
     {
-        private const string MusicVolume = "Golfie_music_volume";
-        private const string SfxVolume = "Golfie_sfx_volume";
-        private readonly string _environment;
+        private const string AgeKey = "Golfie.age";
+        private readonly string _scope;
+        private AgeGroup _age;
+        private string _activePlayer;
+        private bool _volumeChanged;
 
-        public SettingsService(string environment)
+        public SettingsService(string environmentId)
         {
-            if (string.IsNullOrWhiteSpace(environment))
-                throw new ArgumentException("A Unity environment is required.", nameof(environment));
-            _environment = environment;
+            _scope = $"Golfie.{Application.cloudProjectId}.{environmentId}";
+            _age = (AgeGroup)PlayerPrefs.GetInt(AgeKey);
+            if (_age is AgeGroup.Adult or AgeGroup.Teen)
+                _activePlayer = PlayerPrefs.GetString(_scope, null);
         }
 
-        public void RestoreVolumes(AudioMixer mixer)
+        public event Action AgeChanged;
+
+        public AgeGroup Age
         {
-            if (!mixer) throw new ArgumentNullException(nameof(mixer));
-            foreach (AudioMixerGroup group in mixer.FindMatchingGroups("Master"))
-                if (group.name != "Master") ApplyVolume(group, GetVolume(group));
+            get => _age;
+            set
+            {
+                if (_age == value) return;
+                if (_age != AgeGroup.Unknown || value is not (AgeGroup.Under13 or AgeGroup.Teen or AgeGroup.Adult))
+                    throw new InvalidOperationException("Choose an age range once on this device.");
+                _age = value;
+                PlayerPrefs.SetInt(AgeKey, (int)value);
+                Commit();
+                AgeChanged?.Invoke();
+            }
         }
 
-        public float GetVolume(AudioMixerGroup group)
+        // Select the offline installation before initializing UGS. This value never authorizes a request.
+        public string ActivePlayer
         {
-            if (!group) throw new ArgumentNullException(nameof(group));
-            float volume = PlayerPrefs.GetFloat(VolumeKey(group.name), 1f);
-            return float.IsNaN(volume) || float.IsInfinity(volume) ? 1f : Mathf.Clamp01(volume);
+            get => _activePlayer;
+            set
+            {
+                if (_activePlayer == value) return;
+                _activePlayer = value;
+                PlayerPrefs.SetString(_scope, value);
+                Commit();
+            }
         }
 
-        public void SetVolume(AudioMixerGroup group, float volume)
-        {
-            if (!group) throw new ArgumentNullException(nameof(group));
-            if (float.IsNaN(volume) || float.IsInfinity(volume))
-                throw new ArgumentOutOfRangeException(nameof(volume));
-            volume = Mathf.Clamp01(volume);
-            ApplyVolume(group, volume);
-            PlayerPrefs.SetFloat(VolumeKey(group.name), volume);
-        }
-
-        public bool GetAnalyticsConsent(string playerId) =>
-            PlayerPrefs.GetInt(ConsentKey(playerId), 0) == 1;
+        public bool GetAnalyticsConsent(string playerId) => PlayerPrefs.GetInt(ConsentKey(playerId)) == 1;
 
         public void SetAnalyticsConsent(string playerId, bool enabled)
         {
             PlayerPrefs.SetInt(ConsentKey(playerId), enabled ? 1 : 0);
-            PlayerPrefs.Save();
+            Commit();
         }
 
-        public void Flush() => PlayerPrefs.Save();
+        private string ConsentKey(string playerId) => $"{_scope}.{playerId}.analytics";
 
-        private string ConsentKey(string playerId)
+        public void RestoreVolumes(AudioMixer mixer)
         {
-            if (string.IsNullOrWhiteSpace(playerId))
-                throw new ArgumentException("An authenticated player is required.", nameof(playerId));
-            return $"Golfie_analytics_{_environment}_{playerId}";
+            foreach (var group in mixer.FindMatchingGroups("Master"))
+                if (group.name != "Master") Apply(group, GetVolume(group));
         }
 
-        private static string VolumeKey(string groupName) => groupName switch
-        {
-            "Music" => MusicVolume,
-            "SFX" => SfxVolume,
-            _ => throw new ArgumentException($"Unknown mixer group: {groupName}", nameof(groupName))
-        };
+        public float GetVolume(AudioMixerGroup group) =>
+            Mathf.Clamp01(PlayerPrefs.GetFloat(group.name, 1f));
 
-        private static void ApplyVolume(AudioMixerGroup group, float volume)
+        public void SetVolume(AudioMixerGroup group, float volume)
         {
-            float decibels = 20f * Mathf.Log10(Mathf.Clamp(volume, 0.0001f, 1f));
+            if (float.IsNaN(volume)) throw new ArgumentOutOfRangeException(nameof(volume));
+            volume = Mathf.Clamp01(volume);
+            Apply(group, volume);
+            PlayerPrefs.SetFloat(group.name, volume);
+            _volumeChanged = true;
+        }
+
+        private static void Apply(AudioMixerGroup group, float volume)
+        {
+            float decibels = 20f * Mathf.Log10(Mathf.Max(volume, 0.0001f));
             if (!group.audioMixer.SetFloat(group.name, decibels))
                 Debug.LogError($"Expose the {group.name} group attenuation under its group name.", group);
+        }
+
+        public void Flush()
+        {
+            if (_volumeChanged) Commit();
+        }
+
+        private void Commit()
+        {
+            PlayerPrefs.Save();
+            _volumeChanged = false;
         }
     }
 }

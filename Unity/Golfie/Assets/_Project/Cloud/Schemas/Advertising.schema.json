@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/ReKylee/Golfie/schemas/advertising-v1",
+  "title": "Advertising",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "DoubleWinDailyLimit",
+    "DoubleGiftDailyLimit",
+    "ShopDailyLimit",
+    "ShopDiamonds",
+    "UndoDailyLimit",
+    "InterstitialDailyLimit",
+    "MinimumWins",
+    "MinimumDays",
+    "LevelInterval",
+    "CooldownSeconds",
+    "PurchaseSuppressionDays",
+    "RewardedContinue",
+    "MapBanner",
+    "ShopBanner",
+    "NoAdsUSku",
+    "RewardedUndoAbilityId"
+  ],
+  "properties": {
+    "Version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "EndsAt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 253402300799
+    },
+    "DoubleWinDailyLimit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "DoubleGiftDailyLimit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "ShopDailyLimit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "ShopDiamonds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "UndoDailyLimit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "InterstitialDailyLimit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "MinimumWins": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "MinimumDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "LevelInterval": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "CooldownSeconds": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "PurchaseSuppressionDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "RewardedContinue": {
+      "type": "boolean"
+    },
+    "MapBanner": {
+      "type": "boolean"
+    },
+    "ShopBanner": {
+      "type": "boolean"
+    },
+    "NoAdsUSku": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(?:com\\.theclub\\.golfie\\.[a-z0-9]+(?:\\.[a-z0-9]+)*)?$"
+    },
+    "RewardedUndoAbilityId": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+    }
+  }
+}

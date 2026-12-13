@@ -1,42 +1,44 @@
 using System;
-using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Golfie.Contracts;
 
-[assembly: InternalsVisibleTo("Golfie.Services")]
-[assembly: InternalsVisibleTo("Golfie.EditMode.Tests")]
-
 namespace Golfie.Purchasing
 {
-	public interface IIapService : IDisposable
-	{
-		bool IsBusy { get; }
-		string StatusMessage { get; }
-		event Action StatusChanged;
-		/// <summary>
-		/// Refreshes Remote Catalog listings for the signed-in player. Returns the number fetched.
-		/// </summary>
-		Task<int> LoadAsync();
+    public interface IIapService : IDisposable
+    {
+        bool IsBusy { get; }
+        string StatusMessage { get; }
+        event Action StatusChanged;
 
-		/// <summary>
-		/// Discards prices and prevents a pending refresh from restoring them.
-		/// </summary>
-		void Invalidate();
+        /// <summary>
+        /// Loads the signed-in player's current store prices and returns the number of available listings.
+        /// </summary>
+        Task<int> LoadAsync();
 
-		/// <summary>
-		/// Returns the selected Google Play listing's current price, or null when unavailable.
-		/// </summary>
-		string LocalizedPrice(OfferDefinition offer);
+        /// <summary>
+        /// Returns the selected Google Play listing's current price, or null when unavailable.
+        /// </summary>
+        string LocalizedPrice(OfferDefinition offer);
 
-		/// <summary>
-		/// Opens native checkout only if the displayed price, rules version and eligibility are still current.
-		/// A true result means checkout started. It does not mean payment succeeded.
-		/// </summary>
-		Task<bool> StartPurchaseAsync(OfferDefinition offer, string displayedPrice, int displayedRulesVersion);
+        /// <summary>
+        /// Opens native checkout only if the displayed price, rules version and eligibility are still current.
+        /// A true result means checkout started. It does not mean payment succeeded.
+        /// </summary>
+        Task<bool> StartPurchaseAsync(OfferDefinition offer, string displayedPrice, string displayedRulesVersion);
 
-		/// <summary>
-		/// Reload the authoritative player balance and ownership after delivery.
-		/// </summary>
-		event Action PurchaseDelivered;
-	}
+        /// <summary>
+        /// Raised after durable save adoption and successful native confirmation.
+        /// </summary>
+        event Action PurchaseDelivered;
+    }
+
+    /// <summary>
+    /// Lifecycle operations owned by the authenticated session.
+    /// </summary>
+    internal interface IPlayerStore : IIapService
+    {
+        event Action<string> Fulfilled;
+        Task RestoreAsync();
+        void Invalidate();
+    }
 }

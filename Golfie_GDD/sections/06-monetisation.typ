@@ -7,6 +7,11 @@
 The shop opens from the level map and sells skins, currency packs and special offers. Club upgrades are described in
 @club; boosters are bought during a level.
 
+The plush shop uses forest-green felt, cream cards and brass controls. Each visible catalog forms a section: its first
+offer has a larger card, followed by a responsive grid. All, Skins and Packs filters preserve catalog order. Artwork and
+reward quantities lead each card. Known prices remain visible when checkout is unavailable, with the reason shown separately.
+*View contents* opens a scrollable popup with the full reward list and artwork for packs and bundles.
+
 The current Core catalog defines one ball skin, one club skin, three mixed currency packs, four Diamond packs and the
 Starter Pack. Published products must have usable native content. The larger skin collection below is a design target;
 additional skins and seasonal offers stay out of the active catalog until their assets are complete.
@@ -54,7 +59,7 @@ one bonus diamond per #coins-per-bonus-diamond base coins. Larger packs give mor
 
 The Starter Pack has an authored offer. The skin bundle, weekend deal and No Ads rows are future designs and are not
 published products. Nothing random is sold. US prices are estimates; Unity IAP supplies the localized store price.
-The checkout and server-verification code is implemented, while Google Play provisioning and live purchase tests remain pending.
+The Editor's Fake Store cannot grant cloud value. Google Play provisioning and live purchase tests remain pending.
 
 == Price check <price-check>
 
@@ -70,8 +75,8 @@ These totals describe the complete planned skin collection, rather than the smal
 
 == Ads <ads>
 
-Ads are not integrated in the current build. The placements and limits below are the planned design; rewarded-ad grants
-must be verified before they can affect critical progress.
+The Advertising domain supplies the default LevelPlay limits below. A rewarded placement needs a connection and
+a verified server callback. Production callbacks and provider setup remain release work.
 
 #table(
   columns: (auto, 1fr, auto, auto),
@@ -85,16 +90,16 @@ must be verified before they can affect critical progress.
   [Banner], [Level map and shop], [None], [],
 )
 
-Apart from the rewarded Undo, no ad appears during a level. An interstitial is shown only when all of these hold:
+Only a requested Undo can interrupt play with an ad. An interstitial requires all of the following.
 
 - the player has at least 12 wins, counting replays, and installed the game at least two days ago
 - 3 levels and 150 seconds have passed since the last ad of any kind
-- the player has not bought No Ads, or anything else in the last 30 days
+- the account has no permanent No Ads entitlement and no purchase in the past 30 days
 
-When ads are integrated, Remote Config will own their placement limits. Ads and purchases grant zero account XP.
+Ads and purchases grant zero account XP. No Ads leaves optional rewarded placements available.
 
 == Audience and privacy <ads-compliance>
 
-The game targets ages 13 and up. The planned ad integration includes a neutral age screen. Under-13s get
-no personalised ads and no advertising ID, and their purchases are behind a parental gate. A certified consent platform
-asks EEA, UK and Swiss players before any ad request. Disclose privacy, ads and content ratings to each store. Name Unity and all ad partners in the privacy policy.
+The game targets ages 13 and up. Ask for age neutrally. Under-13s get no personalised ads or advertising ID and
+need parental approval for purchases. Require a certified consent platform before ad requests in the EEA, UK and
+Switzerland. Keep ads off when the required consent is unavailable. Disclose partners and data use in the privacy policy.

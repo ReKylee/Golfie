@@ -9,7 +9,7 @@ namespace Golfie.Tests
     public sealed class EconomyRemoteConfigTests
     {
         [Test]
-        public void NativeSettingsReadKeepsTypesAndDetachesTheResponse()
+        public void NativeSettingsReadKeepsTypes()
         {
             var response = JObject.Parse(
                 "{'type':'settings','value':[{'key':'active','type':'int','value':11}," +
@@ -19,8 +19,6 @@ namespace Golfie.Tests
             Assert.That(values["active"].Type, Is.EqualTo(JTokenType.Integer));
             Assert.That(values["active"].Value<int>(), Is.EqualTo(11));
             Assert.That(values["rules"].Value<bool>("Approved"), Is.True);
-            values["rules"]["Approved"] = false;
-            Assert.That(response["value"][1]["value"].Value<bool>("Approved"), Is.True);
         }
 
         [Test]

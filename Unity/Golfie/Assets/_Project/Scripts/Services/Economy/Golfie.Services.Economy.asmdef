@@ -1,0 +1,9 @@
+{
+  "name": "Golfie.Services.Economy",
+  "rootNamespace": "Golfie.Economy",
+  "references": [
+    "Golfie.Contracts",
+    "Golfie.Courses",
+    "Golfie.Save"
+  ]
+}

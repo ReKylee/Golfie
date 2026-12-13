@@ -1,3 +1,4 @@
+using Golfie.Contracts;
 using System.Collections;
 using LitMotion;
 using LitMotion.Extensions;
@@ -10,14 +11,20 @@ namespace Golfie.UI
         private IEnumerator Reveal()
         {
             yield return null; // Let the canvas take the screen's size.
-            RectTransform hole = _next >= 0 ? levels[_next].Hole : tee;
+            RectTransform hole = _courseMap.HoleAt(_next);
             map.StopMovement();
             map.content.anchoredPosition = new Vector2(map.content.anchoredPosition.x, ScrollTarget(ContentPoint(hole)));
             yield return Play(SlideBars(true, 0.6f).Join(_iris.Animate(hole, RevealDuration)).Run());
             iris.gameObject.SetActive(false);
             _transitioning = false;
+            RefreshHome();
+        }
+
+        private void RefreshHome()
+        {
+            if (_refreshMapPending) RefreshMap();
             RefreshSync();
-            ShowPendingGift();
+            _ads?.SetBanner(AdPlacement.MapBanner, true);
             ShowRewardCoins();
         }
 
@@ -26,51 +33,32 @@ namespace Golfie.UI
             _transitioning = true;
             _iris.Prepare(opening: false);
             map.StopMovement();
-            RectTransform target = levels[index].Hole;
-            Vector2 from = ContentPoint(index > 0 ? levels[index - 1].Hole : tee);
+            RectTransform target = _courseMap.HoleAt(index);
+            Vector2 from = ContentPoint(_courseMap.HoleAt(index - 1));
             Vector2 to = ContentPoint(target);
 
             yield return Play(SlideBars(false, 0.35f)
                 .Join(LMotion.Create(map.content.anchoredPosition.y, ScrollTarget((from + to) * 0.5f), 0.45f)
                     .WithEase(Ease.InOutCubic).BindToAnchoredPositionY(map.content))
                 .Run());
-            yield return ShootBall(from, to);
+            yield return _courseMap.ShootBall(from, to).ToYieldInstruction();
             yield return Play(LSequence.Create()
                 .Append(LMotion.Punch.Create(Vector3.one, Vector3.one * 0.4f, 0.45f).WithOnCancel(() => { if (target) target.localScale = Vector3.one; }).BindToLocalScale(target))
                 .Join(_iris.Animate(target, 0.65f)).Run());
             _transitioning = false;
-            levelChosen.Invoke(levels[index].Course);
-        }
-
-        private IEnumerator ShootBall(Vector2 from, Vector2 to)
-        {
-            float distance = Vector2.Distance(from, to);
-            float height = Mathf.Clamp(distance * 0.5f, 140f, 420f);
-            ball.gameObject.SetActive(true);
-            ballShadow.gameObject.SetActive(true);
-
-            float duration = Mathf.Clamp(distance / 1100f, 0.55f, 0.95f);
-            yield return Play(LMotion.Create(0f, 1f, duration).Bind(Fly));
-            ballShadow.gameObject.SetActive(false);
-            yield return Play(LMotion.Create(0f, 1f, 0.28f).WithEase(Ease.InQuad).Bind(Sink));
-            ball.gameObject.SetActive(false);
-
-            void Fly(float t)
+            if (!IsReady) yield break;
+            var courses = _economy.Courses;
+            if (MapChanged || index >= courses.Count || courses[index].Id != _courseMap[index].Course.Id)
             {
-                float arc = 4f * t * (1f - t);
-                Vector2 ground = Vector2.LerpUnclamped(from, to, t);
-                ballShadow.localPosition = ground;
-                ballShadow.localScale = Vector3.one * (1f - 0.5f * arc);
-                ball.localPosition = ground + new Vector2(0f, height * arc);
-                ball.localScale = Vector3.one * (1f + 0.7f * arc);
-                ball.localEulerAngles = new Vector3(0f, 0f, -900f * t);
+                // A new assignment removed or moved the chosen course during the shot.
+                Show();
+                yield break;
             }
-
-            void Sink(float t)
-            {
-                ball.localScale = new Vector3(1f - 0.5f * t, 1f - 0.75f * t, 1f);
-                ball.localPosition = to + new Vector2(0f, -5f * t);
-            }
+            levelChosen.Invoke(courses[index]);
+#if !UNITY_EDITOR && !UNITY_INCLUDE_INSTRUMENTATION
+            // A release build has no manual scorecard to reopen the map.
+            if (!_transitioning) Show();
+#endif
         }
 
         private IEnumerator Play(MotionHandle motion)

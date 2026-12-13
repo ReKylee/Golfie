@@ -1,17 +1,16 @@
 using System;
 using System.Collections;
 using System.Linq;
+using System.Reflection;
 using Golfie.Contracts;
 using Golfie.Economy.Tests;
 using Golfie.Save;
-using Golfie.Services;
 using Golfie.UI.Rewards;
+using LitMotion;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
-using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace Golfie.UI.Tests
@@ -21,9 +20,12 @@ namespace Golfie.UI.Tests
     {
         private HomeScreen _home;
         private CoinRewardEffect _effect;
-        private Camera _camera;
 
-        private int ActiveCoins => _camera.GetComponentsInChildren<MeshFilter>().Length;
+        private MeshRenderer[] Pool => _effect.GetComponentsInChildren<MeshRenderer>(true);
+        private int ActiveCoins => _effect.GetComponentsInChildren<MeshRenderer>().Length;
+        private MeshFilter Prefab => Field<MeshFilter>(_effect, "coinPrefab");
+        private MotionHandle Motion => (MotionHandle)typeof(CoinRewardEffect)
+            .GetField("_motion", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_effect);
 
         [UnitySetUp]
         public IEnumerator LoadGame()
@@ -31,24 +33,7 @@ namespace Golfie.UI.Tests
             Configure(ShippedConfig);
             yield return SceneManager.LoadSceneAsync("Game", LoadSceneMode.Additive);
             _home = Object.FindAnyObjectByType<HomeScreen>();
-            _effect = Field<CoinRewardEffect>(_home, "coinRewards");
-            _camera = Field<Camera>(_effect, "renderCamera");
-        }
-
-        [Test]
-        public void PrewarmedCoinsShareThePrefabsMeshAndMaterials()
-        {
-            var prefab = Field<MeshFilter>(_effect, "coinPrefab");
-            var coins = _camera.GetComponentsInChildren<MeshFilter>(true);
-            Assert.That(coins.Length, Is.EqualTo(CoinRewardEffect.Capacity));
-            Assert.That(coins.All(coin => !coin.gameObject.activeSelf), Is.True);
-            Assert.That(prefab.sharedMesh.bounds.size.z, Is.GreaterThan(0.05f), "The pooled prefab has real depth.");
-            Material[] sharedMaterials = prefab.GetComponent<MeshRenderer>().sharedMaterials;
-            foreach (MeshFilter coin in coins)
-            {
-                Assert.That(coin.sharedMesh, Is.SameAs(prefab.sharedMesh));
-                Assert.That(coin.GetComponent<MeshRenderer>().sharedMaterials, Is.EqualTo(sharedMaterials));
-            }
+            _effect = _home.GetComponentInChildren<CoinRewardEffect>(true);
         }
 
         [UnityTest]
@@ -73,6 +58,8 @@ namespace Golfie.UI.Tests
             Assert.That(ActiveCoins, Is.Zero);
             PublishCoins(3);
             Assert.That(ActiveCoins, Is.EqualTo(3));
+            var center = ((RectTransform)_effect.transform).rect.center;
+            Assert.That(Pool.All(coin => (Vector2)coin.transform.localPosition == center), Is.True);
         }
 
         [UnityTest]
@@ -81,78 +68,106 @@ namespace Golfie.UI.Tests
             yield return WaitForHome(_home);
             Save.Confirm((SaveKeys.Coins, 150));
             long revision = Save.Load(SaveKeys.Revision);
+            PublishCoins(1);
+            var first = Motion;
+            double duration = first.Duration;
+            first.Time = 0.2;
             PublishCoins(int.MaxValue);
             PublishCoins(int.MaxValue);
+            Assert.That(first.IsActive(), Is.False);
             Assert.That(ActiveCoins, Is.EqualTo(CoinRewardEffect.Capacity));
-            Assert.That(_camera.GetComponentsInChildren<MeshFilter>(true), Has.Length.EqualTo(CoinRewardEffect.Capacity));
+            Assert.That(Pool, Has.Length.EqualTo(CoinRewardEffect.Capacity));
+            var overlap = Motion;
+            overlap.Time = duration - 0.1;
+            Assert.That(ActiveCoins, Is.EqualTo(CoinRewardEffect.Capacity - 1), "The first flight kept its head start.");
             Assert.That(Save.Load(SaveKeys.Coins), Is.EqualTo(150));
             Assert.That(Save.Load(SaveKeys.Revision), Is.EqualTo(revision));
         }
 
         [UnityTest]
-        public IEnumerator RenderingStopsBetweenFlightsAndKeepsItsBoundedTexture()
+        public IEnumerator PooledCoinsRenderAboveTheHudAndStopBetweenFlights()
         {
             yield return WaitForHome(_home);
-            var output = Field<RawImage>(_effect, "output");
-            AssertRendering(false);
-            Assert.That(output.raycastTarget, Is.False);
-            _effect.Play(1);
-            AssertRendering(true);
-            var texture = _camera.targetTexture;
-            Assert.That(output.texture, Is.SameAs(texture));
-            using (var serialized = new SerializedObject(_effect))
+            var canvas = _home.GetComponent<Canvas>();
+            Assert.That(canvas.renderMode, Is.EqualTo(RenderMode.ScreenSpaceCamera));
+            var camera = canvas.worldCamera;
+            Assert.That(camera, Is.Not.Null);
+            Assert.That(camera.gameObject.scene, Is.EqualTo(_home.gameObject.scene));
+            Assert.That(camera.isActiveAndEnabled, Is.True);
+            Assert.That(camera.targetTexture, Is.Null);
+            var prefab = Prefab;
+            var mesh = prefab.sharedMesh;
+            var material = prefab.GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.That(mesh.bounds.size.z, Is.GreaterThan(0.05f));
+            Assert.That(mesh.subMeshCount, Is.EqualTo(1));
+            Assert.That(prefab.GetComponentInChildren<UnityEngine.UI.Graphic>(), Is.Null);
+            Assert.That(material.shader.name, Is.EqualTo("Golfie/UI/Reward Coin"));
+            Assert.That(Pool, Is.Empty, "Opening the map doesn't instantiate idle coins.");
+            _effect.Play(CoinRewardEffect.Capacity);
+            var motion = Motion;
+            motion.Time = 0.3;
+            var coins = _effect.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(coins.Length, Is.EqualTo(CoinRewardEffect.Capacity));
+            foreach (MeshRenderer coin in coins)
             {
-                int resolution = serialized.FindProperty("shortEdgeResolution").intValue;
-                Assert.That(Mathf.Min(texture.width, texture.height), Is.LessThanOrEqualTo(resolution));
+                Assert.That(coin.enabled, Is.True);
+                Assert.That(coin.sharedMaterial, Is.SameAs(material));
+                Assert.That(coin.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(mesh));
+                Assert.That(coin.sortingLayerID, Is.EqualTo(canvas.sortingLayerID));
+                Assert.That(coin.sortingOrder, Is.GreaterThan(canvas.sortingOrder));
+                Assert.That(camera.cullingMask & (1 << coin.gameObject.layer), Is.Not.Zero);
+                Vector3 center = camera.WorldToViewportPoint(coin.transform.position);
+                Assert.That(center.x, Is.InRange(0f, 1f));
+                Assert.That(center.y, Is.InRange(0f, 1f));
+                Assert.That(center.z, Is.InRange(camera.nearClipPlane, camera.farClipPlane));
             }
-            Assert.That(Mathf.Max(texture.width, texture.height), Is.LessThanOrEqualTo(2048));
-            Assert.That(texture.antiAliasing, Is.EqualTo(1));
-            Assert.That(_camera.allowHDR || _camera.allowMSAA, Is.False);
-
-            _effect.Advance(2f);
-            AssertRendering(false);
-            Assert.That(_camera.targetTexture, Is.SameAs(texture));
+            motion.Complete();
+            Assert.That(ActiveCoins, Is.Zero);
         }
 
         [UnityTest]
         public IEnumerator FinishedFlightsResetEveryTransformBeforeReuse()
         {
             yield return WaitForHome(_home);
-            var coins = _camera.GetComponentsInChildren<MeshFilter>(true);
             _effect.Play(CoinRewardEffect.Capacity);
+            var coins = Pool;
+            var scale = Prefab.transform.localScale;
             Transform changed = coins.First(coin => coin.gameObject.activeSelf).transform;
             changed.localPosition = new Vector3(50f, 80f, 12f);
             changed.localScale = Vector3.one * 9f;
             changed.localRotation = Quaternion.Euler(12f, 18f, 32f);
-            _effect.Advance(2f);
-            foreach (MeshFilter coin in coins)
+            Motion.Complete();
+            foreach (MeshRenderer coin in coins)
             {
                 Assert.That(coin.gameObject.activeSelf, Is.False);
-                Assert.That(coin.transform.localScale, Is.EqualTo(Vector3.one));
+                Assert.That(coin.transform.localScale, Is.EqualTo(scale));
                 Assert.That(coin.transform.localRotation, Is.EqualTo(Quaternion.identity));
                 Assert.That(coin.transform.localPosition, Is.EqualTo(Vector3.zero));
             }
             _effect.Play(3);
             Assert.That(ActiveCoins, Is.EqualTo(3));
-            Assert.That(_camera.GetComponentsInChildren<MeshFilter>(true), Is.EqualTo(coins));
+            Assert.That(Pool, Is.EqualTo(coins));
         }
 
         [UnityTest]
         public IEnumerator DisablingTheEffectReturnsItsLeasesWithoutRecreatingThePool()
         {
             yield return WaitForHome(_home);
-            var coins = _camera.GetComponentsInChildren<MeshFilter>(true);
             PublishCoins(3);
-            var texture = _camera.targetTexture;
+            var coins = Pool;
+            var interrupted = Motion;
             Assert.That(ActiveCoins, Is.EqualTo(3));
             _effect.gameObject.SetActive(false);
+            Assert.That(interrupted.IsActive(), Is.False);
             Assert.That(coins.All(coin => !coin.gameObject.activeSelf), Is.True);
-            AssertRendering(false);
+            _effect.enabled = false;
             _effect.gameObject.SetActive(true);
-            PublishCoins(4);
-            Assert.That(ActiveCoins, Is.EqualTo(4));
-            Assert.That(_camera.GetComponentsInChildren<MeshFilter>(true), Is.EqualTo(coins));
-            Assert.That(_camera.targetTexture, Is.SameAs(texture));
+            _effect.Play(3);
+            Assert.That(ActiveCoins, Is.Zero);
+            _effect.enabled = true;
+            PublishCoins(3);
+            Assert.That(ActiveCoins, Is.EqualTo(3));
+            Assert.That(Pool, Is.EqualTo(coins));
         }
 
         [UnityTest]
@@ -169,18 +184,13 @@ namespace Golfie.UI.Tests
         }
 
         [UnityTest]
-        public IEnumerator UnloadingTheSceneReleasesThePoolAndRenderTarget()
+        public IEnumerator UnloadingTheSceneReleasesThePool()
         {
             yield return WaitForHome(_home);
             PublishCoins(5);
-            var coins = _camera.GetComponentsInChildren<MeshFilter>(true);
-            var texture = _camera.targetTexture;
-            Assert.That(texture.IsCreated(), Is.True);
+            var coins = Pool;
             yield return SceneManager.UnloadSceneAsync("Game");
             Assert.That(coins.All(coin => !coin), Is.True);
-            Assert.That(!texture || !texture.IsCreated(), Is.True);
-            yield return null;
-            Assert.That(!texture, Is.True, "The owned render target is destroyed after the frame ends.");
         }
 
         [UnityTest]
@@ -196,7 +206,7 @@ namespace Golfie.UI.Tests
             Assert.That(ActiveCoins, Is.Zero);
             PublishCoins(2);
             Assert.That(ActiveCoins, Is.EqualTo(2));
-            Assert.That(_camera.GetComponentsInChildren<MeshFilter>(true), Has.Length.EqualTo(CoinRewardEffect.Capacity));
+            Assert.That(Pool, Has.Length.EqualTo(2));
         }
 
         [UnityTest]
@@ -206,8 +216,8 @@ namespace Golfie.UI.Tests
             var target = Field<RectTransform>(_effect, "target");
             var root = (RectTransform)_effect.transform;
             Rect bounds = root.rect;
+            Bounds mesh = Prefab.sharedMesh.bounds;
             Vector3 originalTarget = target.position;
-            var coins = _camera.GetComponentsInChildren<MeshFilter>(true);
             var edges = new[]
             {
                 bounds.min, bounds.max,
@@ -219,13 +229,16 @@ namespace Golfie.UI.Tests
                 {
                     target.position += root.TransformPoint(edge) - target.TransformPoint(target.rect.center);
                     _effect.Play(CoinRewardEffect.Capacity);
-                    for (int step = 0; step < 32; step++)
+                    var coins = Pool;
+                    var motion = Motion;
+                    double duration = motion.TotalDuration;
+                    for (int step = 1; step <= 32; step++)
                     {
-                        _effect.Advance(0.04f);
-                        foreach (MeshFilter coin in coins)
+                        motion.Time = duration * step / 32;
+                        foreach (MeshRenderer coin in coins)
                         {
                             if (!coin.gameObject.activeSelf) continue;
-                            AssertInsideCamera(coin, _camera);
+                            AssertInsideCanvas(coin.transform, mesh, root);
                         }
                     }
                     Assert.That(ActiveCoins, Is.Zero);
@@ -238,19 +251,16 @@ namespace Golfie.UI.Tests
         public IEnumerator HudCoinsSpinWithoutGrantingCurrency()
         {
             yield return WaitForHome(_home);
-            var source = Camera.main;
-            Assert.That(source, Is.Not.Null);
-            Assert.That(source.cullingMask & _camera.cullingMask, Is.Zero, "The gameplay camera excludes reward geometry.");
             long coinsBefore = Save.Load(SaveKeys.Coins);
             long revisionBefore = Save.Load(SaveKeys.Revision);
 
             _effect.Play(1);
-            var coin = _camera.GetComponentsInChildren<MeshFilter>().Single();
-            _effect.Advance(0.2f);
+            var coin = _effect.GetComponentsInChildren<MeshRenderer>().Single();
+            var motion = Motion;
+            motion.Time = 0.2;
             Assert.That(Mathf.Abs(Vector3.Dot(coin.transform.localRotation * Vector3.forward, Vector3.forward)),
                 Is.LessThan(0.99f), "The coin turns around its 3D axis.");
-            AssertInsideCamera(coin, _camera);
-            _effect.Advance(2f);
+            motion.Complete();
             Assert.That(ActiveCoins, Is.Zero);
             Assert.That(Save.Load(SaveKeys.Coins), Is.EqualTo(coinsBefore));
             Assert.That(Save.Load(SaveKeys.Revision), Is.EqualTo(revisionBefore));
@@ -260,53 +270,47 @@ namespace Golfie.UI.Tests
         public IEnumerator WarmRentAnimateAndReturnDoesNotAllocateManagedMemory()
         {
             yield return WaitForHome(_home);
-            _effect.Play(CoinRewardEffect.Capacity);
-            _effect.Advance(0.3f);
+            MeasureFlight();
             yield return null;
             Canvas.ForceUpdateCanvases();
-            _effect.Clear();
-            for (int i = 0; i < 4; i++)
-            {
-                _effect.Play(CoinRewardEffect.Capacity);
-                _effect.Advance(0.3f);
-                _effect.Advance(2f);
-            }
-
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            long allocated = 0;
             for (int i = 0; i < 64; i++)
             {
-                _effect.Play(CoinRewardEffect.Capacity);
-                _effect.Advance(0.3f);
-                _effect.Advance(2f);
+                allocated += MeasureFlight();
+                // LitMotion retires completed handles in its next player-loop update.
+                yield return null;
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
             Assert.That(allocated, Is.Zero, "Measures this component's warmed rent, animation and return path.");
             Assert.That(ActiveCoins, Is.Zero);
-            Assert.That(_camera.GetComponentsInChildren<MeshFilter>(true), Has.Length.EqualTo(CoinRewardEffect.Capacity));
+            Assert.That(Pool, Has.Length.EqualTo(CoinRewardEffect.Capacity));
+        }
+
+        private long MeasureFlight()
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            _effect.Play(CoinRewardEffect.Capacity);
+            long rent = GC.GetAllocatedBytesForCurrentThread() - before;
+            var motion = Motion; // Keep test reflection outside both measured regions.
+            before = GC.GetAllocatedBytesForCurrentThread();
+            motion.Time = 0.3;
+            motion.Complete();
+            return rent + (GC.GetAllocatedBytesForCurrentThread() - before);
         }
 
         private void PublishCoins(int delta) =>
             Save.PublishApplied(new GameCommand(), new CommandResult { Status = CommandStatus.Applied, CoinsDelta = delta });
 
-        private void AssertRendering(bool expected)
+        private static void AssertInsideCanvas(Transform coin, Bounds bounds, RectTransform root)
         {
-            Assert.That(_camera.enabled, Is.EqualTo(expected));
-            Assert.That(Field<RawImage>(_effect, "output").enabled, Is.EqualTo(expected));
-            Assert.That(Field<Light>(_effect, "renderLight").enabled, Is.EqualTo(expected));
-        }
-
-        private static void AssertInsideCamera(MeshFilter coin, Camera camera)
-        {
-            Bounds bounds = coin.sharedMesh.bounds;
+            Rect rect = root.rect;
             for (int corner = 0; corner < 8; corner++)
             {
                 var local = new Vector3((corner & 1) == 0 ? bounds.min.x : bounds.max.x,
                     (corner & 2) == 0 ? bounds.min.y : bounds.max.y,
                     (corner & 4) == 0 ? bounds.min.z : bounds.max.z);
-                Vector3 viewport = camera.WorldToViewportPoint(coin.transform.TransformPoint(local));
-                Assert.That(viewport.x, Is.InRange(-0.0001f, 1.0001f));
-                Assert.That(viewport.y, Is.InRange(-0.0001f, 1.0001f));
-                Assert.That(viewport.z, Is.InRange(camera.nearClipPlane, camera.farClipPlane));
+                Vector3 point = root.InverseTransformPoint(coin.TransformPoint(local));
+                Assert.That(point.x, Is.InRange(rect.xMin - 0.001f, rect.xMax + 0.001f));
+                Assert.That(point.y, Is.InRange(rect.yMin - 0.001f, rect.yMax + 0.001f));
             }
         }
     }

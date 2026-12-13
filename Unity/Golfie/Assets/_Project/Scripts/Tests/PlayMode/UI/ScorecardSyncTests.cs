@@ -113,18 +113,17 @@ namespace Golfie.UI.Tests
             var resultCommand = Submit();
             Save.Confirm((SaveKeys.Coins, 230));
             ConfirmWin(resultCommand);
-            var coins = Field<CoinRewardEffect>(_home, "coinRewards");
-            var camera = Field<Camera>(coins, "renderCamera");
-            Assert.That(camera.enabled, Is.False, "A confirmed win waits for the wallet to return.");
+            var coins = _home.GetComponentInChildren<CoinRewardEffect>(true);
+            Assert.That(coins.GetComponentInChildren<MeshRenderer>(), Is.Null, "A confirmed win waits for the wallet to return.");
             long revision = Save.Load(SaveKeys.Revision);
             Field<Button>(_scorecard, "home").onClick.Invoke();
             yield return WaitForHome(_home);
-            Assert.That(camera.enabled, Is.True);
-            Assert.That(camera.GetComponentsInChildren<MeshFilter>(), Has.Length.EqualTo(CoinRewardEffect.Capacity));
-            coins.Advance(2f);
+            var flight = coins.GetComponentsInChildren<MeshRenderer>();
+            Assert.That(flight, Has.Length.EqualTo(CoinRewardEffect.Capacity));
+            coins.Clear();
             _home.Show();
             yield return WaitForHome(_home);
-            Assert.That(camera.enabled, Is.False, "Reopening Home must not replay an acknowledged reward.");
+            Assert.That(coins.GetComponentInChildren<MeshRenderer>(), Is.Null, "Reopening Home must not replay an acknowledged reward.");
             Assert.That(Save.Load(SaveKeys.Coins), Is.EqualTo(230));
             Assert.That(Save.Load(SaveKeys.Revision), Is.EqualTo(revision));
         }

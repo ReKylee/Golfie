@@ -23,7 +23,7 @@ namespace Golfie.Purchasing
         private StoreCatalog _store;
         private string _profileKey;
         private CatalogAudience _audience;
-        private Task<int> _loading;
+        private Task _loading;
         private ShopCatalogDefinition[] _requested;
         private double _expiresAt;
         private int _generation;
@@ -65,6 +65,7 @@ namespace Golfie.Purchasing
         private void Invalidated()
         {
             _generation++;
+            _requested = null;
             _ordersLoaded = false;
             _recovery?.TrySetCanceled();
             _purchaseProfile = null;
@@ -93,42 +94,46 @@ namespace Golfie.Purchasing
         public async Task<int> LoadAsync()
         {
             if (!Initialize()) return 0;
-            if (_ordersLoaded && _store.Count > 0 && MatchesAssignment() && Time.realtimeSinceStartupAsDouble < _expiresAt)
-                return _store.Count;
+            if (_store.Count == 0 || !MatchesAssignment() || Time.realtimeSinceStartupAsDouble >= _expiresAt)
+            {
+                await LoadPricesAsync();
+                if (!IsCurrentPlayer) return 0;
+            }
+            else if (_ordersLoaded) return _store.Count;
 
-            var loading = LoadPricesAsync();
-            var catalogs = _requested;
-            int count = await loading;
-            if (!IsCurrentPlayer) return 0;
-            if (catalogs != _economy.Definition.ShopCatalogs)
-                count = await (ReferenceEquals(loading, _loading) ? LoadPricesAsync() : _loading);
             await RestoreAsync();
-            return count;
+            return _ordersLoaded && IsCurrentPlayer && MatchesAssignment() ? _store.Count : 0;
         }
 
-        private Task<int> LoadPricesAsync()
+        private Task LoadPricesAsync()
         {
-            if (_loading is { IsCompleted: false }) return _loading;
             var definition = _economy.Definition;
+            var pending = _loading is { IsCompleted: false } ? _loading : null;
+            if (pending != null && _requested == definition.ShopCatalogs) return pending;
             _requested = definition.ShopCatalogs;
-            return _loading = FetchAsync(definition, _generation);
+            return _loading = FetchAsync(definition, _generation, pending);
         }
 
-        private async Task<int> FetchAsync(EconomyDefinition definition, int generation)
+        private async Task FetchAsync(EconomyDefinition definition, int generation, Task previous)
         {
+            bool IsRequested() => generation == _generation && _requested == definition.ShopCatalogs && IsCurrentPlayer;
+            if (previous != null)
+            {
+                await StoreCatalog.FinishRetiredFetchAsync(previous);
+                if (!IsRequested()) return;
+            }
             var targeting = AuthenticationService.Instance.Targeting;
             var audience = new CatalogAudience(_save.PlayerId, targeting.ReleaseId, targeting.VariantTags);
             var remote = new RemoteCatalogProvider();
             var result = await remote.FetchRemoteCatalog();
             if (!result.Success) throw new InvalidOperationException("Could not load the Unity IAP Remote Catalog.");
-            if (!IsCurrentPlayer || generation != _generation) return 0;
+            if (!IsRequested()) return;
 
             // Include retired products so Google can identify outstanding paid orders.
-            int count = await _store.FetchAsync(definition, remote.GetProducts(GooglePlay.Name));
-            if (!IsCurrentPlayer || generation != _generation) return 0;
+            await _store.FetchAsync(definition, remote.GetProducts(GooglePlay.Name));
+            if (!IsRequested()) return;
             _audience = audience;
             _expiresAt = Time.realtimeSinceStartupAsDouble + PriceLifetimeSeconds;
-            return MatchesAssignment() ? count : 0;
         }
 
         private bool MatchesAssignment()
@@ -141,7 +146,8 @@ namespace Golfie.Purchasing
         private CatalogListing Listing(OfferDefinition offer) =>
             IsCurrentPlayer && MatchesAssignment() ? _store.Listing(offer) : null;
 
-        public string LocalizedPrice(OfferDefinition offer) => Listing(offer)?.metadata.localizedPriceString;
+        public string LocalizedPrice(OfferDefinition offer) =>
+            _ordersLoaded ? Listing(offer)?.metadata.localizedPriceString : null;
 
         // Unity can replace mutable metadata while the Cloud Code approval is in flight.
         internal static (string NativeId, string USku, ProductType Type, string Price, string Currency, decimal Amount)
@@ -183,7 +189,11 @@ namespace Golfie.Purchasing
                 var checkout = await _save.PreparePurchaseAsync(request);
                 if (!Purchasable(offer, displayedRulesVersion) || !ValidCheckout(checkout, request,
                     _save.Session.AccountId, _save.EstimatedServerUnixTime) || Listing(offer) is not { } latest ||
-                    Quote(latest) != quote || Controller.GooglePlayStoreExtendedService is not { } google) return false;
+                    Quote(latest) != quote || Controller.GooglePlayStoreExtendedService is not { } google)
+                {
+                    if (checkout?.Status == CheckoutStatus.Authorized) await _save.ReleaseCheckoutAsync(request.RequestId);
+                    return false;
+                }
 
                 google.SetObfuscatedAccountId(checkout.AccountId);
                 google.SetObfuscatedProfileId(checkout.Id);

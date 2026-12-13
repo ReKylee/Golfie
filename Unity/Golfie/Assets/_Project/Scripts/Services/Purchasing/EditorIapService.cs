@@ -28,10 +28,13 @@ namespace Golfie.Purchasing
         public Task<int> LoadAsync()
         {
             if (_disposed) throw new ObjectDisposedException(nameof(EditorIapService));
-            if (_loading is { IsCompleted: false }) return _loading;
             var definition = _economy.Definition;
-            if (_loading is { IsCompletedSuccessfully: true } && _store.Catalogs == definition.ShopCatalogs)
-                return _loading;
+            if (_loading != null)
+            {
+                if (_store.Catalogs == definition.ShopCatalogs && !_loading.IsCanceled && !_loading.IsFaulted)
+                    return _loading;
+                if (!_loading.IsCompleted) return LoadNextAssignmentAsync(_loading);
+            }
 
             var products = new List<ProductDefinition>();
             foreach (var row in definition.Offers.Values)
@@ -54,6 +57,12 @@ namespace Golfie.Purchasing
             }
             StatusMessage = "Editor preview. Purchases do not grant items.";
             return _loading = _store.FetchAsync(definition, products);
+        }
+
+        private async Task<int> LoadNextAssignmentAsync(Task<int> previous)
+        {
+            await StoreCatalog.FinishRetiredFetchAsync(previous);
+            return _disposed ? 0 : await LoadAsync();
         }
 
         public string LocalizedPrice(OfferDefinition offer) =>

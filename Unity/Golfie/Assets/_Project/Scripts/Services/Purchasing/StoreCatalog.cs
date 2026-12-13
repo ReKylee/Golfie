@@ -45,6 +45,14 @@ namespace Golfie.Purchasing
                 throw new InvalidOperationException("Store connection unavailable.");
         }
 
+        // The native product callback has no request ID. Wait for the superseded request
+        // to release it, leaving that request's caller responsible for its outcome.
+        internal static async Task FinishRetiredFetchAsync(Task previous)
+        {
+            try { await previous; }
+            catch (Exception) when (previous.IsCanceled || previous.IsFaulted) { }
+        }
+
         internal async Task<int> FetchAsync(EconomyDefinition definition, List<ProductDefinition> products)
         {
             _ids = null;

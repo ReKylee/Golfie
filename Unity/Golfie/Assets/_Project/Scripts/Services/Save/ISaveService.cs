@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Golfie.Contracts;
 
@@ -66,5 +67,7 @@ namespace Golfie.Save
     {
         Task<PurchaseCheckout> PreparePurchaseAsync(PreparePurchaseRequest request);
         Task<PurchaseResult> RedeemPurchaseAsync(RedeemPurchaseRequest request);
+        Task ReleaseCheckoutAsync(string requestId);
+        Task ReconcileCheckoutsAsync(ISet<string> openOrders);
     }
 }

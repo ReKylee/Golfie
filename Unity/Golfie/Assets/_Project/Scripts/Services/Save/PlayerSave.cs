@@ -21,6 +21,7 @@ namespace Golfie.Save
         public int LocalSlot { get; set; }
         public List<GameCommand> Pending { get; set; } = new();
         public PendingBatch InFlight { get; set; }
+        public Dictionary<string, Checkout> Checkouts { get; set; }
         public string Conflict { get; set; }
         public int IneligibleWins { get; set; }
 
@@ -41,6 +42,42 @@ namespace Golfie.Save
             LocalAttempt = null;
             LocalPermitId = null;
             LocalSlot = 0;
+        }
+
+        // The request ID is enough to correlate an order. Google keeps the token and
+        // Cloud Code keeps the nonce, grant amounts and authoritative purchase terms.
+        internal sealed class Checkout
+        {
+            public string RulesVersion { get; }
+            public long ExpiresAt { get; }
+
+            public Checkout(string rulesVersion, long expiresAt)
+            {
+                RulesVersion = rulesVersion;
+                ExpiresAt = expiresAt;
+            }
+        }
+
+        internal void RetainCheckout(PreparePurchaseRequest request, long expiresAt)
+        {
+            Checkouts = Checkouts == null ? new(StringComparer.Ordinal) : new(Checkouts, StringComparer.Ordinal);
+            Checkouts[request.RequestId] = new Checkout(request.ExpectedRulesVersion, expiresAt);
+        }
+
+        internal List<string> AbandonedCheckouts(long now, ISet<string> openOrders)
+        {
+            List<string> expired = null;
+            foreach (var pair in Checkouts)
+                if (pair.Value.ExpiresAt <= now && !openOrders.Contains(pair.Key))
+                    (expired ??= new List<string>()).Add(pair.Key);
+            return expired;
+        }
+
+        internal void ReleaseCheckouts(IEnumerable<string> requests)
+        {
+            Checkouts = new Dictionary<string, Checkout>(Checkouts, StringComparer.Ordinal);
+            foreach (string id in requests) Checkouts.Remove(id);
+            if (Checkouts.Count == 0) Checkouts = null;
         }
 
         // InFlight identifies a frozen prefix. Later offline wins never change an uncertain request.

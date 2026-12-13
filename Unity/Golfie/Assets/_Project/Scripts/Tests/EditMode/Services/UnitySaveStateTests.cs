@@ -128,6 +128,46 @@ namespace Golfie.Save.Tests
         }
 
         [Test]
+        public async Task CheckoutRetainsOnlyItsShopDomainsAcrossRollbackAccountSwitchAndAppUpgrade()
+        {
+            const string core = "golfie_shop_core_v1";
+            const string eventShop = "golfie_shop_winter_v3";
+            var install = Storage();
+            var sale = UpdatedWins(install);
+            sale.Selection = Updated.Replace(core, core + "," + eventShop);
+            sale.Resources[eventShop] = "{\"Id\":\"winter\"}";
+            var saved = Activate(install, sale);
+            var request = new PreparePurchaseRequest
+            {
+                RequestId = Guid.NewGuid().ToString("N"), ExpectedRulesVersion = core + "," + eventShop
+            };
+            var next = saved.Candidate();
+            install.RetainCheckout(next, request, 100);
+            Assert.That(saved.Checkouts, Is.Null);
+            install.Commit(next);
+            Activate(install, Open(install, Included), next);
+            var other = Storage("second");
+            Activate(other, Open(other, Included));
+            Assert.That(other.Restore().Checkouts, Is.Null);
+            Assert.That(other.InstalledKeys, Does.Contain(eventShop).And.Not.Contain(Wins));
+
+            _bundle = EconomyResources.Resolve(Included.Replace(core, "golfie_shop_core_v2"),
+                (_, _) => new ShopCatalogDefinition { Id = "core" }, _bundle);
+            install = Storage();
+            var restored = install.Restore();
+            Assert.That(restored.Session.Definition.Version, Is.EqualTo(Included));
+            Assert.That(restored.Checkouts[request.RequestId].RulesVersion, Is.EqualTo(request.ExpectedRulesVersion));
+            Assert.That(restored.AbandonedCheckouts(99, new HashSet<string>()), Is.Null);
+            Assert.That(restored.AbandonedCheckouts(100, new HashSet<string> { request.RequestId }), Is.Null);
+            Assert.That(restored.AbandonedCheckouts(100, new HashSet<string>()), Is.EquivalentTo(new[] { request.RequestId }));
+
+            using var save = await RestoreAsync();
+            await save.ReleaseCheckoutAsync(request.RequestId);
+            Assert.That(Storage().Restore().Checkouts, Is.Null);
+            Assert.That(Storage().InstalledKeys, Does.Not.Contain(eventShop).And.Contain(core));
+        }
+
+        [Test]
         public void PartialDownloadAndInterruptedCommitLeaveThePriorSelectionIntact()
         {
             var install = Storage();

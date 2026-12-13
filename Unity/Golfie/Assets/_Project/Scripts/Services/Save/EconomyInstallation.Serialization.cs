@@ -179,6 +179,21 @@ namespace Golfie.Save
 
         private string ResourceFile(string key) => Path.Combine(_directory, key + ".json");
 
+        // A bundled listing can disappear on the next app update. Materialize just the
+        // accepted shop domains before the native store can receive a payment.
+        internal void RetainCheckout(PlayerSave next, PreparePurchaseRequest request, long expiresAt)
+        {
+            foreach (string key in request.ExpectedRulesVersion.Split(','))
+            {
+                if (!_installed.TryGetValue(key, out object value) || value is not ShopCatalogDefinition shop)
+                    throw new InvalidDataException("The approved shop terms are unavailable.");
+                string path = ResourceFile(key);
+                if (!File.Exists(path))
+                    PlayerSave.WriteAtomic(path, JsonConvert.SerializeObject(shop, PlayerSave.JsonSettings));
+            }
+            next.RetainCheckout(request, expiresAt);
+        }
+
         internal void Commit(PlayerSave next, Dictionary<string, object> staged = null, bool prune = false)
         {
             if (staged != null)
@@ -203,6 +218,7 @@ namespace Golfie.Save
                 var files = Directory.GetFiles(_directory, "golfie_*.json");
                 if (files.Length == 0) return;
                 var required = new HashSet<string>(StringComparer.Ordinal);
+                HashSet<string> purchases = null;
                 Include(current);
                 foreach (string file in Directory.EnumerateFiles(_directory, "player_*.json*"))
                 {
@@ -219,7 +235,7 @@ namespace Golfie.Save
                 {
                     string key = Path.GetFileNameWithoutExtension(file);
                     bool included = bundled.Contains(key);
-                    if (!included && required.Contains(key)) continue;
+                    if (purchases?.Contains(key) == true || !included && required.Contains(key)) continue;
                     File.Delete(file);
                     if (!included) _installed.Remove(key);
                 }
@@ -233,6 +249,14 @@ namespace Golfie.Save
                     Keep(player.Attempt?.RulesVersion);
                     Keep(player.LocalAttempt?.RulesVersion);
                     foreach (var command in player.Pending) Keep(command?.RulesVersion);
+                    if (player.Checkouts == null) return;
+                    purchases ??= new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var checkout in player.Checkouts.Values)
+                    {
+                        if (string.IsNullOrEmpty(checkout?.RulesVersion))
+                            throw new InvalidDataException("Missing checkout terms.");
+                        purchases.UnionWith(checkout.RulesVersion.Split(','));
+                    }
                 }
 
                 void Keep(string version)

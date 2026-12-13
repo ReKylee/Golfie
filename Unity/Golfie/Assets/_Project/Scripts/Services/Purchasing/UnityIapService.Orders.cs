@@ -22,11 +22,19 @@ namespace Golfie.Purchasing
         public event Action<PurchaseResult> Fulfilled;
         public bool IsBusy => _starting || _purchaseProfile != null || _deliveries.Count != 0;
 
-        private async void Received(Order order)
+        private void Received(Order order) => TryReceiveOrder(order, null);
+
+        private bool TryReceiveOrder(Order order, ISet<string> openOrders)
         {
-            var google = order.Info.Google;
-            if (google == null || !PurchaseCheckout.ValidId(google.ObfuscatedProfileId) ||
-                string.IsNullOrEmpty(google.PurchaseToken)) return;
+            var google = order.Info?.Google;
+            if (google == null || !PurchaseCheckout.ValidId(google.ObfuscatedProfileId)) return false;
+            openOrders?.Add(PurchaseCheckout.RequestId(google.ObfuscatedProfileId));
+            if (!string.IsNullOrEmpty(google.PurchaseToken)) _ = ProcessOrderAsync(order, google);
+            return true;
+        }
+
+        private async Task ProcessOrderAsync(Order order, IGoogleOrderInfo google)
+        {
             if (!IsCurrentPlayer || google.ObfuscatedAccountId != _save.Session.AccountId)
             {
                 if (_purchaseProfile == google.ObfuscatedProfileId)
@@ -121,6 +129,7 @@ namespace Golfie.Purchasing
             delivery.Confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             Controller.ConfirmPurchase(pending);
             await StoreCatalog.AwaitNative(delivery.Confirmation.Task);
+            await ReleaseCheckoutAsync(flow);
             if (!IsCurrentPlayer) return;
             SetStatus(flow, "Purchase delivered.");
         }
@@ -145,8 +154,19 @@ namespace Golfie.Purchasing
             var flow = _purchaseProfile;
             if (flow == null || order.Info?.Google?.ObfuscatedProfileId is { } id && id != flow) return;
             _purchaseProfile = null;
+            if (order.FailureReason == PurchaseFailureReason.UserCancelled) _ = ReleaseCheckoutAsync(flow);
             SetStatus(flow, order.FailureReason == PurchaseFailureReason.UserCancelled
                 ? "Purchase cancelled." : "Google Play could not complete the purchase. Reopen the shop to retry.");
+        }
+
+        private async Task ReleaseCheckoutAsync(string flow)
+        {
+            try { await _save.ReleaseCheckoutAsync(PurchaseCheckout.RequestId(flow)); }
+            catch (Exception)
+            {
+                // Cleanup failure cannot undo a native confirmation. History retries on reconnect.
+                UnityEngine.Debug.LogWarning("Could not retire the saved checkout.");
+            }
         }
 
         private void SetStatus(string flow, string message)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Golfie.Contracts;
@@ -11,10 +12,42 @@ namespace Golfie.Save
             AuthorizeAsync(async () =>
             {
                 var checkout = await Cloud.PreparePurchase(request);
+                if (checkout.Status == CheckoutStatus.Authorized)
+                {
+                    CheckIdentity();
+                    await CommitAsync(next => _installation.RetainCheckout(next, request, checkout.ExpiresAt));
+                }
                 // Refresh under the existing save gate. New terms require a fresh player action.
-                if (checkout.Status == CheckoutStatus.StaleTerms) await RefreshCoreAsync();
+                else if (checkout.Status == CheckoutStatus.StaleTerms) await RefreshCoreAsync();
                 return checkout;
             });
+
+        public Task ReleaseCheckoutAsync(string requestId) => ReleaseCheckoutsAsync(requestId, null);
+
+        // Only a successful native history fetch can retire an interrupted checkout.
+        // A deferred or paid order still needs its original terms after the sale ends.
+        public Task ReconcileCheckoutsAsync(ISet<string> openOrders) => ReleaseCheckoutsAsync(null, openOrders);
+
+        private async Task ReleaseCheckoutsAsync(string closed, ISet<string> openOrders)
+        {
+            if (_data.Checkouts == null) return;
+            await _gate.WaitAsync();
+            try
+            {
+                CheckActive();
+                if (_data.Checkouts == null) return;
+                if (closed != null)
+                {
+                    if (_data.Checkouts.ContainsKey(closed))
+                        await CommitAsync(next => next.ReleaseCheckouts(new[] { closed }), prune: true);
+                    return;
+                }
+                if (!IsOnline) return;
+                var expired = _data.AbandonedCheckouts(EstimatedServerUnixTime, openOrders);
+                if (expired != null) await CommitAsync(next => next.ReleaseCheckouts(expired), prune: true);
+            }
+            finally { ReleaseGate(); }
+        }
 
         public Task<string> PrepareAdAsync(AdPlacement placement) =>
             AuthorizeAsync(() => Cloud.PrepareAd(placement));

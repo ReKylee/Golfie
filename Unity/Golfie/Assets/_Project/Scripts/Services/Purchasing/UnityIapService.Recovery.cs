@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Golfie.Contracts;
 using UnityEngine.Purchasing;
 
 namespace Golfie.Purchasing
@@ -31,20 +33,35 @@ namespace Golfie.Purchasing
             finally { _recovery = null; }
         }
 
-        private void Restored(Orders orders)
+        private async void Restored(Orders orders)
         {
             _recovery?.TrySetResult(true);
             if (!IsCurrentPlayer) return;
+            bool wasLoaded = _ordersLoaded;
             _ordersLoaded = true;
+            var open = new HashSet<string>(StringComparer.Ordinal);
+            if (_purchaseProfile != null) open.Add(PurchaseCheckout.RequestId(_purchaseProfile));
             // The SDK suppresses OnPurchasePending for previously seen transactions.
-            foreach (var order in orders.PendingOrders) Received(order);
-            foreach (var order in orders.DeferredOrders) Received(order);
+            bool complete = true;
+            foreach (var order in orders.PendingOrders) complete &= TryReceiveOrder(order, open);
+            foreach (var order in orders.DeferredOrders) complete &= TryReceiveOrder(order, open);
+            // Deliver known orders even if another order cannot yet be matched to its checkout.
+            if (!complete) _ordersLoaded = false;
+            if (_ordersLoaded != wasLoaded) StatusChanged?.Invoke();
+            if (!complete) return;
+            try { await _save.ReconcileCheckoutsAsync(open); }
+            catch (Exception)
+            {
+                UnityEngine.Debug.LogWarning("Could not retire abandoned checkouts.");
+            }
         }
 
         private void RestoreFailed(PurchasesFetchFailureDescription failure)
         {
-            _ordersLoaded = false;
             _recovery?.TrySetException(new InvalidOperationException("Google Play purchase recovery failed."));
+            if (!_ordersLoaded) return;
+            _ordersLoaded = false;
+            if (!_disposed) StatusChanged?.Invoke();
         }
 
         private async Task ResolveProductsAsync()

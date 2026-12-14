@@ -27,17 +27,17 @@ namespace Golfie.Cloud.Tests
             string? playerId, string? scopeId, string? accessToken)
         {
             var context = new Context(playerId, scopeId, accessToken);
-            var economy = new PlayerEconomy(null!, null!, null!);
+            var economy = new PlayerEconomy();
 
-            Assert.That(async () => await economy.OpenSession(context, null!),
+            Assert.That(async () => await economy.OpenSession(context, null!, null!, null!, null!),
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.OpenSession));
-            Assert.That(async () => await economy.ExecuteBatch(context, null!),
+            Assert.That(async () => await economy.ExecuteBatch(context, null!, null!, null!, null!),
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.ExecuteBatch));
-            Assert.That(async () => await economy.PrepareAd(context, AdPlacement.Shop, "proof"),
+            Assert.That(async () => await economy.PrepareAd(context, null!, null!, null!, AdPlacement.Shop, "proof"),
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.PrepareAd));
-            Assert.That(async () => await economy.PreparePurchase(context, null!),
+            Assert.That(async () => await economy.PreparePurchase(context, null!, null!, null!, null!),
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.PreparePurchase));
-            Assert.That(async () => await economy.RedeemPurchase(context, null!),
+            Assert.That(async () => await economy.RedeemPurchase(context, null!, null!, null!),
                 Throws.TypeOf<UnauthorizedAccessException>(), nameof(economy.RedeemPurchase));
         }
 
@@ -45,8 +45,8 @@ namespace Golfie.Cloud.Tests
         public void AdReservationRequiresProofBeforeAccessingProtectedData()
         {
             var context = new Context("player", "player", "player-token");
-            var economy = new PlayerEconomy(null!, null!, null!);
-            Assert.That(async () => await economy.PrepareAd(context, AdPlacement.Shop, string.Empty),
+            var economy = new PlayerEconomy();
+            Assert.That(async () => await economy.PrepareAd(context, null!, null!, null!, AdPlacement.Shop, string.Empty),
                 Throws.TypeOf<UnauthorizedAccessException>());
         }
 

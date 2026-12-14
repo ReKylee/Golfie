@@ -14,26 +14,27 @@ namespace Golfie.Cloud
         /// Reserves a placement against the current protected player and the active round's accepted rules.
         /// </summary>
         [CloudCodeFunction("PrepareAd", Access.Player)]
-        public async Task<string> PrepareAd([CloudCodeService] IExecutionContext context, AdPlacement placement,
-            string integrityToken)
+        public async Task<string> PrepareAd([CloudCodeService] IExecutionContext context,
+            [CloudCodeService] IGameApiClient api, [CloudCodeService] RulesResolver resolver,
+            [CloudCodeService] GooglePlayServices google, AdPlacement placement, string integrityToken)
         {
             var (player, profile) = Player(context);
             if ((uint)placement > (uint)AdPlacement.Interstitial) return string.Empty;
             if (!await VerifyRequestAsync(RequestFingerprint.RequiresIntegrity(context.EnvironmentId), integrityToken,
-                async () => await (await _google.GetAsync(context)).VerifyIntegrityAsync(
+                async () => await (await google.GetAsync(context)).VerifyIntegrityAsync(
                     RequestFingerprint.PrepareAd(profile, placement), integrityToken)))
                 throw new UnauthorizedAccessException("Google Play integrity verification failed.");
 
-            var data = await PlayerData.ReadAsync(_api, context, player,
+            var data = await PlayerData.ReadAsync(api, context, player,
                 AdvertisementLedger.Keys(placement, reserving: true));
             if (data.RevisionLock == null || data.LoadRecord(AdvertisementLedger.Key) is not { } ledger) return string.Empty;
 
             string attempt = placement is AdPlacement.Undo or AdPlacement.Continue
                 ? data.LoadRecord(SaveKeys.Attempt)?.RulesVersion : null;
-            var (active, assignment, deadlines, round) = await _rules.ActiveAsync(context, attempt);
+            var (active, assignment, deadlines, round) = await resolver.ActiveAsync(context, attempt);
             string ticket = ledger.Prepare(data, active.Definition.Advertising, round.Definition, placement,
                 DateTimeOffset.UtcNow.ToUnixTimeSeconds(), deadlines.GetValueOrDefault("advertising"), assignment);
-            if (ticket == null || data.Changes.Count > 0 && !await data.CommitAsync(_api, context, player))
+            if (ticket == null || data.Changes.Count > 0 && !await data.CommitAsync(api, context, player))
                 return string.Empty;
             return ticket;
         }

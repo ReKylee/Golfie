@@ -41,7 +41,8 @@ namespace Golfie.Cloud.Tests
             });
             using var http = new HttpClient(handler);
             var api = CreateApi(http, new RulesResolverTests.SettingsApi());
-            var economy = new PlayerEconomy(api, new RulesResolver(api), null!);
+            var economy = new PlayerEconomy();
+            var resolver = new RulesResolver(api);
             var request = new SessionRequest
             {
                 KnownRevision = 4, InstalledKeys = Array.Empty<string>(),
@@ -51,11 +52,11 @@ namespace Golfie.Cloud.Tests
                     Commands = new[] { Claim(0, 1), Claim(1, 3) }
                 }
             };
-            var settled = await economy.OpenSession(new Context(), request);
+            var settled = await economy.OpenSession(new Context(), api, resolver, null!, request);
             Assert.That(settled.Progress[SaveKeys.Experience.Name], Is.EqualTo(260));
             Assert.That(settled.Progress[SaveKeys.TotalStars.Name], Is.EqualTo(6));
             Assert.That(settled.Progress[SaveKeys.Stickers.Name], Is.EqualTo(3));
-            var retry = await economy.OpenSession(new Context(), request);
+            var retry = await economy.OpenSession(new Context(), api, resolver, null!, request);
             Assert.That(retry.Progress, Is.EquivalentTo(settled.Progress));
             Assert.That(handler.Reads, Has.Count.EqualTo(2));
             var written = ((JArray)handler.Writes.Single()["data"]!).ToDictionary(item => item.Value<string>("key")!);
@@ -85,7 +86,8 @@ namespace Golfie.Cloud.Tests
             var settings = new RulesResolverTests.SettingsApi();
             var api = CreateApi(http, settings);
             var context = new Context();
-            var economy = new PlayerEconomy(api, new RulesResolver(api), null!);
+            var economy = new PlayerEconomy();
+            var resolver = new RulesResolver(api);
             var request = new ExecuteBatchRequest
             {
                 BatchId = Guid.NewGuid().ToString("N"), ExpectedRevision = 4,
@@ -95,7 +97,7 @@ namespace Golfie.Cloud.Tests
                     AttemptId = attemptId, CourseId = "1", RemainingMoves = 3
                 } }
             };
-            var result = await economy.ExecuteBatch(context, request);
+            var result = await economy.ExecuteBatch(context, api, resolver, null!, request);
 
             Assert.That(result.Status, Is.EqualTo(CommandStatus.Applied), result.Reason);
             Assert.That(result.Attempt, Is.Null);
@@ -128,10 +130,10 @@ namespace Golfie.Cloud.Tests
             Assert.That(confirmed.LoadRecord(SaveKeys.Revision), Is.EqualTo(result.Revision));
             Assert.That(confirmed.FindBatch(request.BatchId)!.Result.Status, Is.EqualTo(CommandStatus.Applied));
             Assert.That(confirmed.Load(SaveKeys.Coins), Is.EqualTo(50 + result.Results[0].CoinsDelta));
-            var replay = await economy.ExecuteBatch(context, request);
+            var replay = await economy.ExecuteBatch(context, api, resolver, null!, request);
             Assert.That(replay.Revision, Is.EqualTo(result.Revision));
             request.Commands[0].RemainingMoves--;
-            Assert.That((await economy.ExecuteBatch(context, request)).Reason, Is.EqualTo("request_id_reused"));
+            Assert.That((await economy.ExecuteBatch(context, api, resolver, null!, request)).Reason, Is.EqualTo("request_id_reused"));
             Assert.That(handler.Writes.Count, Is.EqualTo(1));
         }
 
@@ -147,7 +149,7 @@ namespace Golfie.Cloud.Tests
             using var http = new HttpClient(handler);
             var api = CreateApi(http, new RulesResolverTests.SettingsApi());
             var context = new Context();
-            var economy = new PlayerEconomy(api, new RulesResolver(api), null!);
+            var economy = new PlayerEconomy();
             var request = new ExecuteBatchRequest
             {
                 BatchId = Guid.NewGuid().ToString("N"), ExpectedRevision = 4,
@@ -157,7 +159,7 @@ namespace Golfie.Cloud.Tests
                 } }
             };
 
-            var result = await economy.ExecuteBatch(context, request);
+            var result = await economy.ExecuteBatch(context, api, new RulesResolver(api), null!, request);
 
             Assert.That(result.Status, Is.EqualTo(adminWrite ? CommandStatus.Conflict : CommandStatus.Applied));
             Assert.That(handler.Reads.Single(), Is.EquivalentTo(new[]

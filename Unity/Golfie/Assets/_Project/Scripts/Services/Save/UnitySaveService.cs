@@ -156,6 +156,7 @@ namespace Golfie.Save
             {
                 if (RefreshRequested != null) _notifications.Connect();
                 ExecuteBatchRequest claims = null;
+            var previous = Session;
                 if (PendingCount > 0 && !NeedsReview && _data.Pending[0].Kind == CommandKind.OfflineWin)
                 {
                     if (_data.InFlight == null) await CommitAsync(next => claims = next.PrepareBatch());
@@ -163,7 +164,12 @@ namespace Golfie.Save
                 }
                 await RefreshCoreAsync(claims: claims);
             }
-            catch { _connection = Connection.Offline; throw; }
+            // Once the new session is installed, an error from a subscriber is not a disconnect.
+            catch when (ReferenceEquals(Session, previous))
+            {
+                _connection = Connection.Offline;
+                throw;
+            }
             finally { ReleaseGate(); }
         }
 

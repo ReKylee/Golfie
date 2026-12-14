@@ -45,13 +45,15 @@
   [
     - The camera is third-person, behind and above the ball, which stays in the lower part of the screen. It follows the
       ball while it rolls.
-    - A drag that starts on the ball aims the shot, and releasing it shoots. The ball goes the opposite way to the drag, as
-      seen on the screen. The length of the drag sets the power, shown by a ring around the ball.
-    - Dragging back to the ball cancels the shot without using a move.
+    - A drag that starts below a line just above the ball aims the shot, and releasing it shoots. The ball goes the
+      opposite way to the drag, as seen on the screen. The length of the drag sets the power, shown by a ring around the
+      ball.
+    - Dragging back to where the drag started cancels the shot without using a move.
     - A drag that starts anywhere else turns the camera around the ball, so the player can look for a route and for
       stickers. Turning the camera never uses a move.
-    - The aim guide starts as a short straight line on the ground that stops at the first wall. Club upgrades extend it
-      (@club).
+    - The aim guide is a dashed line on the ground that follows the ball's path up and down slopes and off walls, and
+      ends where the ball will stop. When the ball would roll on past the guide's reach, the guide's end narrows. The
+      starting guide is short and stops at the first wall. Club upgrades extend it (@club).
     - The next shot can be taken once the ball has stopped.
     - Every course is surrounded by an edge such as forest or water. A ball that crosses the edge returns to where the
       shot was taken from, and the move stays used.

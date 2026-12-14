@@ -69,3 +69,6 @@ address; Remote Config owns the move limit, star thresholds and allowed sticker 
 to their targets in the Inspector. Before a course is approved for rewards, its authored layout must be checked for
 broken links, illegal overlaps and unreachable stickers, and a recorded route must demonstrate three stars with
 the starting aim guide and no boosters. This gameplay validation remains to be implemented.
+
+Courses are built at ten times real size: one Unity unit is one metre, the ball is 0.45 m across, and gravity is tuned
+by feel. Size level pieces against the ball and keep every Transform at a scale of 1.

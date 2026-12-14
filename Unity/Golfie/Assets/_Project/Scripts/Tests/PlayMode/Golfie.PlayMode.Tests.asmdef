@@ -5,6 +5,7 @@
                        "Golfie.Contracts",
                        "Golfie.Save",
                        "Golfie.Courses",
+                       "Golfie.Gameplay",
                        "Golfie.Economy",
                        "Golfie.Purchasing",
                        "Golfie.Services",

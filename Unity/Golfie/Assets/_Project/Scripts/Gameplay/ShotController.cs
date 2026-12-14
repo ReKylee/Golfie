@@ -7,15 +7,14 @@ namespace Golfie.Gameplay
     /// Aims and shoots the ball. A drag that starts below a line just above the ball aims the shot,
     /// and releasing it shoots the ball the opposite way to the drag, as seen on screen.
     /// Look stays off for the whole drag, so the area below the line never turns the camera.
-    /// The shot only fires once the ball has stopped rolling.
+    /// A move ends when the ball falls asleep, and only then can the next shot be aimed. <see cref="ShotPath.StopIfAtRest"/>
+    /// stops a slow ball on nearly flat ground, and PhysX puts a ball to sleep anywhere else it comes to rest.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     // Runs before Cinemachine's input controller, so Look is already switched for this frame's press when the camera reads it.
     [DefaultExecutionOrder(-1)]
     public sealed class ShotController : MonoBehaviour
     {
-        private const float RestSpeed = 0.05f;
-
         [SerializeField] private InputActionReference aimPress;
         [SerializeField] private InputActionReference aimPosition;
         [SerializeField] private InputActionReference look;
@@ -37,12 +36,35 @@ namespace Golfie.Gameplay
         [SerializeField, Range(0f, 10f)] private float launchAngle = 3f;
 
         private Rigidbody _body;
-        private bool _aiming;
+        private Collider _ball;
         private Vector2 _start;
+
+        /// <summary>
+        /// True from a press below the aiming line until its release.
+        /// </summary>
+        public bool Aiming { get; private set; }
+
+        /// <summary>
+        /// Shot power from 0 to 1. Stays 0 while the ball rolls or the finger is above its start point.
+        /// Only current while <see cref="Aiming"/> is true.
+        /// </summary>
+        public float Power { get; private set; }
+
+        /// <summary>
+        /// Flat direction the ball will travel. Only current while <see cref="Aiming"/> is true.
+        /// </summary>
+        public Vector3 Direction { get; private set; }
+
+        /// <summary>
+        /// Velocity the ball gets if the finger lifts now, hop included. Only current while <see cref="Aiming"/> is true.
+        /// </summary>
+        public Vector3 Launch =>
+            Vector3.RotateTowards(Direction, Vector3.up, launchAngle * Power * Mathf.Deg2Rad, 0f) * (Power * maxSpeed);
 
         private void Awake()
         {
             _body = GetComponent<Rigidbody>();
+            _ball = GetComponent<Collider>();
         }
 
         private void OnEnable()
@@ -55,8 +77,13 @@ namespace Golfie.Gameplay
         {
             aimPress.action.Disable();
             aimPosition.action.Disable();
-            _aiming = false;
+            Aiming = false;
             look.action.Enable();
+        }
+
+        private void FixedUpdate()
+        {
+            ShotPath.StopIfAtRest(_body, _ball);
         }
 
         private void Update()
@@ -67,9 +94,9 @@ namespace Golfie.Gameplay
             // Look stays off after a shot is released, so the finger's last movement can't turn the camera.
             if (aimPress.action.WasPressedThisFrame())
             {
-                _aiming = IsInAimArea(finger);
+                Aiming = IsInAimArea(finger);
                 _start = finger;
-                if (_aiming)
+                if (Aiming)
                 {
                     look.action.Disable();
                 }
@@ -79,7 +106,7 @@ namespace Golfie.Gameplay
                 }
             }
 
-            if (!_aiming)
+            if (!Aiming)
             {
                 return;
             }
@@ -87,22 +114,20 @@ namespace Golfie.Gameplay
             Vector2 pull = _start - finger;
             // No power while the ball rolls, or while the finger is above its start point,
             // which would send the ball back toward the camera.
-            bool canShoot = pull.y >= 0f && _body.linearVelocity.magnitude <= RestSpeed;
-            float power = canShoot ? Mathf.Clamp01(pull.magnitude / (Screen.height * fullPowerDrag)) : 0f;
-            Vector3 direction = ToGround(pull);
-
-            // shortcut: only the Scene view shows this line. Remove it once the aim line and power ring exist.
-            Debug.DrawRay(transform.position, direction * (power * 3f), Color.yellow);
+            bool canShoot = pull.y >= 0f && _body.IsSleeping();
+            Power = canShoot ? Mathf.Clamp01(pull.magnitude / (Screen.height * fullPowerDrag)) : 0f;
+            Direction = ToGround(pull);
 
             if (aimPress.action.WasReleasedThisFrame())
             {
-                if (power >= cancelPower)
+                if (Power >= cancelPower)
                 {
-                    Vector3 launch = Vector3.RotateTowards(direction, Vector3.up, launchAngle * power * Mathf.Deg2Rad, 0f);
-                    _body.AddForce(launch * (power * maxSpeed), ForceMode.VelocityChange);
+                    // The ball is asleep, so setting its velocity gives the same push as a velocity change. Unlike a force,
+                    // it shows in linearVelocity at once, so the next StopIfAtRest sees a moving ball and leaves it alone.
+                    _body.linearVelocity = Launch;
                 }
 
-                _aiming = false;
+                Aiming = false;
             }
         }
 

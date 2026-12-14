@@ -238,3 +238,47 @@ Use a fresh development environment within the same Unity project. Preserve prod
 accounts and unresolved payment evidence. Determine integrity requirements on the server using
 the trusted environment identity. Keep the policy out of Remote Config. Require provider verification
 for real payments in every environment. Simulated orders and ad previews cannot grant cloud rewards.
+
+## Gameplay
+
+### 2026-12-08 - Aiming and turning the camera
+
+Options: Drag from the ball / Drag below a fixed screen height / Drag below a line just above the ball
+
+Chose: Drag below a line just above the ball - One finger both aims and turns the camera. A drag that starts above the line turns the camera, and one below it aims. The camera stays still while aiming.
+
+AI: Claude wrote `ShotController`.
+Who: Peleg
+
+### 2026-12-08 - Shot direction
+
+Chose: The ball goes the opposite way to the drag, flat with a small hop that grows with power.
+Dragging up past the start gives no power, so the ball never comes back toward the camera.
+
+AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-09 - World scale and gravity
+
+Options: Real-size ball / Ten times real size
+
+Chose: Ten times real size - One unit is a metre and the ball is 0.45 m across. We size pieces with ProBuilder's Shape Size and keep Transforms at scale 1. PhysX's default settings work well at this size. Gravity is -20, tuned by feel.
+
+AI: Not Used.
+Who: Peleg
+
+### 2026-12-13 - Aim guide
+
+Options: A fixed-length line / A line that ends where the ball stops
+
+Chose: A line that ends where the ball stops - It follows the ball's path and narrows when the ball would roll past its length. The Club upgrade makes it longer. It's worked out from the ball's physics values, so it's cheap enough to redo while aiming. It's fairly accurate on flat ground, ramps and walls. Wind and portals will need adding to it.
+
+AI: Claude wrote the path prediction and the tests that compare it with a real ball.
+Who: Peleg
+
+### 2026-12-14 - End of a move
+
+Chose: The ball stops once it's slower than 0.05 m/s on nearly flat ground, and the next shot waits for it. A ball crawling near a stair edge used to let us aim while it was still moving. The aim  guide ends by the same rule.
+
+AI: Claude wrote the code.
+Who: Peleg

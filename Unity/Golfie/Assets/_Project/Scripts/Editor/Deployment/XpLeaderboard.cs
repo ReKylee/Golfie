@@ -57,6 +57,9 @@ namespace Golfie.Editor.Economy
             using var client = await OpenAdminClientAsync();
             if (await MatchesAsync()) return;
             var deployment = Deployments.Instance.DeploymentWindow;
+            // A second deployment would replace the active Deployment window's selection and scope.
+            if (deployment is EditorWindow && deployment.GetCurrentDeployment() != null)
+                throw new InvalidOperationException("Deploy xp.lb first or publish progression through Services > Golfie.");
             var items = deployment.GetFromFiles(new[] { Path });
             if (items.Count() != 1 || items.Contains(null))
                 throw new InvalidOperationException("Import xp.lb before deploying progression.");

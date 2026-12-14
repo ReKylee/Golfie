@@ -1,0 +1,6 @@
+{
+  "name": "Golfie",
+  "excludePaths": [
+    "*.ugo"
+  ]
+}

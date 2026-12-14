@@ -19,6 +19,17 @@ namespace Golfie.Editor.Economy
         private bool _verifyPublication;
         private JObject[] _templates = Array.Empty<JObject>();
 
+        internal static void ShowPendingPublication(EconomyResources.PublishPlan plan, EconomyResources.Target target)
+        {
+            var window = GetWindow<EconomyConfigWindow>("Golfie");
+            window.Show(Workspace.Deployment);
+            window.InvalidatePublication();
+            window.ClearPreview();
+            window._target = target;
+            window._publish = plan;
+            window._verifyPublication = true;
+        }
+
         private GUILayout.AreaScope Page(Rect bounds, string title)
         {
             var area = new GUILayout.AreaScope(new Rect(bounds.x + 14, bounds.y + 10, bounds.width - 28, bounds.height - 18));
@@ -318,10 +329,7 @@ namespace Golfie.Editor.Economy
             foreach (var pair in _publish.Writes)
             {
                 using var row = new EditorGUILayout.HorizontalScope();
-                _publish.Remote.TryGetValue(pair.Key, out var current);
-                string action = !Domains.IsActive(pair.Key) ? "Retain" :
-                    current?.Value<int>("Version") > pair.Value.Value<int>("Version") ? "Roll back" : "Activate";
-                EditorGUILayout.LabelField(action, GUILayout.Width(72));
+                EditorGUILayout.LabelField(_publish.ActionFor(pair, out var current), GUILayout.Width(72));
                 if (GUILayout.Button(pair.Key + " / v" + pair.Value["Version"], EditorStyles.linkLabel))
                     Run(() => ReviewVersion(pair.Key, pair.Value, current));
             }

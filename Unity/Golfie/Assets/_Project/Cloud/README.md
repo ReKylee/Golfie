@@ -21,9 +21,13 @@ ugs cloud-save data index player create --visibility protected --body ./Indexes/
 ugs cloud-save data index custom create --visibility private --body ./Indexes/PurchaseReviews.json @target
 ```
 
-For step 5, run `ugs deploy ./Triggers --dry-run @target` from this directory. Check the three trigger names and the target before publishing with `ugs deploy ./Triggers @target`. The installed Deployment window discovers the module, access policy, leaderboards, IAP listings and Remote Config files. The CLI discovers the trigger files.
+For step 5, run `ugs deploy ./Triggers --dry-run @target` from this directory. Check the three trigger names and the target before publishing with `ugs deploy ./Triggers @target`. Use **Services > Deployment** for the module, access policy, leaderboards and IAP listings.
 
 ## Configuration workflow
+
+Use **Services > Deployment** for a reviewed change to base settings. Select all changed `.rc` files together. Review the target environment and the versions to activate, retain or roll back. Deploy changed IAP listings or `xp.lb` first, or use **Services > Golfie** to coordinate those updates. If Unity accepts a write before the readback catches up, use **Verify latest** in Golfie.
+
+[RemoteConfigDeployment](../Scripts/Editor/Deployment/RemoteConfigDeployment.cs) keeps Unity's native files and validation. It routes **Deploy** through the same publication logic as Golfie because the standard 4.3.1 command omits every Template ID when writing settings. Leave `.rc` files unchecked for **Deploy Selected On Play**. Settings require interactive review. Avoid direct imports and bulk uploads that bypass this workflow. [Golfie.ddef](../Data/Golfie.ddef) excludes bare `.ugo` drafts. Publish scheduled changes from **Services > Golfie > Events**.
 
 The `.rc` files in [Data/RemoteConfig](../Data/RemoteConfig) supply the bundled defaults and live settings. Each active domain has one stable JSON key. The value holds a positive integer `Version`, an optional UTC expiry `EndsAt` in Unix seconds and the domain fields. For example, a payout change updates [golfie_wins.rc](../Data/RemoteConfig/golfie_wins.rc) with a new version and the revised payouts. Other domains keep their values. Never reuse a version for different terms.
 
@@ -46,12 +50,12 @@ In **Services > Golfie**, compare local, bundled and deployed definitions. Previ
 - Each file follows the [Remote Config file format](https://docs.unity.com/en-us/remote-config/remote-config-files). The Draft 7 schema under [Schemas](Schemas) governs the JSON value. A single [Unity Template](https://docs.unity.com/en-us/remote-config/templates) can serve several keys of the same type.
 - In **Schemas**, choose **Compare templates**, then **Create missing**. **Bind Templates** associates the keys with their schemas. Choose **Verify latest** to check the result. The [Admin API](https://docs.unity.com/en-us/oas-remote-config-admin/1.0.0) uses the signed-in Editor account. That account needs permission to edit Remote Config in the selected environment.
 - Under **Deployment**, use **Compare for publication** to inspect active changes and retained versions. An archive key such as `archive_wins_v1` preserves earlier terms for outstanding operations. Base publication leaves saved event drafts alone.
-- Use **Publish and activate** to write the reviewed domains and archives together once the templates match. Compare again and run **Verify templates** after publication. Avoid bulk replacements that strip Template bindings or overwrite unrelated settings. For a rollback, open **Version history**, review the exact archived version and compare it with the live assignment before publishing.
+- Use **Publish and activate** to write the reviewed domains and archives together once the templates match. Compare again and run **Verify templates** after publication. For a rollback, open **Version history**, review the exact archived version and compare it with the live assignment before publishing.
 - **Update bundled defaults** checks the starting map, local Addressables and Content Directories before saving the definitions to Bootstrap. Android release builds check the saved references again. Keep remote-only content and player-specific experiments out of the bundle.
 
 ### Timed events
 
-Use [Game Overrides](https://docs.unity.com/en-us/game-overrides/get-started) to target a schedule, audience and rollout. Override the full JSON for each affected key and assign a distinct version. Separate domains can overlap. Publish base edits in **Deployment**.
+Use [Game Overrides](https://docs.unity.com/en-us/game-overrides/get-started) to target a schedule, audience and rollout. Override the full JSON for each affected key and assign a distinct version. Separate domains can overlap. Publish base edits in **Services > Golfie > Deployment**.
 
 **Events > Save** sets `EndsAt` from the campaign schedule and writes a local `.ugo` draft under `Data/Events`. Review the target, schedule, rollout and retained versions. **Events > Deploy** writes missing archives, includes each key's Template ID in the [Remote Config Admin API](https://docs.unity.com/en-us/oas-remote-config-admin/1.0.0) request and verifies Unity's response. Publishing a bare `.ugo` can omit Template IDs even when the base keys have bindings. A stale readback can be checked again without repeating the write. Other drafts stay local. Review overlaps and set priorities in Unity Dashboard. Unity resolves priority per key.
 

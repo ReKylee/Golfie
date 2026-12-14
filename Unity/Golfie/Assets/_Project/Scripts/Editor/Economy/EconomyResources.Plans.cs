@@ -22,6 +22,13 @@ namespace Golfie.Editor.Economy
             internal IReadOnlyDictionary<string, CatalogItem> Listings;
             internal bool ChangesShop;
             internal JArray XpTiers;
+
+            internal string ActionFor(KeyValuePair<string, JObject> change, out JToken current)
+            {
+                Remote.TryGetValue(change.Key, out current);
+                if (!Domains.IsActive(change.Key)) return "Retain";
+                return current?.Value<int>("Version") > change.Value.Value<int>("Version") ? "Roll back" : "Activate";
+            }
         }
 
         internal sealed class PullPlan

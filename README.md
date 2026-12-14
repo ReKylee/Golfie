@@ -30,7 +30,7 @@ Only confirmed progress pays for purchases and unlocks courses. Spending, daily 
 In **Services > Golfie**, choose **Overview > Refresh environment** to compare [local Remote Config rules](Unity/Golfie/Assets/_Project/Data/RemoteConfig) with published versions and Game Overrides. Edit only the affected domains, increase their versions and save.
 
 1. In **Schemas**, choose **Compare templates**. Use **Create missing** to register missing Remote Config Templates or **Bind Templates** to link existing ones. Both use your Unity Editor sign-in.
-2. In **Deployment**, choose **Compare for publication**. Review the target environment, changes and retained versions before choosing **Publish and activate**. For a scheduled Game Override, use **Events > Deploy** to retain the Template bindings on overridden values.
+2. In **Services > Deployment**, select all changed `.rc` files and review the environment and versions before publishing. For a detailed comparison or changes to IAP listings and XP tiers, use **Services > Golfie > Deployment > Compare for publication**. Both paths preserve Template bindings. Use **Services > Golfie > Events > Deploy** for scheduled Game Overrides.
 3. For a paid offer, choose **Shop > Inspect listing** to edit its [Unity IAP listing](Unity/Golfie/Assets/_Project/Data/IAP). Check that its uSKU matches the [item asset](Unity/Golfie/Assets/_Project/Data/Items). After **Compare for publication**, choose **Compare IAP listings** to review differences with the selected environment. Publishing a shop or a shop override also checks its listings before activation.
 4. To include the saved values in a build, choose **Deployment > Update bundled defaults**. This checks that the required assets are local and updates the Bootstrap scene.
 

@@ -24,7 +24,7 @@ namespace Golfie.UI
 #endif
 
 		private MotionHandle _motion;
-		private int? _shown;
+		private int? _shown, _target;
 
 		private ISaveService _progress;
 
@@ -32,15 +32,30 @@ namespace Golfie.UI
 		{
 			_progress = ServiceProvider.Save;
 			_progress.ProgressChanged += Refresh;
+			_progress.SessionChanged += RefreshSession;
 			Refresh();
+		}
+
+		private void RefreshSession()
+		{
+			if (_target.HasValue != (_progress.Session != null)) Refresh();
 		}
 
 		private void Refresh()
 		{
+			if (_progress.Session == null)
+			{
+				// No confirmed balance exists on a first offline launch.
+				CancelAnimation();
+				_shown = _target = null;
+				label.text = "-";
+				return;
+			}
 			int balance = _progress.Load(new SaveKey<int>(saveKey));
+			if (_target == balance) return;
+			_target = balance;
 
-			if (_motion.TryCancel())
-				label.transform.localScale = Vector3.one;
+			CancelAnimation();
 			if (!_shown.HasValue || _shown == balance)
 			{
 				Show(balance);
@@ -48,7 +63,8 @@ namespace Golfie.UI
 			}
 
 			_motion = LSequence.Create()
-							   .Append(LMotion.Create(_shown.Value, balance, 0.8f).WithEase(Ease.OutCubic).Bind(Show))
+							   .Append(LMotion.Create(_shown.Value, balance, 0.8f).WithEase(Ease.OutCubic)
+								   .Bind(this, static (value, view) => view.Show(value)))
 							   .Join(LMotion.Punch.Create(Vector3.one, Vector3.one * 0.25f, 0.5f)
 											.BindToLocalScale(label.transform))
 							   .Run();
@@ -57,6 +73,13 @@ namespace Golfie.UI
 		private void OnDisable()
 		{
 			_progress.ProgressChanged -= Refresh;
+			_progress.SessionChanged -= RefreshSession;
+			_target = null;
+			CancelAnimation();
+		}
+
+		private void CancelAnimation()
+		{
 			if (_motion.TryCancel())
 				label.transform.localScale = Vector3.one;
 		}

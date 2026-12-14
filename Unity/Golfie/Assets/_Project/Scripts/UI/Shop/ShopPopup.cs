@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using Golfie.Advertisements;
 using Golfie.Contracts;
 using Golfie.Economy;
 using Golfie.Purchasing;
@@ -9,304 +9,309 @@ using Golfie.Services;
 using Sirenix.OdinInspector;
 using TMPro;
 using UnityEngine;
-using UnityEngine.AddressableAssets;
-using UnityEngine.ResourceManagement.AsyncOperations;
 using UnityEngine.UI;
 
 namespace Golfie.UI
 {
+	public enum ShopCategory { All, Skins, Packs }
+
 	public sealed class ShopPopup : MonoBehaviour
 	{
 		[SerializeField, Required] private Popup popup;
-		[SerializeField, Required] private ShopOfferRow template;
+		[SerializeField, Required] private ShopCatalogSection sectionTemplate;
+		[SerializeField, Required] private ShopContentsPopup contentsPopup;
 		[SerializeField, Required] private ScrollRect offers;
 		[SerializeField, Required] private TMP_Text status;
 		[SerializeField, Required] private TMP_Text empty;
 		[SerializeField, RequiredListLength(3, 3)] private GameObject[] categoryMarkers;
+		[SerializeField, Required] private ParentalGate parentalGate;
+		[SerializeField, Required] private RewardedAdButton diamondOffer;
+		[SerializeField, Required] private TMP_Text diamondReward;
 
-		private readonly Dictionary<string, Item> _presentations = new(StringComparer.Ordinal);
-		private readonly Dictionary<string, ShopOfferRow> _rows = new(StringComparer.Ordinal);
-		private readonly List<string> _retired = new();
-		private AsyncOperationHandle<IList<Item>> _itemLoad;
-		private EconomyDefinition _definition;
+		private Dictionary<ShopCatalogDefinition, ShopCatalogSection> _sections = new();
+		private ShopCatalogDefinition[] _catalogs;
+		private IShopContent _content;
+		private IAdBanners _banners;
+		private IAnalyticsService _analytics;
 		private ISaveService _save;
-		private IEconomyService _economy;
+		private IShopEconomy _economy;
 		private IIapService _iap;
-		private int _loadGeneration, _category;
-		private float _nextWindowCheck;
-		private bool _buying, _loadingPrices, _wasOnline, _refreshPricesRequested;
-		private string _message;
+		private ShopCheckout _checkout;
+		private ShopCategory _category;
+		private int _reward, _loadGeneration;
+		private bool _wasOnline, _refreshRequested, _refreshPricesRequested;
+		private bool _loadingItems, _openWhenReady;
+		private string _shownBlockReason;
 
 		public void Open()
 		{
-			if (ServiceProvider.Save.ActiveAttempt != null) return;
+			if (isActiveAndEnabled || ServiceProvider.Save.ActiveAttempt != null) return;
+			// OnEnable starts item and price requests together. Only the items delay the opening animation.
+			gameObject.SetActive(true);
+			if (!isActiveAndEnabled) return;
+			if (_loadingItems)
+			{
+				_openWhenReady = true;
+				var group = popup.GetComponent<CanvasGroup>();
+				group.alpha = 0f;
+				group.interactable = group.blocksRaycasts = false;
+				return;
+			}
+			ShowCatalog();
+		}
+
+		private void ShowCatalog()
+		{
 			popup.Open();
+			_analytics?.RecordShopOpened();
+			_banners?.SetBanner(AdPlacement.ShopBanner, true);
 			offers.verticalNormalizedPosition = 1;
-			StoreStatusChanged();
 		}
 
 		private void OnEnable()
 		{
-			_save = ServiceProvider.Save;
+			var save = ServiceProvider.Save;
+			var iap = ServiceProvider.Iap;
+			if (!ReferenceEquals(_save, save) || !ReferenceEquals(_iap, iap)) ClearSections();
+			_content = ServiceProvider.Content;
+			_analytics = ServiceProvider.Analytics;
+			_banners = ServiceProvider.Ads;
+			_save = save;
 			_economy = ServiceProvider.Economy;
-			_iap = ServiceProvider.Iap;
+			_iap = iap;
+			_checkout = new ShopCheckout(save, _economy, iap, ServiceProvider.Account?.LocalOnly == true);
 			_wasOnline = _save.IsOnline;
-			_message = null;
-			_save.ProgressChanged += RefreshState;
-			_save.SessionChanged += AssignmentChanged;
+			_save.ProgressChanged += RequestRefresh;
+			_save.SessionChanged += RequestRefresh;
+			_economy.SaleWindowChanged += RequestRefresh;
 			_save.StatusChanged += SaveStatusChanged;
-			_iap.PurchaseDelivered += Delivered;
 			_iap.StatusChanged += StoreStatusChanged;
-			RefreshOffers(true);
-			LoadPrices();
+
+			RefreshOffers(loadPrices: true);
 		}
 
 		private void OnDisable()
 		{
-			_save.ProgressChanged -= RefreshState;
-			_save.SessionChanged -= AssignmentChanged;
+			_banners?.SetBanner(AdPlacement.ShopBanner, false);
+			_save.ProgressChanged -= RequestRefresh;
+			_save.SessionChanged -= RequestRefresh;
+			_economy.SaleWindowChanged -= RequestRefresh;
 			_save.StatusChanged -= SaveStatusChanged;
-			_iap.PurchaseDelivered -= Delivered;
 			_iap.StatusChanged -= StoreStatusChanged;
-			ReleaseItems();
-		}
-
-		private void Update()
-		{
-			if (!_refreshPricesRequested && Time.unscaledTime < _nextWindowCheck) return;
-			bool checkPrices = _refreshPricesRequested;
-			_refreshPricesRequested = false;
-			_nextWindowCheck = Time.unscaledTime + 1f;
-			// Timed catalogs can open or close while the player is browsing.
-			RefreshOffers(checkPrices);
+			_checkout.Invalidate();
+			if (contentsPopup) contentsPopup.Close();
+			CancelRefresh();
+			_openWhenReady = _loadingItems = _refreshPricesRequested = false;
+			++_loadGeneration;
 		}
 
 		private void OnApplicationPause(bool paused)
 		{
-			if (!paused && isActiveAndEnabled) LoadPrices();
+			if (!paused && isActiveAndEnabled) RefreshOffers(loadPrices: true);
 		}
 
-		public void SelectCategory(int category)
+		// Unity's persistent button events serialize an integer argument.
+		public void SelectCategory(int category) => SelectCategory((ShopCategory)category);
+
+		public void SelectCategory(ShopCategory category)
 		{
-			if ((uint)category >= (uint)categoryMarkers.Length) return;
+			if ((uint)category > (uint)ShopCategory.Packs) return;
 			_category = category;
-			for (int i = 0; i < categoryMarkers.Length; i++) categoryMarkers[i].SetActive(i == category);
-			RefreshOffers(false);
+			for (int i = 0; i < categoryMarkers.Length; i++) categoryMarkers[i].SetActive(i == (int)category);
+			RefreshOffers();
 			offers.verticalNormalizedPosition = 1;
 		}
 
-		private bool InCategory(bool skin) => _category == 0 || (_category == 1) == skin;
-
-		private void AssignmentChanged()
+		public void ReportAd(bool displayed)
 		{
-			ClearRows();
-			RefreshOffers(true);
-			LoadPrices();
+			_checkout.ReportAd(displayed);
+			RefreshStatus();
 		}
+
+		// Coalesce store and save notifications from a transaction before layout.
+		private void RequestRefresh()
+		{
+			if (_refreshRequested || !isActiveAndEnabled) return;
+			_refreshRequested = true;
+			Canvas.preWillRenderCanvases += RenderChanges;
+		}
+
+		private void CancelRefresh()
+		{
+			if (!_refreshRequested) return;
+			_refreshRequested = false;
+			Canvas.preWillRenderCanvases -= RenderChanges;
+		}
+
+		private void RenderChanges() => RefreshOffers();
 
 		private void SaveStatusChanged()
 		{
-			bool reconnected = _save.IsOnline && !_wasOnline;
-			_wasOnline = _save.IsOnline;
-			RefreshState();
-			if (reconnected) LoadPrices();
-		}
-
-		private async void LoadPrices()
-		{
-			if (!_save.IsOnline) return;
-			int generation = _loadGeneration;
-			_loadingPrices = true;
-			RefreshState();
-			try { await _iap.LoadAsync(); }
-			catch (Exception) { Debug.LogWarning("Could not load store prices. Reopen the shop to retry."); }
-			if (!this || !isActiveAndEnabled || generation != _loadGeneration) return;
-			_loadingPrices = false;
-			RefreshOffers(true);
-		}
-
-		private void LoadItems(EconomyDefinition definition)
-		{
-			ReleaseItems();
-			_definition = definition;
-			var keys = definition?.Catalogs.SelectMany(catalog => catalog.Items).Select(item => item.USku).ToArray();
-			if (keys == null || keys.Length == 0) return;
-			int generation = _loadGeneration;
-			_itemLoad = Addressables.LoadAssetsAsync<Item>(keys, null, Addressables.MergeMode.Union, false);
-			_itemLoad.Completed += operation =>
+			bool online = _save.IsOnline;
+			if (online != _wasOnline)
 			{
-				if (!this || !isActiveAndEnabled || generation != _loadGeneration ||
-					!ReferenceEquals(definition, _economy.Config.Definition)) return;
-				if (operation.Result != null)
-					foreach (var item in operation.Result)
-					{
-						if (!item || _economy.Config.FindItemDefinition(item.USku) == null ||
-							item is Skin skin && (skin.Visual == null || !skin.Visual.RuntimeKeyIsValid())) continue;
-						if (_presentations.TryGetValue(item.USku, out var previous) && previous != item)
-							_presentations[item.USku] = null;
-						else _presentations.TryAdd(item.USku, item);
-					}
-				if (operation.Status != AsyncOperationStatus.Succeeded)
-				{
-					_message = "Some shop items could not load. Reopen to retry.";
-					Debug.LogWarning("Could not load every shop item. Reopen the shop to retry.");
-				}
-				RefreshOffers(true);
-			};
-		}
-
-		private void ReleaseItems()
-		{
-			++_loadGeneration;
-			ClearRows();
-			_presentations.Clear();
-			_definition = null;
-			_loadingPrices = false;
-			if (_itemLoad.IsValid()) Addressables.Release(_itemLoad);
-			_itemLoad = default;
+				_wasOnline = online;
+				_checkout.Invalidate();
+				RefreshOffers(loadPrices: online);
+			}
+			else if (!_refreshRequested && !_loadingItems)
+			{
+				if (_shownBlockReason != _checkout.BlockReason) RequestRefresh();
+				else RefreshStatus();
+			}
 		}
 
 		private void StoreStatusChanged()
 		{
-			// Reading an expired native price can synchronously invalidate the store's status.
+			// A native price lookup can report a store change during RefreshOffers.
+			_checkout.StoreStatusChanged();
 			_refreshPricesRequested = true;
-			RefreshState();
+			RequestRefresh();
 		}
 
-		private void Delivered()
+		private async void LoadPrices()
 		{
-			_message = "Purchase delivered";
-			RefreshState();
+			if (!await _checkout.LoadPricesAsync()) return;
+			_refreshPricesRequested = true;
+			RequestRefresh();
 		}
 
-		private static string WalletPrice(OfferDefinition offer)
+		private async void LoadCatalogs(EconomyDefinition definition)
 		{
-			if (offer.CoinsPrice <= 0) return $"{offer.DiamondsPrice:N0} Diamonds";
-			if (offer.DiamondsPrice <= 0) return $"{offer.CoinsPrice:N0} Coins";
-			return $"{offer.CoinsPrice:N0} Coins + {offer.DiamondsPrice:N0} Diamonds";
-		}
-
-		private string Price(OfferDefinition offer) => offer.Kind switch
-		{
-			PurchaseKind.Iap => _iap.LocalizedPrice(offer),
-			PurchaseKind.Wallet => WalletPrice(offer),
-			_ => null
-		};
-
-		private void ClearRows()
-		{
-			foreach (var row in _rows.Values) Retire(row);
-			_rows.Clear();
-			_retired.Clear();
-		}
-
-		private static void Retire(ShopOfferRow row)
-		{
-			// A price change between pointer down and up must retire the old button.
-			row.gameObject.SetActive(false);
-			Destroy(row.gameObject);
-		}
-
-		private void RefreshOffers(bool checkPrices)
-		{
-			if (!isActiveAndEnabled) return;
-			if (!ReferenceEquals(_definition, _economy.Config.Definition)) LoadItems(_economy.Config.Definition);
-			foreach (var pair in _rows)
-			{
-				var row = pair.Value;
-				var assigned = _economy.Config.FindOffer(pair.Key);
-				if (assigned == null || !InCategory(row.IsSkin) || !_economy.IsOfferOpen(assigned) ||
-					checkPrices && !row.Matches(assigned, Price(assigned))) _retired.Add(pair.Key);
-			}
-			foreach (string listing in _retired)
-			{
-				Retire(_rows[listing]);
-				_rows.Remove(listing);
-			}
-			_retired.Clear();
-			if (_definition != null && _presentations.Count > 0)
-			{
-				int position = 0;
-				foreach (var catalog in _definition.Catalogs)
-					foreach (var offer in catalog.Offers)
-					{
-						if (!_economy.IsOfferOpen(offer) || !_presentations.TryGetValue(offer.USku, out var item) ||
-							!item || !InCategory(item is Skin)) continue;
-						if (!_rows.TryGetValue(offer.CatalogListingId, out var row))
-						{
-							string quote = Price(offer);
-							if (string.IsNullOrWhiteSpace(quote)) continue;
-							int version = _definition.Version;
-							string listing = offer.CatalogListingId, sku = offer.USku;
-							row = Instantiate(template, offers.content);
-							var buttonRow = row;
-							row.Bind(item, _economy.Config.FindItemDefinition(sku), offer, quote, () =>
-							{
-								if (buttonRow && buttonRow.isActiveAndEnabled) Buy(offer, listing, sku, quote, version);
-							});
-							_rows.Add(listing, row);
-						}
-						if (row.transform.GetSiblingIndex() != position) row.transform.SetSiblingIndex(position);
-						position++;
-					}
-			}
-			RefreshState();
-		}
-
-		private void RefreshState()
-		{
-			if (!isActiveAndEnabled) return;
-			foreach (var row in _rows.Values)
-				row.ShowEligibility(!_buying && !_iap.IsBusy && _economy.CanPurchase(row.Offer),
-					row.IsSkin && _save.Load(row.OwnershipKey) > 0);
-			empty.gameObject.SetActive(_rows.Count == 0);
-			empty.text = _itemLoad.IsValid() && !_itemLoad.IsDone ? "Opening the collection…" :
-				_category == 2 ? "No packs available right now.\nConnect to the store to check again." :
-				"No offers are available in this collection.";
-			string message = !_save.IsOnline ? "Offline · Browse your collection. Reconnect to shop." :
-				_save.NeedsReview || _save.IsSyncing || _save.PendingCount > 0 ? _save.SyncMessage :
-				_buying ? "Checking offer…" : !string.IsNullOrWhiteSpace(_iap.StatusMessage) ? _iap.StatusMessage :
-				_loadingPrices ? "Checking store prices…" : _message ?? "Choose something for your next round.";
-			if (status.text != message) status.text = message;
-		}
-
-		private async void Buy(OfferDefinition offer, string listing, string sku, string price, int version)
-		{
-			if (_buying || !isActiveAndEnabled) return;
-			if (!_economy.CanSpend) { RefreshState(); return; }
-			_buying = true;
-			int generation = _loadGeneration;
-			var economy = _economy;
-			var iap = _iap;
-			RefreshState();
-			string result = "Offer changed or unavailable";
+			int generation = ++_loadGeneration;
+			_loadingItems = true;
+			_checkout.Invalidate();
+			LoadPrices();
 			try
 			{
-				var assigned = economy.Config.FindOffer(listing);
-				if (version != economy.Config.Definition?.Version || !ReferenceEquals(assigned, offer) ||
-					offer.CatalogListingId != listing || offer.USku != sku || !economy.CanPurchase(offer)) return;
-				if (offer.Kind == PurchaseKind.Iap)
+				var items = await _content.LoadShopAsync(definition);
+				if (!this || generation != _loadGeneration) return;
+				if (_catalogs != null) contentsPopup.Close();
+				var sections = new Dictionary<ShopCatalogDefinition, ShopCatalogSection>(definition.ShopCatalogs.Length);
+				foreach (var catalog in definition.ShopCatalogs)
 				{
-					if (await iap.StartPurchaseAsync(offer, price, version)) result = "Checkout opened";
+					if (!_sections.Remove(catalog, out var section))
+					{
+						section = Instantiate(sectionTemplate, offers.content);
+						section.Bind(catalog, contentsPopup, Buy);
+					}
+					section.Assign(definition, items);
+					sections.Add(catalog, section);
 				}
-				else if (offer.Kind == PurchaseKind.Wallet && price == WalletPrice(assigned))
-				{
-					var response = await economy.BuyAsync(offer);
-					result = response.Status == CommandStatus.Applied ? "Purchase delivered" :
-						response.Status == CommandStatus.Pending ? "Reconnect to check the purchase" :
-						"This offer is unavailable. Check your balance and try again.";
-				}
+				ClearSections();
+				_sections = sections;
+				_catalogs = definition.ShopCatalogs;
 			}
-			catch (Exception) { result = "Could not complete checkout"; }
-			finally
+			catch (Exception error)
 			{
-				_buying = false;
-				if (this && isActiveAndEnabled)
-				{
-					if (generation == _loadGeneration) _message = result;
-					RefreshOffers(true);
-				}
+				if (!this || generation != _loadGeneration) return;
+				Debug.LogWarning($"Shop content unavailable: {error.Message}", this);
+				gameObject.SetActive(false);
+				return;
 			}
+			_loadingItems = false;
+			RefreshOffers(checkPrices: true);
+		}
+
+		private void ClearSections()
+		{
+			_catalogs = null;
+			foreach (var section in _sections.Values)
+			{
+				section.gameObject.SetActive(false);
+				Destroy(section.gameObject);
+			}
+			_sections.Clear();
+		}
+
+		private void RefreshOffers(bool checkPrices = false, bool loadPrices = false)
+		{
+			CancelRefresh();
+			if (!isActiveAndEnabled) return;
+			if (_save.ActiveAttempt != null)
+			{
+				gameObject.SetActive(false);
+				return;
+			}
+			if (_loadingItems)
+			{
+				// First sign-in may finish before the bundled cards have loaded.
+				if (loadPrices) LoadPrices();
+				return;
+			}
+			var definition = _economy.Definition;
+			if (!ReferenceEquals(_catalogs, definition.ShopCatalogs))
+			{
+				LoadCatalogs(definition);
+				return;
+			}
+			if (loadPrices)
+			{
+				LoadPrices();
+				CancelRefresh();
+			}
+			checkPrices |= _refreshPricesRequested;
+			_refreshPricesRequested = false;
+			var shop = _economy.Shop;
+			_shownBlockReason = _checkout.BlockReason;
+			int position = 0;
+			foreach (var catalog in _catalogs)
+			{
+				var section = _sections[catalog];
+				if (!section.Refresh(_category, shop, _checkout, _shownBlockReason, _wasOnline, checkPrices)) continue;
+				if (section.transform.GetSiblingIndex() != position) section.transform.SetSiblingIndex(position);
+				position++;
+			}
+
+			diamondOffer.SetAvailability(_economy.CanSpend, !_checkout.Busy);
+			int amount = definition.Advertising.ShopDiamonds;
+			if (amount != _reward)
+			{
+				_reward = amount;
+				diamondReward.text = amount == 1 ? "Watch ad\n+1 Diamond" : $"Watch ad\n+{amount} Diamonds";
+			}
+			RefreshEmptyState(position == 0);
+			RefreshStatus();
+			if (!_openWhenReady) return;
+			_openWhenReady = false;
+			ShowCatalog();
+		}
+
+		private void RefreshEmptyState(bool noOffers)
+		{
+			if (empty.gameObject.activeSelf != noOffers) empty.gameObject.SetActive(noOffers);
+			if (!noOffers) return;
+			string message = _category == ShopCategory.Packs ? "No packs are available." :
+				_category == ShopCategory.Skins ? "No skins are available." : "No offers are available.";
+			if (empty.text != message) empty.text = message;
+		}
+
+		private void RefreshStatus()
+		{
+			string message = _checkout.Status;
+			if (status.text != message) status.text = message;
+			bool hasMessage = !string.IsNullOrEmpty(message);
+			if (status.gameObject.activeSelf != hasMessage) status.gameObject.SetActive(hasMessage);
+		}
+
+		private async void Buy(ShopOfferRow row)
+		{
+			var checkout = _checkout;
+			var offer = row.Offer;
+			if (checkout.Busy || !isActiveAndEnabled || string.IsNullOrWhiteSpace(row.QuotedPrice) ||
+				offer.Kind == PurchaseKind.Iap && checkout.LoadingPrices) return;
+			// Grants can change in another catalog before the queued layout refresh.
+			if (!_economy.CanSpend || _loadingItems || _catalogs != _economy.Definition.ShopCatalogs)
+			{
+				RefreshOffers();
+				return;
+			}
+			_analytics?.RecordOfferSelected(offer);
+			var purchase = checkout.BuyAsync(offer, row.QuotedPrice, parentalGate);
+			if (!purchase.IsCompleted) RefreshOffers();
+			await purchase;
+			if (this && isActiveAndEnabled && ReferenceEquals(checkout, _checkout))
+				RefreshOffers(checkPrices: offer.Kind == PurchaseKind.Iap);
 		}
 	}
 }

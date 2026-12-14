@@ -1,0 +1,81 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/ReKylee/Golfie/schemas/wins/1",
+  "title": "Win rewards",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "XpCompletion",
+    "XpAdditionalStar",
+    "XpFirstCompletion",
+    "XpNewSticker",
+    "CoinsByStars",
+    "CoinsPerPickup",
+    "StickerSlots",
+    "StickersPerPage",
+    "DiamondsPerPage"
+  ],
+  "properties": {
+    "Version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "EndsAt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 253402300799
+    },
+    "XpCompletion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "XpAdditionalStar": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "XpFirstCompletion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "XpNewSticker": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "CoinsByStars": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "CoinsPerPickup": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "StickerSlots": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 32
+    },
+    "StickersPerPage": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "DiamondsPerPage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    }
+  }
+}

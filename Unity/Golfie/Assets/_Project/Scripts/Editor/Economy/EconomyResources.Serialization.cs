@@ -1,39 +1,56 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
+using Golfie.Contracts;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Unity.Services.RemoteConfig.Editor.Authoring.Core.Model;
+using UnityEditor;
+using UnityEditor.Purchasing.Editor.Authoring.Core.Model;
+using Domains = Golfie.Contracts.EconomyResources;
 
 namespace Golfie.Editor.Economy
 {
+    /// <summary>
+    /// Captures the exact text used to open a draft. A later write cannot overwrite external edits.
+    /// </summary>
+    internal sealed class RemoteConfigSource
+    {
+        internal readonly string Path;
+        internal readonly string Key;
+        internal string Source;
+        internal JObject Value;
+        private string _title;
+        internal string Title => _title ??= AuthoringDomain.Title(Key);
+        internal int Version => Value.Value<int>("Version");
+
+        internal RemoteConfigSource(string path, JObject value, string source = null)
+        {
+            Path = path;
+            Key = System.IO.Path.GetFileNameWithoutExtension(path);
+            Value = value;
+            Source = source;
+        }
+    }
+
     public static partial class EconomyResources
     {
-        private static JsonSerializer Serializer() => JsonSerializer.Create(new JsonSerializerSettings
+        // The Unity importer is internal. Its public model uses the filename for the listing ID.
+        internal static CatalogItem ReadListing(string path)
         {
-            MissingMemberHandling = MissingMemberHandling.Error,
-            TypeNameHandling = TypeNameHandling.None,
-            MaxDepth = 64
-        });
+            var listing = JsonConvert.DeserializeObject<CatalogItem>(File.ReadAllText(path))
+                ?? throw new InvalidDataException(path + " has no Unity IAP listing.");
+            listing.CatalogListingId = "catalog/" + Path.GetFileNameWithoutExtension(path);
+            return listing;
+        }
 
-        internal static RemoteConfigEntry ReadFile(string path, bool validate = true)
+        private static RemoteConfigSource ReadFile(string path)
         {
-            var document = ParseObject(File.ReadAllText(path));
-            if (validate) EconomySchema.Validate(document, SchemaPath, path);
-            if (document["entries"] is not JObject values || values.Count != 1)
-                throw new ArgumentException(path + ": each economy file must contain exactly one entry.");
-            var file = new RemoteConfigFile { Path = path, Entries = new List<RemoteConfigEntry>() };
-            foreach (var property in values.Properties())
-            {
-                var entry = new RemoteConfigEntry { Key = property.Name, Value = property.Value, File = file };
-                file.Entries.Add(entry);
-            }
-            if (document["types"] is JObject types)
-                foreach (var type in types.Properties())
-                    if (document["entries"]?[type.Name] == null)
-                        throw new ArgumentException(path + ": type has no matching entry: " + type.Name);
-            return file.Entries[0];
+            string source = File.ReadAllText(path);
+            var document = ParseObject(source);
+            string key = Path.GetFileNameWithoutExtension(path);
+            if (document["entries"] is not JObject values || values.Count != 1 || values[key] is not JObject value)
+                throw new ArgumentException(path + ": expected a single Remote Config entry named " + key + ".");
+            return new RemoteConfigSource(path, value, source);
         }
 
         internal static JObject ParseObject(string json)
@@ -45,88 +62,76 @@ namespace Golfie.Editor.Economy
             return result;
         }
 
-        internal static object ReadValue(RemoteConfigEntry entry) =>
-            Token(entry.Value).ToObject(ValueType(entry.Key), Serializer()) ??
-            throw new ArgumentException("Resource cannot be null: " + entry.Key);
+        internal static object ReadValue(RemoteConfigSource entry) => Domains.Read(entry.Key, entry.Value);
 
-        internal static object CopyValue(string key, object value) =>
-            ToToken(value).ToObject(ValueType(key), Serializer());
-
-        internal static JToken ToToken(object value) => JToken.FromObject(value, Serializer());
-        internal static JToken Token(object value) => value as JToken ?? ToToken(value);
-
-        internal static JObject Document(RemoteConfigEntry entry)
+        internal static JObject Payload(object value, int version, long? endsAt = null)
         {
-            string directory = Path.GetDirectoryName(Path.GetFullPath(entry.File.Path));
-            string schema = Path.GetRelativePath(directory!, Path.GetFullPath(SchemaPath)).Replace('\\', '/');
-            string type = entry.Key == Golfie.Save.SaveKeys.ConfigKey ? "INT" : entry.Key == IntegrityKey ? "BOOL" : "JSON";
-            // Unity exposes the resource model, but its .rc file serializer is internal.
-            return new JObject
+            var payload = new JObject { ["Version"] = version };
+            if (endsAt.HasValue) payload["EndsAt"] = endsAt.Value;
+            if (value is Array) payload["Gifts"] = JArray.FromObject(value);
+            else payload.Merge(JObject.FromObject(value));
+            return payload;
+        }
+
+        internal static void Write(RemoteConfigSource entry, JObject value)
+        {
+            JArray tiers = null;
+            if (Domains.TypeOf(entry.Key) == typeof(ProgressionDefinition))
             {
-                ["$schema"] = schema,
-                ["entries"] = new JObject { [entry.Key] = Token(entry.Value).DeepClone() },
-                ["types"] = new JObject { [entry.Key] = type }
+                var progression = (ProgressionDefinition)Domains.Read(entry.Key, value);
+                ValidateProgression(progression);
+                tiers = XpLeaderboard.Tiers(progression);
+            }
+            // Unity infers JSON for objects, so the key only appears once in the native file.
+            var document = new JObject
+            {
+                ["$schema"] = "https://ugs-config-schemas.unity3d.com/v1/remote-config.schema.json",
+                ["entries"] = new JObject { [entry.Key] = value }
             };
+            AssetDatabase.ReleaseCachedFileHandles();
+            string source = document.ToString(Formatting.Indented) + "\n";
+            WriteFile(Path.GetFullPath(entry.Path), source, entry.Source);
+            entry.Source = source;
+            entry.Value = value;
+            if (tiers != null) XpLeaderboard.Write(tiers);
         }
 
-        internal static void ValidateEntry(RemoteConfigEntry entry) =>
-            EconomySchema.Validate(Document(entry), SchemaPath, entry.Key);
-
-        internal static void Write(RemoteConfigEntry entry, object value)
+        internal static void WriteFile(string path, string json, string expectedSource)
         {
-            if (!ValueType(entry.Key).IsInstanceOfType(value)) throw new ArgumentException("Wrong resource type for " + entry.Key);
-            var previous = entry.Value;
-            entry.Value = ToToken(value);
+            string directory = Path.GetDirectoryName(path)!;
+            Directory.CreateDirectory(directory);
+            string temporary = Path.Combine(directory, "." + Path.GetFileName(path) + "." + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
-                ValidateEntry(entry);
-                string json = Document(entry).ToString(Formatting.Indented) + "\n";
-                Directory.CreateDirectory(Path.GetDirectoryName(entry.File.Path)!);
-                string temporary = entry.File.Path + ".tmp";
                 File.WriteAllText(temporary, json);
-                if (File.Exists(entry.File.Path)) File.Replace(temporary, entry.File.Path, null);
-                else File.Move(temporary, entry.File.Path);
+                CheckSource(path, expectedSource);
+                if (expectedSource != null) File.Replace(temporary, path, null);
+                else File.Move(temporary, path);
             }
-            catch
+            finally
             {
-                entry.Value = previous;
-                throw;
+                if (File.Exists(temporary)) File.Delete(temporary);
             }
         }
 
-        internal static bool IsEmptyExport(string output)
+        internal static Dictionary<string, JToken> ReadRemoteConfig(JObject config)
         {
-            try
-            {
-                using var text = new StringReader(output);
-                using var reader = new JsonTextReader(text) { MaxDepth = 8 };
-                var messages = JArray.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-                return !reader.Read() && messages.Count == 1 && messages[0] is JObject message && message.Count == 2 &&
-                    message["Type"]?.Type == JTokenType.String && message["Message"]?.Type == JTokenType.String &&
-                    message.Value<string>("Type") == "Information" && message.Value<string>("Message") == "No content to export.";
-            }
-            catch (JsonException) { return false; }
-        }
-
-        internal static Dictionary<string, JToken> ReadExport(string archivePath)
-        {
-            using var archive = ZipFile.OpenRead(archivePath);
-            var entry = archive.GetEntry("rc-config") ?? throw new InvalidDataException("Unity's export has no rc-config entry.");
-            using var stream = entry.Open();
-            using var text = new StreamReader(stream);
-            using var reader = new JsonTextReader(text) { MaxDepth = 64, DateParseHandling = DateParseHandling.None };
+            if (config == null) throw new InvalidDataException("Remote Config returned no response.");
             var result = new Dictionary<string, JToken>(StringComparer.Ordinal);
-            foreach (var item in JArray.Load(reader))
+            if (!config.HasValues) return result;
+            if (config.Value<string>("type") != "settings" || config["value"] is not JArray entries)
+                throw new InvalidDataException("Remote Config returned an invalid settings response.");
+            foreach (var item in entries)
             {
-                string key = item.Value<string>("key") ?? throw new InvalidDataException("Remote Config exported a key without a name.");
-                if (!result.TryAdd(key, item["value"]?.DeepClone() ?? JValue.CreateNull()))
-                    throw new InvalidDataException("Remote Config exported a duplicate key: " + key);
+                if (item is not JObject entry || entry["key"]?.Type != JTokenType.String ||
+                    string.IsNullOrWhiteSpace(entry.Value<string>("key")) || entry["value"] == null)
+                    throw new InvalidDataException("Remote Config returned an entry without a key or value.");
+                string key = entry.Value<string>("key");
+                if (!result.TryAdd(key, entry["value"]))
+                    throw new InvalidDataException("Remote Config returned a duplicate key: " + key);
             }
             return result;
         }
 
-        internal static bool SameValue(string key, JToken left, JToken right) =>
-            JToken.DeepEquals(ToToken(left.ToObject(ValueType(key), Serializer())),
-                ToToken(right.ToObject(ValueType(key), Serializer())));
     }
 }

@@ -1,0 +1,66 @@
+﻿{
+    "RecordedUtc":  "2026-12-07T17:27:10.7798056Z",
+    "Device":  "Google Pixel 6 Pro",
+    "Unity":  "6000.6.8f1",
+    "BuildId":  "build_9f93ab41415d",
+    "ApkSha256":  "3A33012C74F42787755644C555CC37C13D88FC558FCF844BCFE40C65C2DF18A4",
+    "ClientCheckpoint":  "9db1594",
+    "ManagedVariant":  "Instrumented",
+    "Environment":  "development",
+    "RulesVersion":  13,
+    "ModuleSha256":  "A73D1B1AA7B03867C8DC2B7B3109DC518F7815127B3C4353383897C34C24006F",
+    "Input":  "Native development Scorecard UI; simulated result selection, normal Cloud Code commands",
+    "Initial":  {
+                    "Xp":  120,
+                    "Revision":  7,
+                    "ClubTier":  0,
+                    "Coins":  230
+                },
+    "Win":  {
+                "Xp":  240,
+                "Coins":  410,
+                "Stars":  3,
+                "XpDelta":  120,
+                "Revision":  9,
+                "CoinsDelta":  180,
+                "Course":  "core_01"
+            },
+    "Upgrade":  {
+                    "Xp":  240,
+                    "ClubTier":  1,
+                    "Coins":  310,
+                    "NextDisplayedPrice":  138,
+                    "Price":  100,
+                    "Revision":  10
+                },
+    "Loss":  {
+                 "Xp":  240,
+                 "ClubTier":  1,
+                 "Coins":  310,
+                 "ActiveAttempt":  null,
+                 "RewardDelta":  0,
+                 "Revision":  12
+             },
+    "Restart":  {
+                    "CourseStars":  3,
+                    "InFlight":  null,
+                    "Coins":  310,
+                    "OwnedBall":  1,
+                    "PendingCount":  0,
+                    "Revision":  12,
+                    "Xp":  240,
+                    "SameLinkedPlayer":  true,
+                    "ClubTier":  1
+                },
+    "AnalyticsConsent":  "Denied, unchanged",
+    "IndependentProtectedRead":  "protected-state.json",
+    "Screenshots":  [
+                        "win.png",
+                        "upgrade.png",
+                        "loss.png",
+                        "home.png",
+                        "shop.png"
+                    ],
+    "VideoReview":  "The first 55 seconds show the actual native Win, Club upgrade and return Home. The video has only been trimmed at the end and transcoded to 720px width. Loss and restart are documented separately by screenshots and protected-state receipts; they are not claimed as part of this video.",
+    "Video":  "win-upgrade.mp4"
+}

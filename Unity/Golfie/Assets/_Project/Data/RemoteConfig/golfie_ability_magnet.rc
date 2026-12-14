@@ -1,0 +1,14 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/remote-config.schema.json",
+  "entries": {
+    "golfie_ability_magnet": {
+      "Version": 1,
+      "Id": "magnet",
+      "Effect": 1,
+      "CoinsPrice": 200,
+      "InitialFreeUses": 1,
+      "WeeklyFreeUses": 1,
+      "MaxUsesPerAttempt": 1
+    }
+  }
+}

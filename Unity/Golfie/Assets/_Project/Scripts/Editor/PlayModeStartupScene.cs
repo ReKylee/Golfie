@@ -10,14 +10,17 @@ namespace Golfie.Editor
     internal sealed class PlayModeStartupScene : AssetPostprocessor
     {
         private static readonly string Key = $"Golfie.StartupScene.{Application.dataPath}";
-
         private const string ToolbarPath = "Golfie/Startup Scene";
+
+        // Unity's start scene is a temporary override. Only the picker owns the saved choice.
+        private static string SelectedPath => AssetDatabase.GUIDToAssetPath(EditorPrefs.GetString(Key));
 
         [MainToolbarElement(ToolbarPath, defaultDockPosition = MainToolbarDockPosition.Middle, defaultDockIndex = 0)]
         private static MainToolbarElement Draw()
         {
-            var scene = EditorSceneManager.playModeStartScene;
-            var content = new MainToolbarContent(scene ? scene.name : "Open Scene", "Scene to start when you press Play");
+            string path = SelectedPath;
+            string label = string.IsNullOrEmpty(path) ? "Open Scene" : System.IO.Path.GetFileNameWithoutExtension(path);
+            var content = new MainToolbarContent(label, "Scene to start when you press Play");
             return new MainToolbarDropdown(content, ShowMenu)
             {
                 enabled = !EditorApplication.isPlayingOrWillChangePlaymode
@@ -25,8 +28,14 @@ namespace Golfie.Editor
         }
 
         [InitializeOnLoadMethod]
-        private static void WatchPlayMode() =>
-            EditorApplication.playModeStateChanged += _ => MainToolbar.Refresh(ToolbarPath);
+        private static void WatchPlayMode()
+        {
+            EditorApplication.playModeStateChanged += state =>
+            {
+                if (state == PlayModeStateChange.EnteredEditMode) ApplySelection();
+                else MainToolbar.Refresh(ToolbarPath);
+            };
+        }
 
         private static void ShowMenu(Rect rect)
         {
@@ -35,36 +44,30 @@ namespace Golfie.Editor
             var picker = new GenericSelector<string>("Startup Scene", false,
                 path => path.Length == 0 ? "Open Scene" : System.IO.Path.ChangeExtension(path, null).Replace("/", " > "), paths);
             picker.EnableSingleClickToSelect();
-            picker.SetSelection(AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
+            picker.SetSelection(SelectedPath);
             picker.SelectionConfirmed += selection =>
             {
                 string path = selection.Single();
-                Select(path.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(path));
+                if (path.Length == 0) EditorPrefs.DeleteKey(Key);
+                else EditorPrefs.SetString(Key, AssetDatabase.AssetPathToGUID(path));
+                ApplySelection();
             };
             picker.ShowInPopup(rect, 320);
         }
 
-        private static void Select(SceneAsset scene)
+        private static void ApplySelection()
         {
-            if (scene)
-                EditorPrefs.SetString(Key, AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(scene)));
-            else
-                EditorPrefs.DeleteKey(Key);
-            EditorSceneManager.playModeStartScene = scene;
+            string path = SelectedPath;
+            EditorSceneManager.playModeStartScene = string.IsNullOrEmpty(path)
+                ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
             MainToolbar.Refresh(ToolbarPath);
         }
 
-        // Wait for asset import before resolving the saved GUID. Leave existing overrides alone.
+        // Resolve the GUID after import, without overriding a Play Mode transition in progress.
         private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved,
             string[] movedFrom, bool didDomainReload)
         {
-            if (!didDomainReload || EditorSceneManager.playModeStartScene || !EditorPrefs.HasKey(Key))
-                return;
-
-            string path = AssetDatabase.GUIDToAssetPath(EditorPrefs.GetString(Key));
-            if (!string.IsNullOrEmpty(path))
-                EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
-            MainToolbar.Refresh(ToolbarPath);
+            if (didDomainReload && !EditorApplication.isPlayingOrWillChangePlaymode) ApplySelection();
         }
     }
 }

@@ -2,278 +2,338 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Golfie.Cloud.Client;
 using Golfie.Contracts;
+using Golfie.Services;
 using Unity.Services.Authentication;
 using Unity.Services.CloudCode;
-using Unity.Services.CloudSave;
-using Unity.Services.CloudSave.Models;
-using Unity.Services.CloudSave.Models.Data.Player;
 using Unity.Services.Core;
-
-[assembly: InternalsVisibleTo("Golfie.EditMode.Tests")]
-[assembly: InternalsVisibleTo("Golfie.PlayMode.Tests")]
 
 namespace Golfie.Save
 {
     /// <summary>
-    /// Reads protected Cloud Save data directly and persists unconfirmed commands before sending them.
+    /// Owns one player's confirmed checkpoint. Worker threads stage files and snapshots.
+    /// Unity's main thread adopts a completed checkpoint before notifying any subscribers.
     /// </summary>
-    public sealed partial class UnitySaveService : ISaveService
+    internal sealed partial class UnitySaveService : IPlayerSave
     {
-        private readonly string _path;
-        private readonly Func<string, Task<string>> _integrity;
+        private enum Connection { Offline, Connecting, Online }
+
         private readonly SemaphoreSlim _gate = new(1, 1);
-        private PlayerSave _data;
-        private SessionInfo _sessionView;
-        private bool _online, _disposed, _suspended;
-        private Dictionary<string, ProcessedBatch> _batches = new(StringComparer.Ordinal);
-        private HashSet<string> _readKeys;
-        private int _nextOfflineSlot;
-        private long _serverTimeAtAnchor, _serverTimeTimestamp;
+        private PlayerSave _data = new();
+        private EconomyInstallation _installation;
+        private readonly IContentInstaller _content;
+        private readonly IIntegrityService _integrity;
+        private readonly string _directory, _environment, _projectId;
+        private readonly EconomyDefinition _bundled;
+        private readonly ProgressNotifications _notifications;
+        private PlayerEconomyClient _client;
+        private CommandResult _gift;
+        private Connection _connection;
+        private bool _disposed, _suspended;
+        private long _serverTime, _receivedAt;
 
-        // Cached sessions do not establish an anchor after restart. Offline wall time is only an estimate.
-        public long EstimatedServerUnixTime => _serverTimeAtAnchor > 0
-            ? _serverTimeAtAnchor + (Stopwatch.GetTimestamp() - _serverTimeTimestamp) / Stopwatch.Frequency
-            : DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-
-        public string PlayerId => _data.PlayerId;
-        public SessionInfo Session => _sessionView;
-        public AttemptData ActiveAttempt => PlayerSave.Copy(_data.LocalAttempt ?? (HasPendingWin ? null : _data.Attempt));
-        public bool IsOnline => !_disposed && !_suspended && _online && Authorized;
+        private PlayerEconomyClient Cloud => _client ??= new PlayerEconomyClient(PlayerId);
+        public string PlayerId { get; private set; }
+        public SessionInfo Session { get; private set; }
+        public bool IsOnline => _connection == Connection.Online && !_disposed && !_suspended && Authorized;
+        bool IPlayerSave.NeedsNotificationConnection => _notifications.NeedsConnection;
         public bool IsSyncing => _gate.CurrentCount == 0;
-        public bool NeedsReview => !string.IsNullOrEmpty(_data.Conflict);
+        public bool NeedsReview => CanDiscardPending || PendingCount == 0 && _data.IneligibleWins > 0;
+        public bool CanDiscardPending => _data.UnavailableOfflineRound || _data.Conflict != null && _data.InFlight != null;
         public bool HasOfflineAttempt => _data.LocalAttempt != null;
         public int PendingCount => _data.Pending.Count;
-        public string SyncMessage => NeedsReview ? _data.Conflict :
-            _suspended ? "Switching account." :
-            PendingCount > 0 ? $"{PendingCount} result(s) waiting to sync." :
-            HasOfflineAttempt ? "Offline round. Rewards are confirmed after syncing." :
-            IsOnline ? "" : Session == null ? "Offline. Connect once to enable saved progress." : "Offline";
+        public AttemptData ActiveAttempt => Session == null ? null :
+            PlayerSave.Copy(_data.LocalAttempt != null && !_data.UnavailableOfflineRound
+                ? _data.LocalAttempt : HasPendingWin ? null : _data.Attempt);
+
+        // A cached anchor never survives a process restart. Device time is only a presentation estimate.
+        public long EstimatedServerUnixTime => _serverTime == 0 ? DateTimeOffset.UtcNow.ToUnixTimeSeconds() :
+            _serverTime + (Stopwatch.GetTimestamp() - _receivedAt) / Stopwatch.Frequency;
+
+        public string SyncMessage
+        {
+            get
+            {
+                if (_suspended) return "Switching account.";
+                if (_data.UnavailableOfflineRound) return "The course version for your unfinished offline round is unavailable.";
+                if (_data.Conflict != null) return _data.Conflict;
+                if (PendingCount > 0) return $"{PendingCount} waiting to sync.";
+                if (_data.IneligibleWins == 1) return "One offline result was ineligible. Confirmed rewards are saved.";
+                if (_data.IneligibleWins > 1) return $"{_data.IneligibleWins} offline results were ineligible. Confirmed rewards are saved.";
+                if (HasOfflineAttempt) return "Offline round. Rewards are confirmed after syncing.";
+                if (_connection == Connection.Connecting) return string.Empty;
+                if (Session == null) return "Practice only. Connect to save progress and earn rewards.";
+                return IsOnline ? string.Empty : "Offline";
+            }
+        }
 
         public event Action ProgressChanged;
         public event Action StatusChanged;
         public event Action SessionChanged;
         public event Action<GameCommand[], BatchResult> CommandsApplied;
+        public event Action<OfflinePermit> OfflineClaimsBlocked;
+        public event Action<AttemptData, CommandKind> OfflineRoundChanged;
+        public event Action<CommandResult> GiftConfirmed;
+        public event Action<AdPlacement, AdReceipt> AdRewardConfirmed;
+        public event Action<SessionInfo> AssignmentConfirmed;
 
-        public UnitySaveService(string directory, string environment, string playerId,
-            Func<string, Task<string>> integrity)
+        public event Action RefreshRequested;
+
+        internal UnitySaveService(string directory, string environment, string projectId, EconomyDefinition bundled,
+            IIntegrityService integrity, IContentInstaller content)
         {
-            if (string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException(nameof(playerId));
-            _integrity = integrity ?? throw new ArgumentNullException(nameof(integrity));
-            _path = Path.Combine(directory, "cloudsave-v4",
-                RequestFingerprint.AccountId(environment + "/" + playerId) + ".json");
-            _data = PlayerSave.Read(_path, environment, playerId);
-            _sessionView = PlayerSave.Copy(_data.Session);
-            _readKeys = ReadKeys(_data.Session);
-            _nextOfflineSlot = NextOfflineSlot(_data);
+            _directory = directory;
+            _environment = environment;
+            _projectId = projectId;
+            _bundled = bundled;
+            _integrity = integrity;
+            _content = content;
+            _notifications = new ProgressNotifications(environment, () => RefreshRequested?.Invoke());
         }
 
-        public T Load<T>(SaveKey<T> key)
+        // First sign-in keeps the same map subscriptions. Switching to a different player creates a new save.
+        public async Task AttachPlayerAsync(string playerId)
         {
-            if (string.IsNullOrEmpty(key.Name)) throw new ArgumentException("A save key needs a name.", nameof(key));
-            if (typeof(T) == typeof(int))
-                return _data.Values.TryGetValue(key.Name, out int value) ? (T)(object)value : key.DefaultValue;
-            if (typeof(T) == typeof(long) && key.Name == SaveKeys.Revision.Name) return (T)(object)_data.Revision;
-            if (typeof(T) == typeof(AttemptData) && key.Name == SaveKeys.Attempt.Name) return (T)(object)ActiveAttempt;
-            if (typeof(T) == typeof(OfflinePermit) && key.Name == SaveKeys.Offline.Name)
-                return (T)(object)PlayerSave.Copy(_data.Offline);
-            return key.DefaultValue;
+            if (string.IsNullOrWhiteSpace(playerId)) throw new ArgumentException("A player identity is required.", nameof(playerId));
+            await _gate.WaitAsync();
+            try
+            {
+                CheckActive();
+                if (PlayerId != null) throw new InvalidOperationException("This save already belongs to a player.");
+                var (installation, checkpoint) = await Task.Run(() =>
+                {
+                    var storage = new EconomyInstallation(_directory, _projectId, _environment, playerId, _bundled);
+                    return (storage, storage.Restore());
+                });
+
+                CheckActive();
+                if (checkpoint.Session?.Definition != null)
+                {
+                    try { await _content.PrepareAsync(checkpoint.Session.Definition, checkpoint.Values, allowDownload: false); }
+                    catch (InvalidOperationException)
+                    {
+                        // An uninstalled content bundle cannot be shown until the next successful sync.
+                        checkpoint.Session.Definition = null;
+                    }
+                    CheckActive();
+                    if (checkpoint.Session.Definition != null) Session = PlayerSave.View(checkpoint.Session);
+                }
+                PlayerId = playerId;
+                _installation = installation;
+                _data = checkpoint;
+                if (Session == null) return;
+                SessionChanged?.Invoke();
+                ProgressChanged?.Invoke();
+            }
+            finally { ReleaseGate(); }
+        }
+
+        public int Load(SaveKey<int> key) => Session != null && _data.Values.TryGetValue(key.Name, out int value)
+            ? value : key.DefaultValue;
+
+        public CommandResult TakeGift()
+        {
+            var gift = _gift;
+            _gift = null;
+            return gift;
+        }
+
+        // Unlinked guests cannot return to recover an outstanding payment after switching.
+        bool IPlayerSave.CanDetach(bool linked) => PendingCount == 0 && !HasOfflineAttempt &&
+            _data.Attempt == null && (linked || _data.Checkouts == null);
+
+        public void BeginConnection()
+        {
+            // Keep confirmed balances and actionable notices while the initial request is pending.
+            if (_connection != Connection.Offline) return;
+            _connection = Connection.Connecting;
+            StatusChanged?.Invoke();
         }
 
         public async Task OpenSessionAsync()
         {
             await _gate.WaitAsync();
+            var previous = Session;
             try
             {
-                CheckIdentity();
-                var session = await CloudCodeService.Instance.CallModuleEndpointAsync<SessionInfo>(
-                    EconomyLimits.ModuleName, "OpenSession");
-                CheckIdentity();
-                if (session?.Definition == null || session.Definition.Version < 1 || session.ServerUnixTime <= 0 ||
-                    string.IsNullOrEmpty(session.ProfileKey) ||
-                    session.AccountId != RequestFingerprint.AccountId(session.ProfileKey))
-                    throw new InvalidDataException("Cloud Code returned an invalid session.");
-                _serverTimeAtAnchor = session.ServerUnixTime;
-                _serverTimeTimestamp = Stopwatch.GetTimestamp();
-                await RefreshCoreAsync(session);
+                if (RefreshRequested != null) _notifications.Connect();
+                ExecuteBatchRequest claims = null;
+                if (PendingCount > 0 && !NeedsReview && _data.Pending[0].Kind == CommandKind.OfflineWin)
+                {
+                    if (_data.InFlight == null) await CommitAsync(next => claims = next.PrepareBatch());
+                    else claims = _data.Request();
+                }
+                await RefreshCoreAsync(claims: claims);
             }
-            catch (Exception error) when (IsServiceFailure(error))
+            // Once the new session is installed, an error from a subscriber is not a disconnect.
+            catch when (ReferenceEquals(Session, previous))
             {
-                _online = false;
+                _connection = Connection.Offline;
                 throw;
             }
-            finally { _gate.Release(); StatusChanged?.Invoke(); }
+            finally { ReleaseGate(); }
         }
 
-        public async Task RefreshAsync()
-        {
-            await _gate.WaitAsync();
-            try { await RefreshCoreAsync(); }
-            catch (Exception error) when (IsServiceFailure(error)) { _online = false; throw; }
-            finally { _gate.Release(); StatusChanged?.Invoke(); }
-        }
-
-        private async Task RefreshCoreAsync(SessionInfo session = null)
+        private async Task<BatchResult> RefreshCoreAsync(bool allowRebase = true, ExecuteBatchRequest claims = null)
         {
             CheckIdentity();
-            if (session != null) _data.RetainLocalDefinitions(session);
-            var keys = session == null ? _readKeys : ReadKeys(session);
-            if (_data.InFlight != null)
-                keys = new HashSet<string>(keys) { SaveKeys.Batches.Name };
-            var items = await ReadSnapshotAsync(keys);
-            CheckIdentity();
-            T Read<T>(SaveKey<T> key) =>
-                items.TryGetValue(key.Name, out Item item) ? item.Value.GetAs<T>() : key.DefaultValue;
-            long revision = Read(SaveKeys.Revision);
-            if (revision < _data.Revision)
-                throw new InvalidDataException("Cloud Save returned an older revision.");
-
-            var next = _data.Clone();
-            next.Session = session ?? _data.Session;
-            next.Values = new Dictionary<string, int>(items.Count);
-            foreach (var pair in items)
+            // Never let a player-controlled disk revision suppress the first authoritative snapshot.
+            long known = _serverTime == 0 ? -1 : _data.Revision;
+            var pending = _data.InFlight;
+            var request = new SessionRequest
             {
-                string key = pair.Key;
-                if (key == SaveKeys.Revision.Name || key == SaveKeys.Attempt.Name ||
-                    key == SaveKeys.Offline.Name || key == SaveKeys.Batches.Name) continue;
-                next.Values.Add(key, pair.Value.Value.GetAs<int>());
-            }
-            next.Revision = revision;
-            next.Attempt = Read(SaveKeys.Attempt);
-            next.Offline = Read(SaveKeys.Offline);
-            var history = Read(SaveKeys.Batches) ?? Array.Empty<ProcessedBatch>();
-            var batches = new Dictionary<string, ProcessedBatch>(history.Length, StringComparer.Ordinal);
-            foreach (var batch in history) batches.Add(batch.Id, batch);
-            Commit(next);
-            _batches = batches;
-            _online = true;
-            if (session != null) SessionChanged?.Invoke();
-            ProgressChanged?.Invoke();
-        }
-
-        private async Task<Dictionary<string, Item>> ReadSnapshotAsync(HashSet<string> keys)
-        {
-            const int pageSize = 20;
-            var pages = new List<HashSet<string>>((keys.Count + pageSize - 2) / (pageSize - 1));
-            var page = new HashSet<string> { SaveKeys.Revision.Name };
-            foreach (string key in keys)
-            {
-                if (key == SaveKeys.Revision.Name) continue;
-                if (page.Count == pageSize)
-                {
-                    pages.Add(page);
-                    page = new HashSet<string> { SaveKeys.Revision.Name };
-                }
-                page.Add(key);
-            }
-            pages.Add(page);
-            var options = new LoadOptions(new ProtectedReadAccessClassOptions());
-
-            // The SDK paginates at 20 keys. Include the atomic wallet revision in every page.
-            for (int attempt = 0; attempt < 3; attempt++)
-            {
-                var snapshot = new Dictionary<string, Item>(keys.Count);
-                long? revision = null;
-                bool changed = false;
-                foreach (var requestedKeys in pages)
-                {
-                    CheckIdentity();
-                    var items = await CloudSaveService.Instance.Data.Player.LoadAsync(requestedKeys, options);
-                    CheckIdentity();
-                    if (!items.TryGetValue(SaveKeys.Revision.Name, out Item version))
-                        throw new InvalidDataException("The Cloud Code account has not been initialized.");
-                    long current = version.Value.GetAs<long>();
-                    if (revision.HasValue && current != revision.Value)
-                    {
-                        changed = true;
-                        break;
-                    }
-                    revision = current;
-                    foreach (var item in items) snapshot[item.Key] = item.Value;
-                }
-                if (!changed) return snapshot;
-            }
-            _online = false;
-            throw new InvalidOperationException("Progress changed repeatedly during synchronization. Retry the sync.");
-        }
-
-        private static HashSet<string> ReadKeys(SessionInfo session)
-        {
-            var keys = new HashSet<string>
-            {
-                SaveKeys.Revision.Name, SaveKeys.Attempt.Name, SaveKeys.Offline.Name,
-                SaveKeys.Coins.Name, SaveKeys.Diamonds.Name, SaveKeys.Experience.Name,
-                SaveKeys.ClubTier.Name, SaveKeys.Stickers.Name, SaveKeys.GiftDay.Name,
-                SaveKeys.DailyRewardLastDay.Name
+                KnownRevision = known, InstalledKeys = _installation.InstalledKeys,
+                ReceiptId = claims == null ? pending?.Id : null,
+                AdTickets = _data.AdTickets,
+                OfflineClaims = claims,
+                HasMorePending = HasOfflineAttempt || PendingCount > (pending?.Count ?? 0)
             };
-            if (session == null) return keys;
-            AddDefinition(session.Definition);
-            foreach (var definition in session.RetainedDefinitions) AddDefinition(definition);
-            return keys;
-
-            void AddDefinition(EconomyDefinition definition)
+            if (_installation.RequiresIntegrity)
             {
-                foreach (var course in definition.Courses)
-                {
-                    keys.Add(SaveKeys.BestStars(course.Id).Name);
-                    keys.Add(SaveKeys.FirstWinTime(course.Id).Name);
-                }
-                foreach (var catalog in definition.Catalogs)
-                    foreach (var item in catalog.Items)
-                        foreach (var grant in item.Grants) keys.Add(grant.Key);
-                foreach (var ability in definition.Abilities) AddAbility(ability.Id);
+                string identity = claims == null ? request.ReceiptId : pending.Fingerprint;
+                request.IntegrityToken = await _integrity.RequestAsync(RequestFingerprint.Session(_installation.Profile,
+                    known, identity, request.HasMorePending));
+                CheckIdentity();
+            }
+            var opened = await Cloud.OpenSession(request);
+            long receivedAt = Stopwatch.GetTimestamp();
+            CheckIdentity();
+            if (opened == null || opened.ServerUnixTime <= 0 || opened.RevisionAtOpen < 0 || opened.RevisionAtOpen < known ||
+                opened.Progress == null && known != opened.RevisionAtOpen)
+                throw new InvalidDataException("The session is missing confirmed progress.");
+
+            var current = _data;
+            var staged = await Task.Run(() => _installation.Resolve(opened, current));
+            CheckIdentity();
+            bool newDefinition = !ReferenceEquals(Session?.Definition, opened.Definition);
+            bool snapshot = opened.Progress != null;
+            if (newDefinition || snapshot)
+            {
+                await _content.PrepareAsync(opened.Definition, opened.Progress ?? current.Values, allowDownload: true);
+                CheckIdentity();
             }
 
-            void AddAbility(string id)
+            bool changed = newDefinition || !Session.RetainedSelections.AsSpan().SequenceEqual(opened.RetainedSelections);
+            bool availability = changed || Session.AssignmentEndsAt != opened.AssignmentEndsAt ||
+                !SameDeadlines(Session.Deadlines, opened.Deadlines);
+            var confirmation = opened.ConfirmedBatch;
+            if (confirmation != null && (pending == null || confirmation.Id != pending.Id ||
+                confirmation.Hash != pending.Fingerprint || confirmation.Result == null))
+                throw new InvalidDataException("The saved receipt belongs to another request.");
+            var gift = opened.Gift;
+            var adReceipts = opened.AdReceipts;
+            bool blocked = opened.ClaimRejected;
+            if (snapshot || availability || confirmation != null || adReceipts != null || blocked ||
+                Session.RequiresIntegrity != opened.RequiresIntegrity)
             {
-                if (string.IsNullOrEmpty(id)) return;
-                var uses = SaveKeys.FreeUses(id);
-                keys.Add(uses.Used.Name);
-                keys.Add(uses.Week.Name);
+                // The recovered receipt and newer balances share a single atomic pointer change.
+                await CommitAsync(next => next.AcceptSession(opened, allowRebase), staged, changed);
+                CheckIdentity();
             }
+
+            Session = PlayerSave.View(opened);
+            _serverTime = opened.ServerUnixTime;
+            _receivedAt = receivedAt;
+            _gift = gift ?? _gift;
+            _connection = Connection.Online;
+            if (availability) SessionChanged?.Invoke();
+            AssignmentConfirmed?.Invoke(Session);
+            if (blocked) OfflineClaimsBlocked?.Invoke(current.Offline);
+            if (gift != null) GiftConfirmed?.Invoke(gift);
+            if (adReceipts != null)
+                foreach (var receipt in adReceipts)
+                    if (receipt.Value.Revision > 0)
+                        AdRewardConfirmed?.Invoke(receipt.Key, receipt.Value);
+            if (snapshot || confirmation != null) ProgressChanged?.Invoke();
+            if (confirmation != null) CommandsApplied?.Invoke((claims ?? current.Request()).Commands, confirmation.Result);
+            return confirmation?.Result;
         }
 
-        private void Commit(PlayerSave next)
+        private static bool SameDeadlines(Dictionary<string, long> before, Dictionary<string, long> after)
         {
-            bool sessionChanged = !ReferenceEquals(next.Session, _data.Session);
-            if (sessionChanged) PlayerSave.ValidateDefinitions(next.Session);
-            var view = sessionChanged ? PlayerSave.Copy(next.Session) : _sessionView;
-            var keys = sessionChanged ? ReadKeys(next.Session) : _readKeys;
-            int nextSlot = NextOfflineSlot(next);
-            next.Write(_path);
-            _data = next;
-            _sessionView = view;
-            _readKeys = keys;
-            _nextOfflineSlot = nextSlot;
+            if ((before?.Count ?? 0) != (after?.Count ?? 0)) return false;
+            if (before == null || before.Count == 0) return true;
+            foreach (var entry in before)
+                if (!after.TryGetValue(entry.Key, out long deadline) || deadline != entry.Value) return false;
+            return true;
         }
 
-        private bool Authorized => UnityServices.State == ServicesInitializationState.Initialized &&
-            AuthenticationService.Instance.IsAuthorized &&
-            AuthenticationService.Instance.PlayerId == PlayerId;
+        private async Task CommitAsync(Action<PlayerSave> update, Dictionary<string, object> staged = null, bool prune = false)
+        {
+            CheckActive();
+            var current = _data;
+            var candidate = await Task.Run(() =>
+            {
+                var next = current.Candidate();
+                update(next);
+                bool retired = current.Pending.Count > next.Pending.Count &&
+                    current.Pending[0].RulesVersion != next.Session.Selection;
+                _installation.Commit(next, staged, prune || retired);
+                return next;
+            });
+            CheckActive();
+            _data = candidate;
+        }
+
+        private bool Authorized => PlayerId != null && UnityServices.State == ServicesInitializationState.Initialized &&
+            AuthenticationService.Instance.IsAuthorized && AuthenticationService.Instance.PlayerId == PlayerId;
 
         private void CheckIdentity()
         {
+            CheckActive();
+            if (!Authorized) throw new InvalidOperationException("Connect this player's Unity account first.");
+        }
+
+        private void CheckActive()
+        {
             if (_disposed) throw new ObjectDisposedException(nameof(UnitySaveService));
             if (_suspended) throw new InvalidOperationException("An account switch is in progress.");
-            if (!Authorized) throw new InvalidOperationException("Connect this player's Unity account first.");
+        }
+
+        private void ReleaseGate()
+        {
+            _gate.Release();
+            if (!_disposed && !_suspended) StatusChanged?.Invoke();
+        }
+
+        public void Disconnect()
+        {
+            _notifications.Disconnect();
+            if (_connection == Connection.Offline) return;
+            _connection = Connection.Offline;
+            if (!_disposed && !_suspended) StatusChanged?.Invoke();
         }
 
         public void SetSuspended(bool suspended)
         {
+            if (_disposed || suspended == _suspended) return;
+            if (IsSyncing) throw new InvalidOperationException("Finish syncing before switching accounts.");
             _suspended = suspended;
             StatusChanged?.Invoke();
         }
 
         private static bool IsServiceFailure(Exception error) =>
-            error is CloudCodeException or CloudSaveException or RequestFailedException or TimeoutException;
+            error is CloudCodeException or RequestFailedException or TimeoutException;
 
         public void Dispose()
         {
             _disposed = true;
-            _online = false;
+            _notifications.Disconnect();
+            RefreshRequested = null;
+            _connection = Connection.Offline;
+            // An in-progress atomic write may finish. It must never publish into the replacement account.
+            SessionChanged = null;
+            ProgressChanged = null;
+            StatusChanged = null;
+            CommandsApplied = null;
+            AssignmentConfirmed = null;
+            OfflineRoundChanged = null;
+            OfflineClaimsBlocked = null;
+            GiftConfirmed = null;
+            AdRewardConfirmed = null;
         }
     }
 }

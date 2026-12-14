@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/ReKylee/Golfie/schemas/ability-v1",
+  "title": "Ability",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "Id",
+    "Effect",
+    "CoinsPrice",
+    "InitialFreeUses",
+    "WeeklyFreeUses",
+    "MaxUsesPerAttempt"
+  ],
+  "properties": {
+    "Version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "EndsAt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 253402300799
+    },
+    "Id": {
+      "$ref": "#/definitions/id"
+    },
+    "Effect": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ]
+    },
+    "CoinsPrice": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "InitialFreeUses": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "WeeklyFreeUses": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "MaxUsesPerAttempt": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    }
+  },
+  "definitions": {
+    "id": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+    }
+  }
+}

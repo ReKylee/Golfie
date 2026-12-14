@@ -1,0 +1,79 @@
+{
+  "ObservedUtc": "2026-12-07T17:01:42.2169839Z",
+  "Target": "Android",
+  "Ranking": "Editor-loaded Texture2D object memory among project TextureImporter assets; not phone GPU residency",
+  "Textures": [
+    {
+      "Path": "Assets/_Project/UI/Icons/Canopies.tif",
+      "width": 2048,
+      "height": 1024,
+      "RuntimeBytes": 9325248,
+      "TextureFormat": "ASTC_6x6",
+      "Type": "Sprite",
+      "maxTextureSize": 2048,
+      "mipmapEnabled": false,
+      "Wrap": "Clamp",
+      "Android": {
+        "name": "Android",
+        "overridden": true,
+        "ignorePlatformSupport": false,
+        "maxTextureSize": 2048,
+        "resizeAlgorithm": 0,
+        "format": 50,
+        "textureCompression": 1,
+        "compressionQuality": 50,
+        "crunchedCompression": false,
+        "allowsAlphaSplitting": false,
+        "androidETC2FallbackOverride": 0
+      }
+    },
+    {
+      "Path": "Assets/_Project/UI/Icons/Hazards.png",
+      "width": 1440,
+      "height": 1320,
+      "RuntimeBytes": 9016224,
+      "TextureFormat": "ASTC_5x5",
+      "Type": "Default",
+      "maxTextureSize": 2048,
+      "mipmapEnabled": false,
+      "Wrap": "Clamp",
+      "Android": {
+        "name": "Android",
+        "overridden": true,
+        "ignorePlatformSupport": false,
+        "maxTextureSize": 2048,
+        "resizeAlgorithm": 0,
+        "format": 49,
+        "textureCompression": 1,
+        "compressionQuality": 50,
+        "crunchedCompression": false,
+        "allowsAlphaSplitting": false,
+        "androidETC2FallbackOverride": 0
+      }
+    },
+    {
+      "Path": "Assets/_Project/UI/Materials/Grain.tif",
+      "width": 512,
+      "height": 512,
+      "RuntimeBytes": 1792272,
+      "TextureFormat": "ASTC_4x4",
+      "Type": "Default",
+      "maxTextureSize": 512,
+      "mipmapEnabled": true,
+      "Wrap": "Repeat",
+      "Android": {
+        "name": "Android",
+        "overridden": true,
+        "ignorePlatformSupport": false,
+        "maxTextureSize": 512,
+        "resizeAlgorithm": 0,
+        "format": 48,
+        "textureCompression": 1,
+        "compressionQuality": 50,
+        "crunchedCompression": false,
+        "allowsAlphaSplitting": false,
+        "androidETC2FallbackOverride": 0
+      }
+    }
+  ]
+}

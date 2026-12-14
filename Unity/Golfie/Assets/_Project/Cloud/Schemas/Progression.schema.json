@@ -1,0 +1,117 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/ReKylee/Golfie/schemas/progression-v2",
+  "title": "Progression",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "InitialRequirement",
+    "Growth",
+    "MaximumRequirement",
+    "Ranks"
+  ],
+  "properties": {
+    "Version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "EndsAt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 253402300799
+    },
+    "InitialRequirement": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "Growth": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "MaximumRequirement": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "Ranks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/rank"
+      },
+      "minItems": 1,
+      "maxItems": 10000
+    }
+  },
+  "definitions": {
+    "id": {
+      "type": "string",
+      "maxLength": 50,
+      "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+    },
+    "rgba": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "R",
+        "G",
+        "B",
+        "A"
+      ],
+      "properties": {
+        "R": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "G": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "B": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "A": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "rank": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Id",
+        "Title",
+        "BadgeColor",
+        "MinimumLevel"
+      ],
+      "properties": {
+        "Id": {
+          "$ref": "#/definitions/id"
+        },
+        "Title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": ".*\\S.*"
+        },
+        "BadgeColor": {
+          "$ref": "#/definitions/rgba"
+        },
+        "MinimumLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        }
+      }
+    }
+  }
+}

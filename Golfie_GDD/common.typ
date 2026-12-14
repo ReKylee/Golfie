@@ -6,7 +6,7 @@
 
 #let ctp = flavors.mocha.colors
 
-// The team economy sheet, the source of the tuning numbers.
+// The team sheet models play frequency and spending. Remote Config supplies the playable values.
 #let economy-sheet = link("https://docs.google.com/spreadsheets/d/1v08xqfFJy3RNB0_azuhgwivjPj4YYFMfA38YLg2nCNc/edit?gid=2000618970#gid=2000618970")[economy sheet (Google Sheets)]
 
 // fletcher node fills, so every diagram uses the same colour for the same kind of thing
@@ -21,7 +21,7 @@
 #let coin = text(fill: ctp.yellow.rgb)[●]
 #let gem = text(fill: ctp.sky.rgb)[◆]
 
-// ---------------------------------------------------------------- tuning constants (single source of truth)
+// ---------------------------------------------------------------- baseline for the sheet projections
 // One session = one level (the team's definition in the economy sheet).
 #let T = (
   // Coins in

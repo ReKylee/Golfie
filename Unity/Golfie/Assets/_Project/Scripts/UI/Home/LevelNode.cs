@@ -1,4 +1,4 @@
-using Golfie.Courses;
+using Golfie.Contracts;
 using LitMotion;
 using LitMotion.Extensions;
 using Sirenix.OdinInspector;
@@ -28,48 +28,79 @@ namespace Golfie.UI
 
 		[SerializeField] [Min(1f)] private float raisedHeight;
 
-		// Infinite loops cannot be children of a finite sequence.
-		private readonly CompositeMotionHandle _motions = new(2);
+		private MotionHandle _raise, _pulse;
 
 		private float _loweredHeight;
+		private Transform _pulseLayer;
 		private bool _raised;
+		private bool _next;
+		private bool _shown;
 
 		public RectTransform Hole => hole;
-		public Course Course { get; private set; }
+		public CourseDefinition Course { get; private set; }
 		internal string Label => number.text;
 		internal bool CanPlay => button.IsInteractable();
 
-		private void OnDisable() => _motions.Cancel();
-
-		internal void BindSlot(int index, UnityAction select)
+		private void OnEnable()
 		{
+			if (_next) plate.gameObject.SetActive(true);
+			if (Course != null) Show(Course, _raised ? 1 : 0, button.interactable, _next, 0f);
+		}
+
+		private void OnDisable()
+		{
+			StopAnimations();
+			if (_next && plate) plate.gameObject.SetActive(false);
+		}
+
+		internal void StopAnimations()
+		{
+			_raise.TryCancel();
+			_pulse.TryCancel();
+			_shown = false;
+		}
+
+		internal void BindSlot(int index, Transform pulseLayer, UnityAction select)
+		{
+			_pulseLayer = pulseLayer;
 			_loweredHeight = flag.sizeDelta.y;
 			number.text = $"Hole {index + 1}";
 			button.onClick.AddListener(select);
 		}
 
-		internal void Show(Course course, int bestStars, bool unlocked, bool next, float revealDuration)
+		internal void Show(CourseDefinition course, int bestStars, bool unlocked, bool next, float revealDuration)
 		{
 			bool completed = bestStars > 0;
-			bool justWon = completed && !_raised && Course?.Id == course.Id;
+			bool sameCourse = Course?.Id == course?.Id;
+			bool unchanged = _shown && sameCourse && _raised == completed && button.interactable == unlocked && _next == next;
+			bool justWon = completed && !_raised && sameCourse;
 			Course = course;
+			if (unchanged) return;
+			StopAnimations();
 			_raised = completed;
+			// Move only when the selected hole changes. The pulse then rebuilds just its own canvas.
+			if (_next != next)
+			{
+				plate.SetParent(next ? _pulseLayer : transform, worldPositionStays: true);
+				plate.gameObject.SetActive(true);
+			}
+			_next = next;
+			_shown = true;
 			button.interactable = unlocked;
 
-			_motions.Cancel();
 			float height = completed ? raisedHeight : _loweredHeight;
 			if (justWon)
-				_motions.Add(LMotion.Create(flag.sizeDelta.y, height, 0.8f).WithEase(Ease.OutBack)
+				_raise = LMotion.Create(flag.sizeDelta.y, height, 0.8f).WithEase(Ease.OutBack)
 									.WithDelay(revealDuration)
-									.BindToSizeDeltaY(flag));
+									.BindToSizeDeltaY(flag);
 			else if (!Mathf.Approximately(flag.sizeDelta.y, height))
 				flag.sizeDelta = new Vector2(flag.sizeDelta.x, height);
 
 			plate.localScale = Vector3.one;
 			if (next)
-				_motions.Add(LMotion.Create(Vector2.one, Vector2.one * 1.12f, 0.55f).WithEase(Ease.InOutSine)
+				_pulse = LMotion.Create(Vector2.one, Vector2.one * 1.12f, 0.55f).WithEase(Ease.InOutSine)
 									.WithLoops(-1, LoopType.Yoyo)
-									.BindToLocalScaleXY(plate));
+									.BindToLocalScaleXY(plate);
 		}
 	}
 }

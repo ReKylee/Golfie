@@ -1,0 +1,11 @@
+{
+  "name": "Golfie.Services.Accounts",
+  "rootNamespace": "Golfie.Services",
+  "references": [
+    "Golfie.Services.Settings",
+    "Unity.Services.Core",
+    "Unity.Services.Core.Environments",
+    "Unity.Services.Authentication",
+    "Unity.Services.Authentication.PlayerAccounts"
+  ]
+}

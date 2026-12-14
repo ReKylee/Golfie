@@ -1,12 +1,18 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using Golfie.Contracts;
 using Golfie.Save;
 using Golfie.Services;
 using NUnit.Framework;
 using Unity.Services.Authentication;
+using Unity.Services.CloudCode;
+using Unity.Services.CloudSave;
+using Unity.Services.CloudSave.Models.Data.Player;
 using Unity.Services.Core;
 using Unity.Services.Core.Environments;
 using Unity.Services.Core.Environments.Internal;
@@ -16,194 +22,282 @@ using UnityEngine.TestTools;
 
 namespace Golfie.Tests
 {
-    [Explicit("Uses development UGS and a disposable Authentication profile.")]
-    [Category("Integration")]
-    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup)),
-     PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
-    public sealed class UnitySaveProofTests
+    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
+    public abstract class DevelopmentPlayerFixture
     {
-        private const string Environment = "development";
-        private IAuthenticationService _auth;
-        private string _previousProfile, _previousPlayer, _testProfile, _testPlayer, _directory, _path;
-        private bool _previousSignedIn, _switched;
-        private int _proofRequests;
-        private UnitySaveService _save;
+        protected const string Project = "e2a0973f-0e92-4ae4-b9a7-a3ddcad4a02f";
+        protected const string Environment = "development-next";
+        protected const string EnvironmentId = "9e05e5a7-8e42-44db-8757-402e8df10330";
+        private string _directory;
+        private Func<Task> _restore;
+        private protected IContentService Content { get; private set; }
+
+        protected string Player => AuthenticationService.Instance.PlayerId;
+        protected EconomyDefinition Bundled { get; private set; }
 
         [UnitySetUp]
         public IEnumerator Connect() => Await(ConnectAsync());
 
         private async Task ConnectAsync()
         {
-            Assert.That(UnityEngine.Object.FindAnyObjectByType<Bootstrap>(), Is.Null,
-                "Run this explicit fixture in an empty test scene without Bootstrap.");
+            Assert.That(UnityEngine.Object.FindAnyObjectByType<Bootstrap>(), Is.Null);
+            Assert.That(Application.cloudProjectId, Is.EqualTo(Project));
             if (UnityServices.State != ServicesInitializationState.Initialized)
-                await UnityServices.InitializeAsync(new InitializationOptions()
-                    .SetEnvironmentName(Environment).SetProfile(Environment));
-            Assert.That(CoreRegistry.Instance.GetServiceComponent<IEnvironments>().Current, Is.EqualTo(Environment),
-                "This fixture only calls the development environment.");
-
-            _auth = AuthenticationService.Instance;
-            _previousProfile = _auth.Profile;
-            _previousPlayer = _auth.PlayerId;
-            _previousSignedIn = _auth.IsSignedIn;
-            _testProfile = "save-proof-" + Guid.NewGuid().ToString("N").Substring(0, 16);
-            _auth.SignOut();
-            _auth.SwitchProfile(_testProfile);
-            _switched = true;
-            Assert.That(_auth.SessionTokenExists, Is.False, "The disposable profile must be unused.");
-            await _auth.SignInAnonymouslyAsync();
-            _testPlayer = _auth.PlayerId;
-            _directory = Path.Combine(Path.GetTempPath(), "Golfie-SaveProof-" + Guid.NewGuid().ToString("N"));
-            _path = Path.Combine(_directory, "cloudsave-v4",
-                RequestFingerprint.AccountId(Environment + "/" + _testPlayer) + ".json");
-            _proofRequests = 0;
-            _save = CreateSave();
-            await _save.OpenSessionAsync();
+                await UnityServices.InitializeAsync(new InitializationOptions().SetEnvironmentName(Environment));
+            Assert.That(CoreRegistry.Instance.GetServiceComponent<IEnvironments>().Current, Is.EqualTo(Environment));
+            Bundled = Golfie.Editor.Economy.EconomyResources.LoadDefinition();
+            _directory = Path.Combine(Path.GetTempPath(), "Golfie-" + Guid.NewGuid().ToString("N"));
+            _restore = await SignInDisposableAsync();
         }
 
-        [UnityTest]
-        public IEnumerator ExistingInFlightBatchSurvivesAFailedProof() => Await(KeepExistingBatchAsync());
-
-        private async Task KeepExistingBatchAsync()
+        private protected async Task<UnitySaveService> OpenLocalAsync(EconomyDefinition bundled = null)
         {
-            _save.Dispose();
-            var saved = PlayerSave.Read(_path, Environment, _testPlayer);
-            saved.Session.RequiresIntegrity = true;
-            var command = Command(saved.Session.Definition.Version);
-            saved.Pending.Add(command);
-            saved.InFlight = new ExecuteBatchRequest
-            {
-                BatchId = Guid.NewGuid().ToString("N"), ExpectedRevision = saved.Revision,
-                Commands = new[] { PlayerSave.Copy(command) }
-            };
-            saved.Write(_path);
-            string fingerprint = RequestFingerprint.Batch(saved.Session.ProfileKey, saved.InFlight);
-            _save = CreateSave();
-
-            await ExpectProofFailure(_save.FlushAsync());
-
-            var restored = PlayerSave.Read(_path, Environment, _testPlayer);
-            Assert.That(_proofRequests, Is.EqualTo(1));
-            Assert.That(restored.Pending.Count, Is.EqualTo(1));
-            Assert.That(restored.Pending[0].Id, Is.EqualTo(command.Id));
-            Assert.That(restored.InFlight, Is.Not.Null);
-            Assert.That(RequestFingerprint.Batch(restored.Session.ProfileKey, restored.InFlight), Is.EqualTo(fingerprint));
-            Assert.That(restored.Revision, Is.EqualTo(saved.Revision));
-            Assert.That(restored.Values, Is.EquivalentTo(saved.Values));
+            // A restart must prepare assets from the current installation without the previous handles.
+            Content?.Dispose();
+            bundled ??= Bundled;
+            Content = new AddressableContent(bundled, Golfie.UI.CourseMap.ValidatePrefab);
+            var save = new UnitySaveService(_directory, EnvironmentId, Project, bundled, new PlayIntegrity(0), Content);
+            await save.AttachPlayerAsync(Player);
+            return save;
         }
 
-        [UnityTest]
-        public IEnumerator NewUnsentNonResultIsRemovedAfterAFailedProof() => Await(RemoveUnsentBatchAsync());
-
-        private async Task RemoveUnsentBatchAsync()
+        protected async Task WithAnotherPlayerAsync(Func<Task> run)
         {
-            _save.Dispose();
-            var before = PlayerSave.Read(_path, Environment, _testPlayer);
-            // Exercise the stricter client path without changing the development server's policy.
-            before.Session.RequiresIntegrity = true;
-            before.Write(_path);
-            _save = CreateSave();
-            await _save.RefreshAsync();
-
-            await ExpectProofFailure(_save.SubmitAsync(Command(_save.Session.Definition.Version)));
-
-            var restored = PlayerSave.Read(_path, Environment, _testPlayer);
-            Assert.That(_proofRequests, Is.EqualTo(1));
-            Assert.That(restored.Pending, Is.Empty);
-            Assert.That(restored.InFlight, Is.Null);
-            Assert.That(restored.Revision, Is.EqualTo(before.Revision));
-            Assert.That(restored.Values, Is.EquivalentTo(before.Values));
+            var restore = await SignInDisposableAsync();
+            try { await run(); }
+            finally { await restore(); }
         }
 
-        [UnityTest]
-        public IEnumerator DevelopmentPolicyUsesUnityAuthenticationWithoutDeviceProof() => Await(UseDevelopmentPolicyAsync());
-
-        private async Task UseDevelopmentPolicyAsync()
+        private static async Task<Func<Task>> SignInDisposableAsync()
         {
-            Assert.That(_save.Session.RequiresIntegrity, Is.False,
-                "Deploy the development authentication policy before running this integration test.");
-            int coins = _save.Load(SaveKeys.Coins), diamonds = _save.Load(SaveKeys.Diamonds);
-            long revision = _save.Load(SaveKeys.Revision);
-
-            var result = await _save.SubmitAsync(Command(_save.Session.Definition.Version));
-
-            Assert.That(result.Status, Is.EqualTo(CommandStatus.Applied), result.Reason);
-            Assert.That(_proofRequests, Is.Zero);
-            Assert.That(_save.PendingCount, Is.Zero);
-            await _save.RefreshAsync();
-            Assert.That(_save.Load(SaveKeys.Revision), Is.EqualTo(revision + 1));
-            Assert.That(_save.Load(SaveKeys.Coins), Is.EqualTo(coins + result.CoinsDelta));
-            Assert.That(_save.Load(SaveKeys.Diamonds), Is.EqualTo(diamonds + result.DiamondsDelta));
-            var restored = PlayerSave.Read(_path, Environment, _testPlayer);
-            Assert.That(restored.Revision, Is.EqualTo(revision + 1));
-            Assert.That(restored.Pending, Is.Empty);
-            Assert.That(restored.InFlight, Is.Null);
-        }
-
-        private UnitySaveService CreateSave() => new(_directory, Environment, _testPlayer, _ =>
-        {
-            _proofRequests++;
-            return Task.FromException<string>(new ProofUnavailableException());
-        });
-
-        private static GameCommand Command(int version) => new()
-        {
-            Id = Guid.NewGuid().ToString("N"), Kind = CommandKind.DailyGift, RulesVersion = version
-        };
-
-        private static async Task ExpectProofFailure(Task operation)
-        {
-            try { await operation; }
-            catch (ProofUnavailableException) { return; }
-            Assert.Fail("The injected integrity failure must reach the caller.");
-        }
-
-        [UnityTearDown]
-        public IEnumerator Restore() => Await(RestoreAsync());
-
-        private async Task RestoreAsync()
-        {
-            _save?.Dispose();
-            _save = null;
-            Exception cleanupFailure = null;
+            var auth = AuthenticationService.Instance;
+            string profile = auth.Profile;
+            string previous = auth.PlayerId;
+            bool signedIn = auth.IsSignedIn;
+            string disposable = "save-" + Guid.NewGuid().ToString("N").Substring(0, 16);
+            string player = null;
             try
             {
-                if (_switched)
+                auth.SignOut();
+                auth.SwitchProfile(disposable);
+                Assert.That(auth.SessionTokenExists, Is.False);
+                await auth.SignInAnonymouslyAsync();
+                Assert.That(auth.PlayerId, Is.Not.EqualTo(previous));
+                player = auth.PlayerId;
+                return RestoreAsync;
+            }
+            catch
+            {
+                await RestoreAsync();
+                throw;
+            }
+
+            async Task RestoreAsync()
+            {
+                try
                 {
-                    try
+                    // A profile switch or failed sign-in must never delete a pre-existing account.
+                    if (player != null && auth.IsAuthorized && auth.Profile == disposable && auth.PlayerId == player)
                     {
-                        if (_auth.Profile == _testProfile && _auth.IsAuthorized && _auth.PlayerId == _testPlayer)
-                            await _auth.DeleteAccountAsync();
+                        await auth.DeleteAccountAsync();
+                        // Authentication deletion leaves Cloud Save data behind. Target only this test's new identity.
+                        using var admin = await Golfie.Editor.Economy.EconomyResources.OpenAdminClientAsync();
+                        using var response = await admin.DeleteAsync(
+                            $"cloud-save/v1/data/projects/{Project}/environments/{EnvironmentId}/players/{Uri.EscapeDataString(player)}/protected/items");
+                        if (response.StatusCode != HttpStatusCode.NotFound) response.EnsureSuccessStatusCode();
                     }
-                    catch (Exception error) { cleanupFailure = error; }
-                    finally
+                }
+                finally
+                {
+                    auth.SignOut();
+                    auth.SwitchProfile(profile);
+                    if (signedIn)
                     {
-                        _auth.SignOut();
-                        _auth.SwitchProfile(_previousProfile);
-                        if (_previousSignedIn)
-                        {
-                            await _auth.SignInAnonymouslyAsync(new SignInOptions { CreateAccount = false });
-                            Assert.That(_auth.PlayerId, Is.EqualTo(_previousPlayer));
-                        }
-                        _switched = false;
+                        await auth.SignInAnonymouslyAsync(new SignInOptions { CreateAccount = false });
+                        Assert.That(auth.PlayerId, Is.EqualTo(previous));
                     }
                 }
             }
+        }
+
+        [UnityTearDown]
+        public IEnumerator Disconnect()
+        {
+            var restore = _restore;
+            _restore = null;
+            try
+            {
+                if (restore != null) yield return Await(restore());
+            }
             finally
             {
-                if (_directory != null && Directory.Exists(_directory)) Directory.Delete(_directory, true);
-                _directory = null;
+                Content?.Dispose();
+                Content = null;
+                if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
             }
-            if (cleanupFailure != null)
-                Assert.Fail("Disposable account cleanup failed (" + cleanupFailure.GetType().Name + ").");
         }
 
-        private static IEnumerator Await(Task task)
+        protected static IEnumerator Await(Task run)
         {
-            while (!task.IsCompleted) yield return null;
-            task.GetAwaiter().GetResult();
+            yield return new WaitUntil(() => run.IsCompleted);
+            run.GetAwaiter().GetResult();
+        }
+    }
+
+    [Explicit("Uses a disposable Authentication profile in development-next.")]
+    [Category("System")]
+    public sealed class UnitySaveProofTests : DevelopmentPlayerFixture
+    {
+        [UnityTest]
+        public IEnumerator DownloadedWinRulesRemainInstalledAfterAnOfflineRestart() => Await(InstallAsync());
+
+        private async Task InstallAsync()
+        {
+            // Give this client a different wins key. OpenSession must supply the assigned resource.
+            string wins = EconomyResources.Enumerate(Bundled).Single(entry => entry.Type == typeof(WinDefinition)).Key;
+            string other = EconomyResources.Key(wins, int.MaxValue);
+            var bundle = EconomyResources.Resolve(Bundled.Version.Replace(wins, other), (_, _) => Bundled.Wins, Bundled);
+            string selection;
+            WinDefinition downloaded;
+            using (var first = await OpenLocalAsync(bundle))
+            {
+                Assert.That(first.Session, Is.Null);
+                await first.OpenSessionAsync();
+                selection = first.Session.Selection;
+                downloaded = first.Session.Definition.Wins;
+                Assert.That(selection.Split(','), Does.Not.Contain(other));
+                Assert.That(downloaded, Is.Not.SameAs(bundle.Wins));
+            }
+
+            using var restarted = await OpenLocalAsync(bundle);
+            Assert.That(restarted.IsOnline, Is.False);
+            Assert.That(restarted.Session.Definition.Version, Is.EqualTo(selection));
+            Assert.That(restarted.Session.Definition.Wins.CoinsByStars, Is.EqualTo(downloaded.CoinsByStars));
+            Assert.That(restarted.Session.Definition.Wins, Is.Not.SameAs(bundle.Wins));
         }
 
-        private sealed class ProofUnavailableException : Exception { }
+        [UnityTest]
+        public IEnumerator ReconnectSettlesTwoOfflineWinsWithoutRepeatingTheGift() => Await(ReconnectAsync());
+
+        private async Task ReconnectAsync()
+        {
+            int balance;
+            using (var first = await OpenLocalAsync())
+            {
+                await first.OpenSessionAsync();
+                Assert.That(first.Session.RequiresIntegrity, Is.False);
+                balance = first.Load(SaveKeys.Coins);
+                Assert.That(first.TakeGift()?.Status, Is.EqualTo(CommandStatus.Applied));
+                Assert.That(first.TakeGift(), Is.Null);
+            }
+
+            using var restarted = await OpenLocalAsync();
+            Assert.That(restarted.IsOnline, Is.False);
+            var installed = restarted.Session.Definition;
+            var course = installed.CourseCatalogs[0].Courses[0];
+            for (int i = 0; i < 2; i++)
+            {
+                var round = await restarted.BeginOfflineAsync(course.Id);
+                Assert.That(round.Status, Is.EqualTo(CommandStatus.Applied));
+                var pending = await restarted.CompleteOfflineAsync(new GameCommand
+                {
+                    Id = Guid.NewGuid().ToString("N"), CourseId = course.Id, AttemptId = round.Id
+                });
+                Assert.That(pending.Status, Is.EqualTo(CommandStatus.Pending));
+            }
+            Assert.That(restarted.Load(SaveKeys.Coins), Is.EqualTo(balance));
+            BatchResult receipt = null;
+            restarted.CommandsApplied += (_, result) => receipt = result;
+            await restarted.OpenSessionAsync();
+
+            Assert.That(restarted.Session.Definition, Is.SameAs(installed));
+            Assert.That(restarted.TakeGift(), Is.Null);
+            Assert.That(restarted.PendingCount, Is.Zero);
+            Assert.That(receipt, Is.Not.Null);
+            Assert.That(receipt.Results, Has.Length.EqualTo(2));
+            Assert.That(receipt.Results[0].FirstClear, Is.True);
+            Assert.That(receipt.Results[1].FirstClear, Is.False);
+            Assert.That(restarted.Load(SaveKeys.Coins), Is.EqualTo(balance + 2 * installed.Wins.CoinsFor(1, 0)));
+        }
+    }
+
+    [Explicit("Validates development-next Access Control with a disposable player.")]
+    [Category("Integration")]
+    public sealed class UnityPlayerAccessTests : DevelopmentPlayerFixture
+    {
+        [UnityTest]
+        public IEnumerator ServerGiftMatchesProtectedCloudSave() => Await(ReadProgressAsync());
+
+        private async Task ReadProgressAsync()
+        {
+            using var save = await OpenLocalAsync();
+            await save.OpenSessionAsync();
+            var gift = save.TakeGift();
+            Assert.That(gift?.Status, Is.EqualTo(CommandStatus.Applied));
+
+            var values = await CloudSaveService.Instance.Data.Player.LoadAsync(
+                new HashSet<string> { SaveKeys.Progress.Name }, new LoadOptions(new ProtectedReadAccessClassOptions()));
+            var progress = values[SaveKeys.Progress.Name].Value.GetAs<Dictionary<string, int>>();
+            Assert.That(progress[SaveKeys.GiftDay.Name], Is.EqualTo(1));
+            Assert.That(progress.GetValueOrDefault(SaveKeys.Coins.Name), Is.EqualTo(gift.CoinsDelta));
+            Assert.That(progress.GetValueOrDefault(SaveKeys.Diamonds.Name), Is.EqualTo(gift.DiamondsDelta));
+        }
+
+        [UnityTest]
+        public IEnumerator ProjectPolicyBlocksDirectPlayerWrites() => Await(WriteProgressAsync());
+
+        private static async Task WriteProgressAsync()
+        {
+            // The public SDK can only write default or public data. Golfie denies both to players.
+            try
+            {
+                await CloudSaveService.Instance.Data.Player.SaveAsync(
+                    new Dictionary<string, object> { [SaveKeys.Progress.Name] = new Dictionary<string, int>() },
+                    new Unity.Services.CloudSave.Models.Data.Player.SaveOptions());
+            }
+            catch (CloudSaveException error)
+            {
+                // Cloud Save 3.4 maps all HTTP 403 responses to KeyLimitExceeded. Check the UGS code.
+                Assert.That(error.ErrorCode, Is.EqualTo(CommonErrorCodes.ProjectPolicyAccessDenied));
+                return;
+            }
+            Assert.Fail("A player wrote progress directly through Cloud Save.");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayerCannotReadOperatorPurchaseReviews() => Await(RequireForbiddenAsync("ReadGooglePurchaseReviews"));
+
+        [UnityTest]
+        public IEnumerator AdReservationCannotBeRedeemedByThePlayer() => Await(ReserveAdAsync());
+
+        private async Task ReserveAdAsync()
+        {
+            using var save = await OpenLocalAsync();
+            await save.OpenSessionAsync();
+            int balance = save.Load(SaveKeys.Diamonds);
+            string ticket = await save.PrepareAdAsync(AdPlacement.Shop, retainReceipt: false);
+            Assert.That(ticket, Is.Not.Null.And.Not.Empty);
+            await RequireForbiddenAsync("ConfirmLevelPlayReward", new Dictionary<string, object>
+            {
+                ["playerId"] = Player, ["placement"] = AdPlacement.Shop, ["ticketId"] = ticket,
+                ["eventId"] = Guid.NewGuid().ToString("N")
+            });
+            await save.OpenSessionAsync();
+            Assert.That(save.Load(SaveKeys.Diamonds), Is.EqualTo(balance));
+        }
+
+        private static async Task RequireForbiddenAsync(string endpoint, Dictionary<string, object> arguments = null)
+        {
+            try
+            {
+                await CloudCodeService.Instance.CallModuleEndpointAsync("GolfieEconomy", endpoint, arguments);
+            }
+            catch (CloudCodeException error)
+            {
+                Assert.That(error.Reason, Is.EqualTo(CloudCodeExceptionReason.Forbidden));
+                return;
+            }
+            Assert.Fail($"The service-only {endpoint} endpoint accepted a player request.");
+        }
     }
 }

@@ -16,10 +16,11 @@ namespace Golfie.UI.Rewards
 		[SerializeField, Required] private GameObject today;
 		[SerializeField, Required] private GameObject collected;
 		[SerializeField, Required] private GameObject laurels;
-		[SerializeField] private Color ink = new Color32(20, 50, 31, 255);
-		[SerializeField] private Color highlight = new Color32(255, 238, 188, 255);
+		[SerializeField] private Color ink, highlight;
 
-		internal void Bind(RewardDefinition gift, int day, bool final)
+		internal RectTransform Coin => coin;
+
+		internal void Bind(RewardDefinition gift, int day, int claimedDay, bool final)
 		{
 			laurels.SetActive(final);
 			name = $"Day {day}";
@@ -30,13 +31,8 @@ namespace Golfie.UI.Rewards
 			bool both = coins > 0 && diamonds > 0;
 			coin.gameObject.SetActive(coins > 0);
 			diamond.gameObject.SetActive(diamonds > 0);
-			coin.anchoredPosition = new Vector2(both ? -51 : 0, coin.anchoredPosition.y);
-			diamond.anchoredPosition = new Vector2(both ? 51 : 0, diamond.anchoredPosition.y);
 			amount.text = both ? $"{coins} + {diamonds}" : (coins > 0 ? coins : diamonds).ToString();
-		}
 
-		internal void ShowProgress(int day, int claimedDay)
-		{
 			bool current = day == claimedDay;
 			heading.color = amount.color = current ? highlight : ink;
 			today.SetActive(current);

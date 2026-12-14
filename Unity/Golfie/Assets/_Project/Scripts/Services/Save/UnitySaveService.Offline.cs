@@ -1,111 +1,132 @@
 using System;
+using System.Threading.Tasks;
 using Golfie.Contracts;
 
 namespace Golfie.Save
 {
-    public sealed partial class UnitySaveService
+    internal sealed partial class UnitySaveService
     {
-        private bool HasPendingWin => _data.Pending.Count > 0 &&
-            _data.Pending[0].Kind == CommandKind.Win &&
+        private bool HasPendingWin => PendingCount > 0 && _data.Pending[0].Kind == CommandKind.Win &&
             _data.Pending[0].AttemptId == _data.Attempt?.Id;
 
-        public CommandResult BeginOffline(int courseId)
+        private int NextSlot(OfflinePermit permit)
         {
-            string id = Guid.NewGuid().ToString("N");
-            if (_disposed || _suspended || IsSyncing || NeedsReview || HasOfflineAttempt ||
-                _data.Attempt != null && !HasPendingWin)
-                return Result(id, CommandStatus.Rejected, "Finish the active round first.");
-            // Submit only queues Begin into an empty queue, so an unresolved Begin is always first.
-            if (_data.Pending.Count > 0 && _data.Pending[0].Kind == CommandKind.Begin)
-                return Result(id, CommandStatus.Rejected,
-                    "Reconnect to confirm the online round before starting an offline round.");
-            var permit = _data.Offline;
-            if (permit == null || permit.ExpiresAt <= EstimatedServerUnixTime ||
-                _nextOfflineSlot >= permit.Capacity)
-                return Result(id, CommandStatus.Rejected, "Connect to enable more offline rounds.");
-
-            var next = _data.Clone();
-            next.LocalPermitId = permit.Id;
-            next.LocalSlot = _nextOfflineSlot;
-            next.LocalAttempt = new AttemptData
-            {
-                Id = id, CourseId = courseId, RulesVersion = permit.RulesVersion,
-                StartedAt = EstimatedServerUnixTime,
-                AssignmentId = permit.AssignmentId, ConfigAssignmentHash = permit.ConfigAssignmentHash
-            };
-            Commit(next);
-            ProgressChanged?.Invoke();
-            StatusChanged?.Invoke();
-            return Result(id, CommandStatus.Applied);
+            if (PendingCount == 0) return permit.NextSlot;
+            var last = _data.Pending[PendingCount - 1];
+            return last.Kind == CommandKind.OfflineWin && last.AttemptId == permit.Id
+                ? Math.Max(last.OfflineSlot + 1, permit.NextSlot) : permit.NextSlot;
         }
 
-        public CommandResult CompleteOffline(GameCommand command)
+        public bool CanBeginOffline(string courseId)
+        {
+            if (_disposed || _suspended || Session == null || NeedsReview || HasOfflineAttempt ||
+                _data.Attempt != null && !HasPendingWin ||
+                PendingCount != 0 && _data.Pending[0].Kind == CommandKind.Begin) return false;
+
+            var permit = _data.Offline;
+            long now = EstimatedServerUnixTime;
+            return courseId != null && permit?.EligibleCourses != null && permit.ExpiresAt > now && NextSlot(permit) < permit.Capacity &&
+                Array.IndexOf(permit.EligibleCourses, courseId) >= 0 &&
+                Session.Definition.Courses.TryGetValue(courseId, out var location) &&
+                EconomyResources.PermitRewardsActive(Session.Definition, location, permit, Session.Deadlines, now);
+        }
+
+        public async Task<CommandResult> BeginOfflineAsync(string courseId)
+        {
+            string id = Guid.NewGuid().ToString("N");
+            await _gate.WaitAsync();
+            try
+            {
+                if (!CanBeginOffline(courseId))
+                    return Result(id, CommandStatus.Rejected, "Connect to enable more rewarded rounds.");
+                var permit = _data.Offline;
+                int slot = NextSlot(permit);
+                long now = EstimatedServerUnixTime;
+                await CommitAsync(next =>
+                {
+                    next.LocalPermitId = permit.Id;
+                    next.LocalSlot = slot;
+                    next.LocalAttempt = new AttemptData
+                    {
+                        Id = id, CourseId = courseId, RulesVersion = next.Session.Selection, StartedAt = now,
+                        AssignmentId = permit.AssignmentId, ConfigAssignmentHash = permit.ConfigAssignmentHash
+                    };
+                });
+                OfflineRoundChanged?.Invoke(_data.LocalAttempt, CommandKind.Begin);
+                ProgressChanged?.Invoke();
+                return Result(id, CommandStatus.Applied);
+            }
+            finally { ReleaseGate(); }
+        }
+
+        public async Task<CommandResult> CompleteOfflineAsync(GameCommand command)
         {
             if (command == null || !Guid.TryParseExact(command.Id, "N", out _))
-                throw new ArgumentException("A command needs a stable request ID.", nameof(command));
-            if (_disposed || _suspended || IsSyncing || NeedsReview || _data.LocalAttempt == null ||
-                _data.LocalAttempt.CourseId != command.CourseId ||
-                _data.LocalAttempt.Id != command.AttemptId || string.IsNullOrEmpty(_data.LocalPermitId))
-                return Result(command.Id, CommandStatus.Rejected, "This offline round is not active.");
-            int slot = _data.LocalSlot;
-            if (_data.Pending.Count >= 32 || slot >= EconomyLimits.OfflineClaims)
-                return Result(command.Id, CommandStatus.Rejected, "Sync pending results before continuing.");
-            var pending = PlayerSave.Copy(command);
-            pending.Kind = CommandKind.OfflineWin;
-            pending.AttemptId = _data.LocalPermitId;
-            pending.OfflineSlot = slot;
-            pending.RulesVersion = _data.LocalAttempt.RulesVersion;
-            var next = _data.Clone();
-            next.Pending.Add(pending);
-            next.LocalAttempt = null;
-            next.LocalPermitId = null;
-            next.LocalSlot = 0;
-            Commit(next);
-            ProgressChanged?.Invoke();
-            StatusChanged?.Invoke();
-            return Result(command.Id, CommandStatus.Pending, "Saved offline. Rewards are confirmed after syncing.");
+                throw new ArgumentException("A result requires a stable ID.", nameof(command));
+            command = PlayerSave.Copy(command);
+            await _gate.WaitAsync();
+            try
+            {
+                var attempt = _data.LocalAttempt;
+                if (attempt == null || _data.UnavailableOfflineRound || attempt.CourseId != command.CourseId || attempt.Id != command.AttemptId ||
+                    _data.Pending.Exists(pending => pending.Id == command.Id))
+                    return Result(command.Id, CommandStatus.Rejected, "This offline round is not active.");
+                command.Kind = CommandKind.OfflineWin;
+                command.AttemptId = _data.LocalPermitId;
+                command.OfflineSlot = _data.LocalSlot;
+                command.RulesVersion = attempt.RulesVersion;
+                bool send = IsOnline && PendingCount == 0 && !NeedsReview;
+                ExecuteBatchRequest request = null;
+                await CommitAsync(next =>
+                {
+                    next.Pending.Add(command);
+                    next.EndOfflineRound();
+                    if (send) request = next.PrepareBatch();
+                });
+                ProgressChanged?.Invoke();
+                if (send) return await SendQueuedAsync(command.Id, request);
+                return Result(command.Id, CommandStatus.Pending, "Saved offline. Rewards are confirmed after syncing.");
+            }
+            finally { ReleaseGate(); }
         }
 
-        private static int NextOfflineSlot(PlayerSave data)
+        public async Task<CommandResult> AbandonOfflineAsync()
         {
-            int slot = data.Offline?.NextSlot ?? 0;
-            foreach (var command in data.Pending)
-                if (command.Kind == CommandKind.OfflineWin && command.AttemptId == data.Offline?.Id)
-                    slot = Math.Max(slot, command.OfflineSlot + 1);
-            return slot;
+            await _gate.WaitAsync();
+            try
+            {
+                if (!HasOfflineAttempt) return Result(null, CommandStatus.Rejected, "There is no offline round.");
+                var attempt = _data.LocalAttempt;
+                await EndLocalAttemptAsync(attempt);
+                await RefreshAfterSettlementAsync();
+                return Result(attempt.Id, CommandStatus.Applied);
+            }
+            finally { ReleaseGate(); }
         }
 
-        public CommandResult AbandonOffline()
+        private async Task EndLocalAttemptAsync(AttemptData attempt)
         {
-            string id = Guid.NewGuid().ToString("N");
-            if (_disposed || _suspended || IsSyncing)
-                return Result(id, CommandStatus.Rejected, "Wait for account synchronization before abandoning this round.");
-            if (_data.LocalAttempt == null)
-                return Result(id, CommandStatus.Rejected, "There is no active offline round.");
-            var next = _data.Clone();
-            next.LocalAttempt = null;
-            next.LocalPermitId = null;
-            next.LocalSlot = 0;
-            Commit(next);
+            await CommitAsync(next => next.EndOfflineRound(), prune: true);
+            OfflineRoundChanged?.Invoke(attempt, CommandKind.Abandon);
             ProgressChanged?.Invoke();
-            StatusChanged?.Invoke();
-            return Result(id, CommandStatus.Applied);
         }
 
-        public void DiscardPending()
+        public async Task DiscardPendingAsync()
         {
-            if (_disposed || _suspended || IsSyncing || !NeedsReview) return;
-            // Available only after a definitive server rejection; uncertain requests remain durable.
-            var next = _data.Clone();
-            next.Pending.Clear();
-            next.InFlight = null;
-            next.Conflict = null;
-            next.LocalAttempt = null;
-            next.LocalPermitId = null;
-            next.LocalSlot = 0;
-            Commit(next);
-            ProgressChanged?.Invoke();
-            StatusChanged?.Invoke();
+            await _gate.WaitAsync();
+            try
+            {
+                if (_data.UnavailableOfflineRound)
+                {
+                    await EndLocalAttemptAsync(_data.LocalAttempt);
+                    return;
+                }
+                // Only the definitively rejected prefix is eligible. Newer claims remain queued.
+                if (!CanDiscardPending) return;
+                await CommitAsync(next => next.RemoveBatch());
+                ProgressChanged?.Invoke();
+            }
+            finally { ReleaseGate(); }
         }
     }
 }

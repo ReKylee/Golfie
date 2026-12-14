@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Golfie.Contracts;
 using LitMotion;
 using Sirenix.OdinInspector;
@@ -10,144 +11,100 @@ namespace Golfie.UI.Rewards
 {
 	public sealed class DailyRewardPopup : MonoBehaviour
 	{
-		private const int Columns = 3;
-		private const int VisibleRows = 3;
-		private const float Gap = 18f;
-		[SerializeField] [Required] private Popup popup;
-		[SerializeField] [Required] private TMP_Text summaryLabel;
-		[SerializeField] [Required] private RectTransform body;
-		[SerializeField] [Required] private DailyRewardTile tilePrefab;
+		[SerializeField, Required] private Popup popup;
+		[SerializeField, Required] private RectTransform panel;
+		[SerializeField, Required] private TMP_Text summaryLabel, nextLabel, swipeHint;
+		[SerializeField, Required] private ScrollRect scroll;
+		[SerializeField, Required] private GridLayoutGroup days;
+		[SerializeField, Required] private RectTransform finale;
+		[SerializeField, Required] private DailyRewardTile tilePrefab;
+		[SerializeField, Required] private CoinRewardEffect coinRewards;
+		private readonly List<DailyRewardTile> _tiles = new();
+		private DailyRewardTile _last;
 		private MotionHandle _entrance;
-		private float _rowHeight;
-		private int _rows;
-		private RewardDefinition[] _gifts = Array.Empty<RewardDefinition>();
-		private RectTransform _area;
-		private ScrollRect _scroll;
-		private DailyRewardTile[] _tiles;
+		private float _rowHeight, _panelPadding;
+		private int _rows, _visibleRows, _count;
 
 		private void OnDisable() => _entrance.TryCancel();
 
-		public void Initialize(RewardDefinition[] gifts)
+		private void Resize(int count)
 		{
-			if (gifts == null || gifts.Length == 0) return;
-			_gifts = gifts;
-			if (_tiles != null && _tiles.Length == gifts.Length)
+			if (_count == count) return;
+			if (!_last)
 			{
-				for (int i = 0; i < gifts.Length; i++)
-					_tiles[i].Bind(gifts[i], i + 1, i == gifts.Length - 1);
-				return;
+				_last = Instantiate(tilePrefab, finale, false);
+				nextLabel.gameObject.SetActive(true);
+				_rowHeight = days.cellSize.y + days.spacing.y;
+				_visibleRows = Mathf.Max(1, Mathf.FloorToInt(scroll.viewport.rect.height / _rowHeight));
+				_panelPadding = panel.rect.height - scroll.viewport.rect.height;
 			}
-			_entrance.TryCancel();
-			if (_area)
-			{
-				_area.gameObject.SetActive(false);
-				Destroy(_area.gameObject);
-			}
-			_scroll = null;
-			_tiles = new DailyRewardTile[gifts.Length];
-			// The final gift has a full-width row with embroidered laurels.
-			int regular = gifts.Length - 1;
-			_rows = (regular + Columns - 1) / Columns + 1;
-			Vector2 step = ((RectTransform)tilePrefab.transform).sizeDelta + Vector2.one * Gap;
-			_rowHeight = step.y;
-			float height = Math.Min(_rows, VisibleRows) * step.y;
-			// Leave room for the heading and summary around the grid.
-			((RectTransform)body.parent).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, 386f + height);
-			RectTransform grid = CreateGrid(height);
-			for (int i = 0; i < gifts.Length; i++)
-			{
-				bool final = i == regular;
-				int row = final ? _rows - 1 : i / Columns;
-				int rowLength = Math.Min(Columns, regular - row * Columns);
-				float x = final ? 0 : (i % Columns - (rowLength - 1) * 0.5f) * step.x;
-				DailyRewardTile tile = Instantiate(tilePrefab, grid, false);
-				RectTransform rect = (RectTransform)tile.transform;
-				rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1);
-				rect.anchoredPosition = new Vector2(x, -(row + 0.5f) * step.y);
-				if (final)
-					rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Columns * step.x - Gap);
-				tile.Bind(gifts[i], i + 1, final);
-				_tiles[i] = tile;
-			}
+
+			int regular = count - 1;
+			int columns = days.constraintCount;
+			_rows = (regular + columns - 1) / columns + 1;
+			float height = Math.Min(_rows, _visibleRows) * _rowHeight;
+			panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, _panelPadding + height);
+			scroll.viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+			scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, _rows * _rowHeight);
+			scroll.vertical = _rows > _visibleRows;
+			swipeHint.gameObject.SetActive(scroll.vertical);
+			if (scroll.vertical) swipeHint.text = $"Swipe to see all {count} days";
+			for (int i = regular; i < _count - 1; i++) _tiles[i].gameObject.SetActive(false);
+			while (_tiles.Count < regular) _tiles.Add(Instantiate(tilePrefab, days.transform, false));
+			_count = count;
 		}
 
-		private RectTransform CreateGrid(float height)
+		internal void Open(RewardDefinition[] gifts, int claimedDay, RewardDefinition earned)
 		{
-			RectTransform area = (RectTransform)new GameObject("Days", typeof(RectTransform)).transform;
-			_area = area;
-			area.SetParent(body, false);
-			area.anchorMin = new Vector2(0, 0.5f);
-			area.anchorMax = new Vector2(1, 0.5f);
-			area.anchoredPosition = new Vector2(0, 90f);
-			area.sizeDelta = new Vector2(80f, height);
-			if (_rows <= VisibleRows) return area;
-
-			RectTransform content = (RectTransform)new GameObject("Content", typeof(RectTransform)).transform;
-			content.SetParent(area, false);
-			content.anchorMin = Vector2.up;
-			content.anchorMax = Vector2.one;
-			content.pivot = new Vector2(0.5f, 1);
-			content.sizeDelta = new Vector2(0, _rows * _rowHeight);
-			area.gameObject.AddComponent<RectMask2D>();
-			area.gameObject.AddComponent<RaycastReceiver>();
-			_scroll = area.gameObject.AddComponent<ScrollRect>();
-			_scroll.viewport = area;
-			_scroll.content = content;
-			_scroll.horizontal = false;
-			_scroll.scrollSensitivity = 35f;
-			return content;
-		}
-
-		public void Open(int claimedDay)
-		{
-			if (_tiles == null || _tiles.Length == 0) return;
 			_entrance.TryCancel();
-			int count = _tiles.Length;
-			if (claimedDay < 1 || claimedDay > count)
-				claimedDay = 0;
-
-			summaryLabel.text = claimedDay == 0
-									? "Play daily to collect your gift"
-									: Summary(_gifts[claimedDay - 1], claimedDay == count && count > 1);
-			if (_scroll)
-				summaryLabel.text += $"\n<size=64%>Swipe to see all {count} days</size>";
+			// A shorter schedule may have replaced the one that granted this gift.
+			bool receiptOnly = claimedDay > gifts.Length;
+			int count = receiptOnly ? 1 : gifts.Length;
+			int claimedIndex = receiptOnly ? 0 : claimedDay - 1;
+			Resize(count);
+			summaryLabel.text = $"Collected  {Summary(earned)}";
+			nextLabel.text = claimedDay == count && count > 1 ? "Back to Day 1 tomorrow" : "Come back tomorrow";
 			popup.Open();
-			int topRow = 0;
-			if (_scroll)
-			{
-				int row = claimedDay == count ? _rows - 1 : (claimedDay - 1) / Columns;
-				topRow = Mathf.Clamp(row - 1, 0, _rows - VisibleRows);
-				_scroll.StopMovement();
-				_scroll.content.anchoredPosition = new Vector2(0, topRow * _rowHeight);
-			}
 
-			int first = topRow * Columns;
-			int end = topRow + VisibleRows >= _rows ? count : Math.Min(count - 1, (topRow + VisibleRows) * Columns);
+			int columns = days.constraintCount;
+			int row = claimedIndex == count - 1 ? _rows - 1 : claimedIndex / columns;
+			int topRow = Mathf.Clamp(row - _visibleRows / 2, 0, Math.Max(0, _rows - _visibleRows));
+			scroll.StopMovement();
+			scroll.content.anchoredPosition = Vector2.up * (topRow * _rowHeight);
+			int first = topRow == _rows - 1 ? count - 1 : topRow * columns;
+			int end = topRow + _visibleRows >= _rows ? count : (topRow + _visibleRows) * columns;
 			MotionSequenceBuilder entrance = LSequence.Create();
 			for (int i = 0; i < count; i++)
 			{
-				_tiles[i].ShowProgress(i + 1, claimedDay);
+				bool final = i == count - 1;
+				var tile = final ? _last : _tiles[i];
+				if (!tile.gameObject.activeSelf) tile.gameObject.SetActive(true);
+				int day = receiptOnly ? claimedDay : i + 1;
+				tile.Bind(i == claimedIndex ? earned : gifts[i], day, claimedDay, final);
 				if (i >= first && i < end)
-					_tiles[i].Animate(entrance, 0.12f + (i - first) * 0.05f, 0.35f + (end - first - 1) * 0.05f);
+					tile.Animate(entrance, 0.12f + (i - first) * 0.05f, 0.35f + (end - first - 1) * 0.05f);
 			}
-
-			_entrance = entrance.Run();
+			if (earned.Coins > 0)
+			{
+				// Read the icon position once its grid, panel and collection stamp have settled.
+				var tile = claimedIndex == count - 1 ? _last : _tiles[claimedIndex];
+				_entrance = entrance.Run(builder => builder.WithOnComplete(() => coinRewards.Play(earned.Coins, tile.Coin)));
+			}
+			else _entrance = entrance.Run();
 		}
 
-		private static string Summary(RewardDefinition gift, bool lastDay)
+		private static string Summary(RewardDefinition gift)
 		{
 			int coins = gift.Coins;
 			int diamonds = gift.Diamonds;
 			string coinLabel = coins == 1 ? "coin" : "coins";
 			string diamondLabel = diamonds == 1 ? "diamond" : "diamonds";
-			string amount = (coins, diamonds) switch
+			return (coins, diamonds) switch
 			{
 				(0, _) => $"+{diamonds} {diamondLabel}",
 				(_, 0) => $"+{coins} {coinLabel}",
 				_      => $"+{coins} {coinLabel}, +{diamonds} {diamondLabel}"
 			};
-			string next = lastDay ? "Back to Day 1 tomorrow" : "Come back tomorrow";
-			return $"Collected  {amount}\n<size=72%>{next}</size>";
 		}
 	}
 }

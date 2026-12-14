@@ -1,35 +1,48 @@
 {
-    "name":  "Golfie.PlayMode.Tests",
-    "rootNamespace":  "Golfie.Tests",
-    "references":  [
-                       "Golfie.Contracts",
-                       "Golfie.Save",
-                       "Golfie.Courses",
-                       "Golfie.Gameplay",
-                       "Golfie.Economy",
-                       "Golfie.Purchasing",
-                       "Golfie.Services",
-                       "Golfie.UI",
-                       "Golfie.Editor",
-                       "Unity.Addressables",
-                       "Unity.ResourceManager",
-                       "UnityEngine.UI",
-                       "Unity.TextMeshPro",
-                       "UnityEngine.TestRunner",
-                       "UnityEditor.TestRunner",
-                       "Unity.Services.Authentication",
-                       "Unity.Services.Core",
-                       "Unity.Services.Core.Environments",
-                       "Unity.Services.Core.Internal"
-                   ],
-    "overrideReferences":  true,
-    "precompiledReferences":  [
-                                  "nunit.framework.dll",
-                                  "Newtonsoft.Json.dll"
-                              ],
-    "autoReferenced":  false,
-    "defineConstraints":  [
-                              "UNITY_INCLUDE_TESTS",
-                              "UNITY_EDITOR"
-                          ]
+  "name": "Golfie.PlayMode.Tests",
+  "rootNamespace": "Golfie.Tests",
+  "references": [
+    "Golfie.Contracts",
+    "Golfie.Save",
+    "Golfie.Courses",
+    "Golfie.Gameplay",
+    "Golfie.Economy",
+    "Golfie.Purchasing",
+    "Golfie.Services",
+    "Golfie.UI",
+    "Golfie.Editor",
+    "LitMotion",
+    "Unity.Addressables",
+    "Unity.ResourceManager",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Unity.Services.Authentication",
+    "Unity.Services.CloudCode",
+    "Unity.Services.CloudSave",
+    "Unity.Services.Leaderboards",
+    "Unity.Services.Core",
+    "Unity.Services.Core.Environments",
+    "Unity.Services.Core.Internal",
+    "Golfie.Bootstrap",
+    "Golfie.Services.Content",
+    "Golfie.Services.Economy",
+    "Golfie.Services.Integrity",
+    "Golfie.Services.Analytics",
+    "Golfie.Services.Accounts",
+    "Golfie.Services.Settings",
+    "Golfie.Services.Advertisements",
+    "Golfie.Services.Leaderboards"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "UNITY_EDITOR"
+  ]
 }

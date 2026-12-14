@@ -12,7 +12,6 @@ namespace Golfie.UI.Tests
 {
     [Category("Integration")]
     [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
-    [PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public sealed class SettingsPrefabTests
     {
         [Test]
@@ -20,6 +19,9 @@ namespace Golfie.UI.Tests
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/UI/Prefabs/SettingsPopup.prefab");
             Assert.That(prefab, Is.Not.Null);
+            AssertRequiredReferences(prefab.GetComponentInChildren<SettingsPages>(true));
+            foreach (var fader in prefab.GetComponentsInChildren<VolumeSlider>(true))
+                AssertRequiredReferences(fader);
 
             var account = prefab.GetComponentInChildren<AccountSettings>(true);
             var privacy = prefab.GetComponentInChildren<PrivacySettings>(true);
@@ -47,6 +49,8 @@ namespace Golfie.UI.Tests
             var scorecard = prefab.GetComponent<Scorecard>();
             Assert.That(scorecard, Is.Not.Null);
             AssertRequiredReferences(scorecard);
+            AssertRequiredReferences(prefab.GetComponent<Popup>());
+            AssertRequiredReferences(prefab.GetComponentInChildren<RoundActions>(true));
         }
 
         private static void AssertRequiredReferences(Component component)

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/triggers.schema.json",
+  "Configs": [
+    {
+      "Name": "competitive-scores",
+      "EventType": "com.unity.services.cloud-save.key-saved.v1",
+      "Filter": "data['idType'] == 'player' && data['accessClass'] == 'protected' && data['valueIncluded'] && (data['key'] == 'xp' || data['key'] == 'stars' || data['key'] == 'stickers')",
+      "ActionUrn": "urn:ugs:cloud-code:GolfieEconomy/PublishScore",
+      "ActionType": "cloud-code"
+    }
+  ]
+}

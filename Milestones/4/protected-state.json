@@ -1,0 +1,64 @@
+{
+    "observedUtc":  "2026-12-07T17:23:32.2094310Z",
+    "projectId":  "e2a0973f-0e92-4ae4-b9a7-a3ddcad4a02f",
+    "environment":  "development",
+    "environmentId":  "65ce1106-f46b-4026-8b6e-aec73c73772a",
+    "playerId":  "qMvc8uF5ISv98Ko4VTPj9ns5zSGU",
+    "moduleSha256":  "A73D1B1AA7B03867C8DC2B7B3109DC518F7815127B3C4353383897C34C24006F",
+    "sourceCommit":  "9bee53dbcdf08d011e8332ec9e16e2ab0283c7c7",
+    "rulesVersion":  13,
+    "completionInput":  "Development-only manual Scorecard using the normal Cloud Code commands.",
+    "verificationSource":  "Independent protected Cloud Save read after the actual Android Win, Club upgrade and Lose sequence.",
+    "confirmedState":  {
+                           "revision":  12,
+                           "coins":  310,
+                           "xp":  240,
+                           "clubTier":  1,
+                           "stars":  3,
+                           "ball01Owned":  1,
+                           "attempt":  null,
+                           "permitVersion":  13,
+                           "nextSlot":  0
+                       },
+    "receipts":  [
+                     {
+                         "command":  "Win",
+                         "batchId":  "d7f6f557faf14a66813243679633a39f",
+                         "requestHash":  "urLI9n0qLQKD6PV_9Zedp-Bzz5BBt4LxTuqxEjPDVjc",
+                         "commandId":  "6db01744fed640e98ccca83c74c42910",
+                         "committedRevision":  9,
+                         "coinsDelta":  180,
+                         "xpEarned":  120,
+                         "stars":  3,
+                         "firstClear":  true,
+                         "assignmentId":  "80bf2c2f-0d33-4917-ab31-bbbb7d626df3",
+                         "configAssignmentHash":  "b220e8516ac96163ea89f7b380749a132f76ce12"
+                     },
+                     {
+                         "command":  "Upgrade",
+                         "batchId":  "3dc1a6732e2c4adca053c0e46b3e4209",
+                         "requestHash":  "oYgd_Xe5XQfo6qZYZN8bcFJloSd3WlEYLT_7f-czQbU",
+                         "commandId":  "e455a36011d2420898e571070a25fb9d",
+                         "committedRevision":  10,
+                         "coinsDelta":  -100,
+                         "xpEarned":  0,
+                         "stars":  0,
+                         "firstClear":  false,
+                         "assignmentId":  "4915fed3-a332-41ac-b75e-55adeaedeb54",
+                         "configAssignmentHash":  "b220e8516ac96163ea89f7b380749a132f76ce12"
+                     },
+                     {
+                         "command":  "Abandon",
+                         "batchId":  "bde9d099e4c8496ea2d76df844ac1980",
+                         "requestHash":  "J6glkJaBTrI7QiPVca2lZBoqAixqR955EQpvT4cx3-A",
+                         "commandId":  "0d787a30c00c4958989c796845bd589e",
+                         "committedRevision":  12,
+                         "coinsDelta":  0,
+                         "xpEarned":  0,
+                         "stars":  0,
+                         "firstClear":  false,
+                         "assignmentId":  "21ce04e2-8e17-4421-aa6d-cbda44a9ab6b",
+                         "configAssignmentHash":  "b220e8516ac96163ea89f7b380749a132f76ce12"
+                     }
+                 ]
+}

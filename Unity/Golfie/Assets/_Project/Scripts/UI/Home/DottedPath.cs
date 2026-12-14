@@ -1,103 +1,99 @@
 using System;
 using Sirenix.OdinInspector;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.U2D;
 using UnityEngine.UI;
 
 namespace Golfie.UI
 {
     /// <summary>
-    /// Draws evenly spaced dots along a smooth curve through the given points, as one mesh.
-    /// Each dot is a quad with uv 0-1, so a Golfie/UI/Surface ellipse material shapes and shades it.
+    /// Draws a trail of evenly spaced sprite dots between landmarks in one canvas mesh.
     /// </summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class DottedPath : MaskableGraphic
     {
-        private const int StepsPerSegment = 24;
-
-        [SerializeField, Required] private RectTransform[] points = Array.Empty<RectTransform>();
-        [SerializeField, MinValue(1f)] private float spacing = 34f;
-        [SerializeField, MinValue(1f)] private float dotSize = 14f;
-
-        private Vector2[] _local = Array.Empty<Vector2>();
-
-        protected override void OnPopulateMesh(VertexHelper vh)
+        [Serializable]
+        private struct Arc
         {
-            vh.Clear();
-            if (points.Length < 2 || !float.IsFinite(spacing) || spacing < 1f)
-                return;
+            [Required] public RectTransform End;
+            [Tooltip("Sweep in degrees. Positive bows left along the route, negative bows right. Zero is straight.")]
+            [Range(-180, 180)] public int Bend;
+        }
 
-            if (!ReadPoints())
-                return;
+        [SerializeField, Required] private RectTransform start;
+        [SerializeField] private Arc[] arcs = Array.Empty<Arc>();
+        [SerializeField, Required] private Sprite dotSprite;
+        [SerializeField, Min(1)] private int spacing = 30;
+        [Tooltip("Keep this much of each end clear for the landmark and its label.")]
+        [SerializeField, Min(0f)] private float clearance;
+        [SerializeField, Min(1f)] private float dotSize = 14f;
 
-            Vector2 previous = _local[0];
-            float untilNextDot = 0f;
-            float halfSize = dotSize * 0.5f;
+        public override Texture mainTexture => dotSprite ? dotSprite.texture : base.mainTexture;
+
+        protected override void OnPopulateMesh(VertexHelper mesh)
+        {
+            mesh.Clear();
+            if (!dotSprite || !start || spacing < 1) return;
+
+            // Request UVs first. Unity can rebuild the vertex buffer when it creates this channel.
+            var uv = dotSprite.GetVertexAttribute<Vector2>(VertexAttribute.TexCoord0);
+            var positions = dotSprite.GetVertexAttribute<Vector3>(VertexAttribute.Position);
+            var indices = dotSprite.GetIndices();
+            Vector2 size = dotSprite.rect.size;
+            Vector2 scale = new(dotSize / size.x, dotSize / size.y);
+            Vector2 pivot = (dotSprite.pivot - size * 0.5f) * scale;
+            scale *= dotSprite.pixelsPerUnit;
             Color32 tint = color;
-            for (int i = 0; i < _local.Length - 1; i++)
-            {
-                // Catmull-Rom coefficients are constant across the segment.
-                Vector2 start = _local[i], end = _local[i + 1];
-                Vector2 a = (end - _local[Mathf.Max(i - 1, 0)]) * 0.5f;
-                Vector2 b = (_local[Mathf.Min(i + 2, _local.Length - 1)] - start) * 0.5f;
-                Vector2 quadratic = 3f * (end - start) - 2f * a - b;
-                Vector2 cubic = 2f * (start - end) + a + b;
 
-                for (int step = 1; step <= StepsPerSegment; step++)
+            var toLocal = rectTransform.worldToLocalMatrix;
+            Vector2 from = toLocal.MultiplyPoint3x4(start.position);
+            foreach (var arc in arcs)
+            {
+                if (!arc.End) break;
+                Vector2 to = toLocal.MultiplyPoint3x4(arc.End.position);
+                DrawArc(from, to, arc.Bend);
+                from = to;
+            }
+
+            void DrawArc(Vector2 a, Vector2 b, int bend)
+            {
+                Vector2 chord = b - a;
+                float length = chord.magnitude;
+                if (length == 0f) return;
+
+                // Convert chord length to arc length, then centre a whole number of gaps.
+                float halfAngle = bend * (Mathf.Deg2Rad * 0.5f);
+                if (bend != 0) length *= halfAngle / Mathf.Sin(halfAngle);
+                int gaps = Mathf.FloorToInt((length - 2f * clearance) / spacing);
+                if (gaps < 0) return;
+                float inset = (length - gaps * spacing) * 0.5f;
+
+                if (bend == 0)
                 {
-                    float t = step / (float)StepsPerSegment;
-                    Vector2 current = start + t * (a + t * (quadratic + t * cubic));
-                    float length = Vector2.Distance(previous, current);
-                    if (length <= 0f)
-                        continue;
-                    for (; untilNextDot <= length; untilNextDot += spacing)
-                        AddDot(vh, Vector2.LerpUnclamped(previous, current, untilNextDot / length), halfSize, tint);
-                    untilNextDot -= length;
-                    previous = current;
+                    for (int i = 0; i <= gaps; i++)
+                        AddDot(a + chord * ((inset + i * spacing) / length));
+                    return;
                 }
-            }
-        }
 
-        private bool ReadPoints()
-        {
-            if (_local.Length != points.Length)
-                _local = new Vector2[points.Length];
-            Matrix4x4 toLocal = rectTransform.worldToLocalMatrix;
-            for (int i = 0; i < points.Length; i++)
+                // One rotation advances exactly one gap. No curve samples between dots.
+                Vector2 centre = (a + b - Vector2.Perpendicular(chord) / Mathf.Tan(halfAngle)) * 0.5f;
+                float degreesPerUnit = -bend / length;
+                var step = Quaternion.AngleAxis(spacing * degreesPerUnit, Vector3.forward);
+                Vector3 radius = Quaternion.AngleAxis(inset * degreesPerUnit, Vector3.forward) * (a - centre);
+                for (int i = 0; i <= gaps; i++, radius = step * radius)
+                    AddDot(centre + (Vector2)radius);
+            }
+
+            void AddDot(Vector2 centre)
             {
-                if (!points[i])
-                    return false;
-                _local[i] = toLocal.MultiplyPoint3x4(points[i].position);
-            }
-            return true;
-        }
-
-        private static void AddDot(VertexHelper vh, Vector2 centre, float h, Color32 c)
-        {
-            int first = vh.currentVertCount;
-            vh.AddVert(centre + new Vector2(-h, -h), c, new Vector4(0f, 0f));
-            vh.AddVert(centre + new Vector2(-h, h), c, new Vector4(0f, 1f));
-            vh.AddVert(centre + new Vector2(h, h), c, new Vector4(1f, 1f));
-            vh.AddVert(centre + new Vector2(h, -h), c, new Vector4(1f, 0f));
-            vh.AddTriangle(first, first + 1, first + 2);
-            vh.AddTriangle(first + 2, first + 3, first);
-        }
-
-#if UNITY_EDITOR
-        private void Update()
-        {
-            if (Application.isPlaying || points.Length != _local.Length)
-                return;
-
-            Matrix4x4 toLocal = rectTransform.worldToLocalMatrix;
-            for (int i = 0; i < points.Length; i++)
-            {
-                if (points[i] && (Vector2)toLocal.MultiplyPoint3x4(points[i].position) != _local[i])
-                {
-                    SetVerticesDirty();
-                    break;
-                }
+                // Reuse the packed sprite topology, including rotated UVs and tight outlines.
+                int first = mesh.currentVertCount;
+                for (int i = 0; i < positions.Length; i++)
+                    mesh.AddVert(centre + pivot + (Vector2)positions[i] * scale, tint, uv[i]);
+                for (int i = 0; i < indices.Length; i += 3)
+                    mesh.AddTriangle(first + indices[i], first + indices[i + 1], first + indices[i + 2]);
             }
         }
-#endif
     }
 }

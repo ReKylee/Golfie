@@ -64,9 +64,10 @@ Each level hides 1 to 3 stickers, and the number does not follow the level order
 
 == Building a level <level-asset>
 
-Each level is a prefab assembled from puzzle component prefabs. CourseCatalog holds its stable ID and content
-address; Remote Config owns the move limit, star thresholds and allowed sticker bits. Buttons and portals are linked
-to their targets in the Inspector. Before a course is approved for rewards, its authored layout must be checked for
+Each level is a prefab assembled from puzzle component prefabs. An area resource such as CoreCourses.rc owns its
+stable string ID, map order, move limit, star thresholds and allowed sticker bits. The map reads the selected area
+directly from the installed economy. Buttons and portals are linked
+to their targets in the Inspector. Before a course is approved for production rewards, its authored layout must be checked for
 broken links, illegal overlaps and unreachable stickers, and a recorded route must demonstrate three stars with
 the starting aim guide and no boosters. This gameplay validation remains to be implemented.
 

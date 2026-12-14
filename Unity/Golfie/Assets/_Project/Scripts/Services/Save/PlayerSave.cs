@@ -1,239 +1,265 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using Golfie.Contracts;
 
 namespace Golfie.Save
 {
     /// <summary>
-    /// Durable confirmed state and unconfirmed commands. Mutate a candidate, write it, then publish it.
+    /// A player checkpoint. Only a private candidate can be changed before the file is committed.
     /// </summary>
-    [Serializable]
     internal sealed partial class PlayerSave
     {
-        public string PlayerId { get; set; }
-        public string Environment { get; set; }
+        internal const string ChangedElsewhere = "Progress changed on another device. Review this request.";
         public SessionInfo Session { get; set; }
         public long Revision { get; set; }
-        public Dictionary<string, int> Values { get; set; } = new();
+        public Dictionary<string, int> Values { get; set; } = new(StringComparer.Ordinal);
         public AttemptData Attempt { get; set; }
         public OfflinePermit Offline { get; set; }
         public AttemptData LocalAttempt { get; set; }
-        // The round keeps its original permit and reserved slot if a refreshed server permit changes.
         public string LocalPermitId { get; set; }
         public int LocalSlot { get; set; }
         public List<GameCommand> Pending { get; set; } = new();
-        public ExecuteBatchRequest InFlight { get; set; }
+        public PendingBatch InFlight { get; set; }
+        public Dictionary<AdPlacement, string> AdTickets { get; set; }
+        public Dictionary<string, Checkout> Checkouts { get; set; }
         public string Conflict { get; set; }
+        public int IneligibleWins { get; set; }
 
-        internal PlayerSave Clone() => new()
+        internal bool UnavailableOfflineRound => LocalAttempt != null && Session?.Definition != null &&
+            LocalAttempt.RulesVersion != Session.Selection &&
+            Array.IndexOf(Session.RetainedSelections, LocalAttempt.RulesVersion) < 0;
+
+        // Commands and confirmations are immutable once accepted. Balances are copied only on a delta.
+        internal PlayerSave Candidate()
         {
-            PlayerId = PlayerId, Environment = Environment,
-            // Canonical definitions are immutable by ownership. Expose Copy(Session), never this reference.
-            Session = Session, Revision = Revision,
-            Values = new Dictionary<string, int>(Values, StringComparer.Ordinal),
-            Attempt = Copy(Attempt), Offline = Copy(Offline), LocalAttempt = Copy(LocalAttempt),
-            LocalPermitId = LocalPermitId, LocalSlot = LocalSlot,
-            Pending = Pending.Select(Copy).ToList(), InFlight = Copy(InFlight), Conflict = Conflict
-        };
+            var next = (PlayerSave)MemberwiseClone();
+            next.Pending = new List<GameCommand>(Pending);
+            return next;
+        }
 
-        internal void Validate()
+        internal void EndOfflineRound()
         {
-            if (string.IsNullOrWhiteSpace(PlayerId) || string.IsNullOrWhiteSpace(Environment) ||
-                Values == null || Pending == null || Revision < 0 || Pending.Count > 32 ||
-                Values.Keys.Any(string.IsNullOrEmpty))
-                throw new InvalidDataException("The local save has invalid state.");
-            if (Session == null && (Pending.Count > 0 || Attempt != null || Offline != null || LocalAttempt != null))
-                throw new InvalidDataException("Player progress requires its cached session.");
-            if (Session != null)
-            {
-                if (Session.Definition == null || Session.Definition.Version < 1 ||
-                    Session.RetainedDefinitions == null || Session.RetainedDefinitions.Any(value => value == null || value.Version < 1) ||
-                    string.IsNullOrEmpty(Session.ProfileKey) || !Session.ProfileKey.EndsWith("/" + PlayerId, StringComparison.Ordinal) ||
-                    Session.AccountId != RequestFingerprint.AccountId(Session.ProfileKey) || Session.Revision < 0)
-                    throw new InvalidDataException("The cached session has invalid identity or rules.");
-                ValidateDefinition(Session.Definition);
-                foreach (var definition in Session.RetainedDefinitions) ValidateDefinition(definition);
-            }
-            ValidateAttempt(Attempt);
-            ValidateAttempt(LocalAttempt);
-            if (LocalAttempt == null ? LocalPermitId != null || LocalSlot != 0 :
-                !ValidId(LocalPermitId) || LocalSlot < 0 || LocalSlot >= EconomyLimits.OfflineClaims)
-                throw new InvalidDataException("The offline round has invalid permit terms.");
-            if (Offline != null && (!ValidId(Offline.Id) || Offline.RulesVersion < 1 ||
-                Offline.Capacity < 1 || Offline.Capacity > EconomyLimits.OfflineClaims ||
-                Offline.NextSlot < 0 || Offline.NextSlot > Offline.Capacity))
-                throw new InvalidDataException("The cached offline permit is invalid.");
+            LocalAttempt = null;
+            LocalPermitId = null;
+            LocalSlot = 0;
+        }
 
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var command in Pending)
+        // The request ID is enough to correlate an order. Google keeps the token and
+        // Cloud Code keeps the nonce, grant amounts and authoritative purchase terms.
+        internal sealed class Checkout
+        {
+            public string RulesVersion { get; }
+            public long ExpiresAt { get; }
+
+            public Checkout(string rulesVersion, long expiresAt)
             {
-                if (command == null || !ValidId(command.Id) || command.RulesVersion < 1 ||
-                    !Enum.IsDefined(typeof(CommandKind), command.Kind) || !ids.Add(command.Id))
-                    throw new InvalidDataException("The pending command queue is invalid.");
-                if (command.Kind is CommandKind.Win or CommandKind.OfflineWin && !ValidId(command.AttemptId))
-                    throw new InvalidDataException("A pending result has no valid attempt.");
-            }
-            if (InFlight != null)
-            {
-                if (Session == null || !ValidId(InFlight.BatchId) || InFlight.ExpectedRevision < 0 ||
-                    InFlight.ExpectedRevision > Revision || !string.IsNullOrEmpty(InFlight.IntegrityToken))
-                    throw new InvalidDataException("The saved batch has invalid identity or revision.");
-                RequirePrefix(InFlight);
+                RulesVersion = rulesVersion;
+                ExpiresAt = expiresAt;
             }
         }
 
-        internal void Acknowledge(ExecuteBatchRequest request, BatchResult response)
+        internal void RetainCheckout(PreparePurchaseRequest request, long expiresAt)
         {
-            RequirePrefix(request);
-            if (response == null || response.BatchId != request.BatchId || response.Status != CommandStatus.Applied ||
-                response.Results == null || response.Results.Length != request.Commands.Length || response.Changes == null ||
-                request.ExpectedRevision == long.MaxValue || response.Revision != request.ExpectedRevision + 1)
-                throw new InvalidDataException("The batch did not confirm the saved request.");
-            for (int i = 0; i < request.Commands.Length; i++)
-                if (response.Results[i]?.Status != CommandStatus.Applied || response.Results[i].Id != request.Commands[i].Id)
-                    throw new InvalidDataException("Cloud Code did not confirm every saved command.");
-            if (response.Revision > Revision && response.Revision != Revision + 1)
-                throw new InvalidDataException("Refresh before applying a later revision.");
+            Checkouts = Checkouts == null ? new(StringComparer.Ordinal) : new(Checkouts, StringComparer.Ordinal);
+            Checkouts[request.RequestId] = new Checkout(request.ExpectedRulesVersion, expiresAt);
+        }
 
-            if (response.Revision > Revision)
+        internal List<string> AbandonedCheckouts(long now, ISet<string> openOrders)
+        {
+            List<string> expired = null;
+            foreach (var pair in Checkouts)
+                if (pair.Value.ExpiresAt <= now && !openOrders.Contains(pair.Key))
+                    (expired ??= new List<string>()).Add(pair.Key);
+            return expired;
+        }
+
+        internal void ReleaseCheckouts(IEnumerable<string> requests)
+        {
+            Checkouts = new Dictionary<string, Checkout>(Checkouts, StringComparer.Ordinal);
+            foreach (string id in requests) Checkouts.Remove(id);
+            if (Checkouts.Count == 0) Checkouts = null;
+        }
+
+        // InFlight identifies a frozen prefix. Later offline wins never change an uncertain request.
+        internal sealed class PendingBatch
+        {
+            public string Id { get; }
+            public long Revision { get; }
+            public int Count { get; }
+            public string Fingerprint { get; }
+
+            public PendingBatch(string id, long revision, int count, string fingerprint)
             {
-                foreach (var pair in response.Changes) Values[pair.Key] = pair.Value;
-                Revision = response.Revision;
-                Attempt = Copy(response.Attempt);
-                Offline = Copy(response.Offline);
+                Id = id;
+                Revision = revision;
+                Count = count;
+                Fingerprint = fingerprint;
             }
-            Pending.RemoveRange(0, request.Commands.Length);
+        }
+
+        internal ExecuteBatchRequest PrepareBatch()
+        {
+            if (InFlight != null || Pending.Count == 0)
+                throw new InvalidOperationException("A new batch requires unsent commands.");
+
+            var first = Pending[0];
+            int count = 1;
+            if (first.Kind == CommandKind.OfflineWin)
+            {
+                while (count < Pending.Count && count < EconomyLimits.BatchCommands &&
+                    Pending[count].Kind == CommandKind.OfflineWin &&
+                    Pending[count].AttemptId == first.AttemptId &&
+                    Pending[count].RulesVersion == first.RulesVersion)
+                    count++;
+            }
+
+            string id = Guid.NewGuid().ToString("N");
+            var request = Request(id, Revision, count);
+            string hash = RequestFingerprint.Batch(Session.ProfileKey, request);
+            InFlight = new PendingBatch(id, Revision, count, hash);
+            return request;
+        }
+
+        private ExecuteBatchRequest Request(string id, long revision, int count)
+        {
+            var commands = new GameCommand[count];
+            Pending.CopyTo(0, commands, 0, count);
+            return new ExecuteBatchRequest { BatchId = id, ExpectedRevision = revision, Commands = commands };
+        }
+
+        internal ExecuteBatchRequest Request() => Request(InFlight.Id, InFlight.Revision, InFlight.Count);
+
+        internal void RemoveBatch()
+        {
+            Pending.RemoveRange(0, InFlight.Count);
             InFlight = null;
             Conflict = null;
         }
 
-        internal void RemoveAcknowledged(ExecuteBatchRequest request)
+        private bool CanRebase()
         {
-            RequirePrefix(request);
-            Pending.RemoveRange(0, request.Commands.Length);
-        }
-
-        internal bool CanRebaseResults(ExecuteBatchRequest request)
-        {
-            RequirePrefix(request);
-            foreach (var command in request.Commands)
+            for (int i = 0; i < InFlight.Count; i++)
             {
+                var command = Pending[i];
                 if (command.Kind == CommandKind.Win)
                 {
                     if (Attempt?.Id != command.AttemptId || Attempt.RulesVersion != command.RulesVersion) return false;
                 }
                 else if (command.Kind == CommandKind.OfflineWin)
                 {
-                    if (Offline?.Id != command.AttemptId || Offline.RulesVersion != command.RulesVersion ||
-                        command.OfflineSlot < Offline.NextSlot || command.OfflineSlot >= Offline.Capacity) return false;
+                    // Only unconsumed slots may move to a new revision. Cloud Code then settles
+                    // each course against its own terms, even when a sibling course changed.
+                    if (Attempt != null || Offline == null || Offline.Id != command.AttemptId ||
+                        Offline.ExpiresAt <= Session.ServerUnixTime ||
+                        command.OfflineSlot != Offline.NextSlot + i || command.OfflineSlot >= Offline.Capacity)
+                        return false;
                 }
                 else return false;
             }
             return true;
         }
 
-        private void RequirePrefix(ExecuteBatchRequest request)
+        internal void Acknowledge(BatchResult result)
         {
-            if (InFlight?.Commands == null || request?.Commands == null || request.Commands.Length < 1 ||
-                request.Commands.Length > EconomyLimits.BatchCommands || Pending.Count < request.Commands.Length)
-                throw new InvalidDataException("The saved command queue is incomplete.");
-            if (InFlight.BatchId != request.BatchId || InFlight.ExpectedRevision != request.ExpectedRevision ||
-                InFlight.Commands.Length != request.Commands.Length)
-                throw new InvalidDataException("Another batch is awaiting confirmation.");
-            for (int i = 0; i < request.Commands.Length; i++)
+            if (InFlight == null || result?.BatchId != InFlight.Id || result.Status != CommandStatus.Applied ||
+                result.Revision != checked(InFlight.Revision + 1) || result.Results?.Length != InFlight.Count)
+                throw new InvalidDataException("The receipt does not match this batch.");
+            int rejected = 0;
+            for (int i = 0; i < InFlight.Count; i++)
             {
-                if (!SameCommand(Pending[i], request.Commands[i]))
-                    throw new InvalidDataException("The saved batch does not match the pending command queue.");
-                if (!SameCommand(InFlight.Commands[i], request.Commands[i]))
-                    throw new InvalidDataException("Another batch is awaiting confirmation.");
+                var receipt = result.Results[i];
+                if (receipt?.Id != Pending[i].Id) throw new InvalidDataException("An expected receipt is missing.");
+                if (receipt.Status == CommandStatus.Applied) continue;
+                if (Pending[i].Kind != CommandKind.OfflineWin || receipt.Status != CommandStatus.Rejected)
+                    throw new InvalidDataException("A command has no final result.");
+                rejected++;
             }
+
+            // A replay can arrive after a later wallet snapshot. Consume it without reversing newer progress.
+            if (result.Revision > Revision)
+            {
+                ValidateRound(result.Attempt, result.Offline);
+                ApplyChanges(result.Revision, result.Changes);
+                Attempt = Copy(result.Attempt);
+                // Receipts omit unchanged permits. Only a full session can remove one.
+                if (result.Offline != null) Offline = Copy(result.Offline);
+            }
+            RemoveBatch();
+            IneligibleWins += rejected;
         }
 
-        private static bool SameCommand(GameCommand left, GameCommand right) => left != null && right != null &&
-            left.Id == right.Id && left.Kind == right.Kind && left.RulesVersion == right.RulesVersion &&
-            left.AttemptId == right.AttemptId && left.CourseId == right.CourseId &&
-            left.RemainingMoves == right.RemainingMoves && left.CoinPickups == right.CoinPickups &&
-            left.StickerBits == right.StickerBits && left.Tier == right.Tier && left.AbilityId == right.AbilityId &&
-            left.CatalogListingId == right.CatalogListingId && left.USku == right.USku && left.OfflineSlot == right.OfflineSlot;
+        internal bool RequiresPurchaseRefresh(PurchaseResult grant) => grant.Revision > Revision &&
+            (grant.Status != PurchaseStatus.Granted || grant.Revision != Revision + 1 || grant.Changes is not { Count: > 0 });
+
+        internal void ApplyChanges(long revision, Dictionary<string, int> balances)
+        {
+            if (revision != checked(Revision + 1) || balances == null)
+                throw new InvalidDataException("The wallet requires a fresh snapshot.");
+            if (balances.Count > 0)
+            {
+                Values = new Dictionary<string, int>(Values, StringComparer.Ordinal);
+                foreach (var pair in balances) Values[pair.Key] = pair.Value;
+            }
+            Revision = revision;
+        }
+
+        internal void AcceptSession(SessionInfo session, bool allowRebase = true)
+        {
+            if (session.Progress != null)
+            {
+                ValidateRound(session.Attempt, session.Offline);
+                Values = session.Progress;
+                Revision = session.RevisionAtOpen;
+                Attempt = session.Attempt;
+                Offline = session.Offline;
+            }
+            var receipt = session.ConfirmedBatch;
+            // Consume the transport fields. The checkpoint stores each value exactly once.
+            session.Progress = null;
+            session.Attempt = null;
+            session.Offline = null;
+            session.ConfirmedBatch = null;
+            session.Gift = null;
+            if (session.AdReceipts != null)
+            {
+                // Retire paid and expired tickets in the same checkpoint as the confirmed balance.
+                var remaining = new Dictionary<AdPlacement, string>(AdTickets);
+                foreach (var ad in session.AdReceipts)
+                    if (!remaining.Remove(ad.Key) || ad.Value.Revision > Revision)
+                        throw new InvalidDataException("The ad receipt does not match this checkpoint.");
+                AdTickets = remaining.Count == 0 ? null : remaining;
+                session.AdReceipts = null;
+            }
+            Session = session;
+
+            if (receipt != null) Acknowledge(receipt.Result);
+            else if (session.ClaimRejected)
+            {
+                session.ClaimRejected = false;
+                Conflict = "These offline results could not be confirmed. Review them before continuing.";
+            }
+            else if (InFlight != null && InFlight.Revision < Revision && Conflict == null)
+            {
+                // The protected history has no receipt and this revision can no longer commit.
+                // Only an unconsumed attempt or permit slot can be retried on the newer revision.
+                if (allowRebase && CanRebase()) InFlight = null;
+                else Conflict = ChangedElsewhere;
+            }
+            if (InFlight == null && Pending.Count > 0) PrepareBatch();
+        }
 
         private static bool ValidId(string value) => Guid.TryParseExact(value, "N", out _);
 
-        private static void ValidateAttempt(AttemptData value)
+        private static void ValidateRound(AttemptData attempt, OfflinePermit permit)
         {
-            if (value != null && (!ValidId(value.Id) || value.RulesVersion < 1 || value.CourseId < 1 ||
-                value.AbilityUses == null || value.AbilityUses.Any(pair => string.IsNullOrEmpty(pair.Key) || pair.Value < 0)))
-                throw new InvalidDataException("The cached attempt is invalid.");
-        }
-
-        internal void RetainLocalDefinitions(SessionInfo incoming)
-        {
-            if (incoming?.Definition == null || incoming.RetainedDefinitions == null)
-                throw new InvalidDataException("The refreshed session has incomplete rules.");
-            ValidateDefinition(incoming.Definition);
-            var retained = new List<EconomyDefinition>();
-            var included = new HashSet<int> { incoming.Definition.Version };
-            foreach (var definition in incoming.RetainedDefinitions)
-            {
-                ValidateDefinition(definition);
-                if (included.Add(definition.Version)) retained.Add(definition);
-            }
-
-            if (Session != null)
-            {
-                var needed = new HashSet<int>();
-                if (LocalAttempt != null) needed.Add(LocalAttempt.RulesVersion);
-                // InFlight is an exact prefix of Pending, so its uncertain claims are covered here.
-                foreach (var command in Pending)
-                    if (command.Kind is CommandKind.Win or CommandKind.OfflineWin) needed.Add(command.RulesVersion);
-                Keep(Session.Definition);
-                foreach (var definition in Session.RetainedDefinitions) Keep(definition);
-
-                void Keep(EconomyDefinition definition)
-                {
-                    // These canonical definitions were validated when first adopted or read from disk.
-                    if (needed.Contains(definition.Version) && included.Add(definition.Version)) retained.Add(definition);
-                }
-            }
-            incoming.RetainedDefinitions = retained.ToArray();
-        }
-
-        // Run at cache read and session adoption, never for each balance or queue write.
-        internal static void ValidateDefinitions(SessionInfo session)
-        {
-            if (session == null) return;
-            if (session.RetainedDefinitions == null)
-                throw new InvalidDataException("The cached retained definitions are incomplete.");
-            try
-            {
-                ValidateDefinition(session.Definition);
-                _ = new EconomyIndex(session.Definition);
-                foreach (var definition in session.RetainedDefinitions)
-                {
-                    ValidateDefinition(definition);
-                    _ = new EconomyIndex(definition);
-                }
-            }
-            catch (ArgumentException error)
-            {
-                throw new InvalidDataException("The saved economy definition is invalid.", error);
-            }
-        }
-
-        private static void ValidateDefinition(EconomyDefinition value)
-        {
-            if (value == null || value.Courses == null || value.Courses.Any(course => course == null) ||
-                value.Wins?.CoinsByStars == null || value.DailyGifts == null ||
-                value.Abilities == null || value.Abilities.Any(ability => ability == null) || value.Continue?.DiamondPrices == null ||
-                value.Progression?.Ranks == null || value.Club?.Tiers == null ||
-                value.Catalogs == null || value.Catalogs.Any(catalog => catalog?.Window == null ||
-                    catalog.Items == null || catalog.Items.Any(item => item?.Grants == null) ||
-                    catalog.Offers == null || catalog.Offers.Any(offer => offer?.Window == null)))
-                throw new InvalidDataException("The cached definition is incomplete.");
-            if (value.Manifest is { } manifest && (manifest.Version != value.Version ||
-                manifest.Abilities == null || manifest.Courses == null || manifest.Catalogs == null))
-                throw new InvalidDataException("The cached configuration manifest is incomplete.");
+            if (attempt != null && (!ValidId(attempt.Id) || !EconomyDefinition.ValidId(attempt.CourseId) ||
+                attempt.AbilityUses == null || !EconomyResources.Valid(attempt.RulesVersion)))
+                throw new InvalidDataException("The attempt is incomplete.");
+            if (permit != null && (!ValidId(permit.Id) || string.IsNullOrEmpty(permit.RulesVersion) ||
+                permit.EligibleCourses == null || permit.Capacity < 1 || permit.Capacity > EconomyLimits.OfflineClaims ||
+                permit.NextSlot < 0 || permit.NextSlot > permit.Capacity))
+                throw new InvalidDataException("The offline permit is incomplete.");
         }
     }
 }

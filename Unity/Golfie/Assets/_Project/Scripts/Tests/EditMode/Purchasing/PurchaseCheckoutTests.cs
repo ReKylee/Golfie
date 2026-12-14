@@ -18,13 +18,14 @@ namespace Golfie.Economy.Tests
             _request = new PreparePurchaseRequest
             {
                 RequestId = Guid.NewGuid().ToString("N"),
-                ExpectedRulesVersion = 1,
+                ExpectedRulesVersion = "golfie_shop_core_shop_v4",
                 CatalogListingId = "coin_bundle_small",
                 USku = "com.theclub.golfie.coin.bundle.small"
             };
             _checkout = new PurchaseCheckout
             {
-                Id = _request.RequestId,
+                Status = CheckoutStatus.Authorized,
+                Id = _request.RequestId + Guid.NewGuid().ToString("N"),
                 ExpiresAt = Now + 300,
                 AccountId = "current-player-hash",
                 CatalogListingId = _request.CatalogListingId,
@@ -32,16 +33,15 @@ namespace Golfie.Economy.Tests
             };
         }
 
-        [Test]
-        public void CheckoutRequiresBothIdentifiersAndTheCurrentAccount()
+        [TestCase("current-player-hash", "coin_bundle_small", "com.theclub.golfie.coin.bundle.small", true)]
+        [TestCase("other-player-hash", "coin_bundle_small", "com.theclub.golfie.coin.bundle.small", false)]
+        [TestCase("current-player-hash", "coin_bundle_small_sale", "com.theclub.golfie.coin.bundle.small", false)]
+        [TestCase("current-player-hash", "coin_bundle_small", "com.theclub.golfie.coin.bundle.medium", false)]
+        public void CheckoutRequiresBothIdentifiersAndTheCurrentAccount(string account, string listing, string sku, bool valid)
         {
-            Assert.That(UnityIapService.ValidCheckout(_checkout, _request, "current-player-hash", Now), Is.True);
-            Assert.That(UnityIapService.ValidCheckout(_checkout, _request, "other-player-hash", Now), Is.False);
-            _checkout.CatalogListingId = "coin_bundle_small_sale";
-            Assert.That(UnityIapService.ValidCheckout(_checkout, _request, "current-player-hash", Now), Is.False);
-            _checkout.CatalogListingId = _request.CatalogListingId;
-            _checkout.USku = "com.theclub.golfie.coin.bundle.medium";
-            Assert.That(UnityIapService.ValidCheckout(_checkout, _request, "current-player-hash", Now), Is.False);
+            _checkout.CatalogListingId = listing;
+            _checkout.USku = sku;
+            Assert.That(UnityIapService.ValidCheckout(_checkout, _request, account, Now), Is.EqualTo(valid));
         }
 
         [TestCase(null)]
@@ -57,7 +57,7 @@ namespace Golfie.Economy.Tests
         [Test]
         public void AnEarlierAuthorizationCannotStartTheCurrentStoreFlow()
         {
-            _checkout.Id = Guid.NewGuid().ToString("N");
+            _checkout.Id = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
             Assert.That(UnityIapService.ValidCheckout(_checkout, _request, "current-player-hash", Now), Is.False);
         }
 
@@ -73,14 +73,6 @@ namespace Golfie.Economy.Tests
         public void CheckoutRequiresAKnownServerClock()
         {
             Assert.That(UnityIapService.ValidCheckout(_checkout, _request, "current-player-hash", 0), Is.False);
-        }
-
-        [Test]
-        public void EditorCannotSubstituteAnIntegrityProof()
-        {
-            var integrity = new PlayIntegrity(1234);
-            Assert.Throws<PlatformNotSupportedException>(() => integrity.RequestAsync(new string('a', 43)));
-            Assert.Throws<InvalidOperationException>(() => new PlayIntegrity(0).RequestAsync(new string('a', 43)));
         }
     }
 }

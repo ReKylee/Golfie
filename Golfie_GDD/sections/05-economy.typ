@@ -2,7 +2,9 @@
 
 = Economy <economy>
 
-The projections use the team's #economy-sheet and the default daily gifts (@daily-gift). Each win counts as one session, including replays.
+The #economy-sheet models the default rewards and spending per win, including replays. Each win counts as one session.
+Compare confirmed payouts with the sheet using the win reward version assigned to the round. A shop discount
+changes spending without changing the Coins earned on a win (@catalog).
 
 == Currencies
 
@@ -13,7 +15,8 @@ The projections use the team's #economy-sheet and the default daily gifts (@dail
   [Diamonds #gem (hard)], [Album pages, day #gift-days of the daily gift, rewarded ads, purchases], [Skins, Continues],
 )
 
-Players cannot exchange one currency for the other. The session estimates exclude purchases.
+A player can spend only confirmed currency while online. An accepted offline win pays the applicable normal rewards
+(@save). Practice pays nothing. Coins and Diamonds cannot be exchanged. The estimates exclude purchases.
 
 == Coins per session
 

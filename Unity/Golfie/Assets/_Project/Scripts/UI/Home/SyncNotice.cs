@@ -1,104 +1,125 @@
 using System;
 using Golfie.Save;
 using Golfie.Services;
+using Sirenix.OdinInspector;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Golfie.UI
 {
-    internal sealed class SyncNotice
+    /// <summary>
+    /// Offers recovery on the map even when an unfinished round's course is no longer available.
+    /// </summary>
+    public sealed class SyncNotice : MonoBehaviour
     {
-        private readonly ISaveService _save;
-        private readonly Image _panel;
-        private readonly TMP_Text _message, _left, _right;
-        private readonly Button _retry, _review;
-        private string _reviewedConflict;
+        [SerializeField, Required] private GameObject panel;
+        [SerializeField, Required] private TMP_Text message;
+        [SerializeField, Required] private Button review;
+        [SerializeField, Required] private TMP_Text reviewLabel;
+        [SerializeField, Required] private Button retry;
+        [SerializeField, Required] private TMP_Text retryLabel;
+
+        [Header("Messages")]
+        [SerializeField, Required] private string restorePrompt;
+        [SerializeField, Required] private string discardPrompt;
+        [SerializeField, Required] private string roundPrompt;
+        [SerializeField, Required] private string abandonPrompt;
+        [SerializeField, Required] private string keepCaption;
+        [SerializeField, Required] private string discardCaption;
+
+        private ISaveService _save;
+        private IAccountService _account;
+        private string _reviewCaption, _retryCaption;
+        private (string Conflict, string Round) _reviewed;
         private bool _busy;
 
-        public SyncNotice(RectTransform parent, TMP_FontAsset font, ISaveService save)
+        private void Awake()
         {
-            _save = save;
-            _panel = new GameObject("Account sync", typeof(Image)).GetComponent<Image>();
-            var rect = _panel.rectTransform;
-            rect.SetParent(parent, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.right;
-            rect.pivot = new Vector2(0.5f, 1);
-            rect.sizeDelta = new Vector2(-60, 128);
-            _panel.color = new Color32(24, 44, 59, 255);
-
-            TMP_Text Label(Transform container, string name)
-            {
-                var text = new GameObject(name, typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-                text.rectTransform.SetParent(container, false);
-                text.rectTransform.anchorMin = Vector2.zero;
-                text.rectTransform.anchorMax = Vector2.one;
-                text.rectTransform.sizeDelta = new Vector2(-16, -8);
-                text.font = font;
-                text.alignment = TextAlignmentOptions.Center;
-                text.enableAutoSizing = true;
-                text.fontSizeMin = 22;
-                text.fontSizeMax = 34;
-                text.raycastTarget = false;
-                return text;
-            }
-
-            Button ActionButton(string name, float x, out TMP_Text label)
-            {
-                var image = new GameObject(name, typeof(Image), typeof(Button)).GetComponent<Image>();
-                image.rectTransform.SetParent(rect, false);
-                image.rectTransform.anchorMin = new Vector2(x, 0);
-                image.rectTransform.anchorMax = new Vector2(x + 0.2f, 1);
-                image.rectTransform.sizeDelta = new Vector2(-12, -16);
-                image.color = new Color32(30, 98, 111, 255);
-                label = Label(image.transform, "Label");
-                return image.GetComponent<Button>();
-            }
-
-            _message = Label(rect, "Status");
-            _review = ActionButton("Review", 0.6f, out _left);
-            _retry = ActionButton("Retry", 0.8f, out _right);
-            _review.onClick.AddListener(Review);
-            _retry.onClick.AddListener(Retry);
+            _reviewCaption = reviewLabel.text;
+            _retryCaption = retryLabel.text;
         }
 
-        private string Conflict => _save.NeedsReview ? _save.SyncMessage : null;
-
-        public void Refresh()
+        private void OnEnable()
         {
-            if (!_panel) return;
-            if (_reviewedConflict != Conflict) _reviewedConflict = null;
-            bool confirm = _reviewedConflict != null;
-            string message = _save.SyncMessage;
-            _panel.gameObject.SetActive(!string.IsNullOrEmpty(message));
-            _message.rectTransform.anchorMax = new Vector2(_save.NeedsReview ? 0.6f : 0.8f, 1);
-            _message.text = confirm ? "Discard all pending results? Your confirmed balance stays." : message;
-            _review.gameObject.SetActive(_save.NeedsReview);
-            _review.interactable = _retry.interactable = !_busy && !_save.IsSyncing;
-            _left.text = confirm ? "Keep" : "Review";
-            _right.text = confirm ? "Discard" : "Retry";
-        }
-
-        private void Review()
-        {
-            _reviewedConflict = _reviewedConflict == null ? Conflict : null;
+            _save = ServiceProvider.Save;
+            _account = ServiceProvider.Account;
+            if (_account != null) _account.IdentityChanged += Refresh;
+            _save.StatusChanged += Refresh;
             Refresh();
         }
 
-        private async void Retry()
+        private void OnDisable()
         {
-            if (_busy || _save.IsSyncing) return;
+            _save.StatusChanged -= Refresh;
+            if (_account != null) _account.IdentityChanged -= Refresh;
+            _reviewed = default;
+        }
+
+        private (string Conflict, string Round) ReviewTarget(out string status)
+        {
+            if (_account?.RequiresSignIn == true)
+            {
+                status = restorePrompt;
+                return default;
+            }
+
+            status = _save.SyncMessage;
+            if (_save.CanDiscardPending) return (status, null);
+            if (_save.NeedsReview || _save.PendingCount != 0 || (!_save.IsOnline && !_save.HasOfflineAttempt) ||
+                _save.ActiveAttempt is not { } attempt) return default;
+
+            if (string.IsNullOrEmpty(status)) status = roundPrompt;
+            return (null, attempt.Id);
+        }
+
+        private void Refresh() => Show(false);
+        public void Review() => Show(true);
+
+        private void Show(bool toggleReview)
+        {
+            if (_account?.LocalOnly == true)
+            {
+                panel.SetActive(false);
+                return;
+            }
+            var target = ReviewTarget(out string status);
+            if (_reviewed != target) _reviewed = default;
+            if (toggleReview) _reviewed = _reviewed == default ? target : default;
+            bool confirm = _reviewed != default;
+            panel.SetActive(!string.IsNullOrEmpty(status));
+            message.text = !confirm ? status : target.Round != null ? abandonPrompt : discardPrompt;
+            review.gameObject.SetActive(target != default);
+            retry.gameObject.SetActive(_account?.RequiresSignIn != true && (confirm || target.Round == null || !_save.IsOnline));
+            review.interactable = retry.interactable = !_busy && !_save.IsSyncing;
+            reviewLabel.text = confirm ? keepCaption : _reviewCaption;
+            retryLabel.text = confirm ? discardCaption : _retryCaption;
+        }
+
+        public async void Retry()
+        {
+            if (_busy || _save.IsSyncing || !ReferenceEquals(_save, ServiceProvider.Save)) return;
             _busy = true;
             try
             {
-                if (_reviewedConflict != null && _reviewedConflict == Conflict) _save.DiscardPending();
-                _reviewedConflict = null;
+                var confirmed = _reviewed;
+                // Another device can replace an attempt while the confirmation is open.
                 Refresh();
-                if (ServiceProvider.Account != null && !await ServiceProvider.Account.ConnectAsync()) return;
-                if (!ReferenceEquals(_save, ServiceProvider.Save)) return;
-                await _save.OpenSessionAsync();
-                await _save.FlushAsync();
+                if (_reviewed != confirmed) return;
+                _reviewed = default;
+                if (confirmed.Round != null)
+                {
+                    await ServiceProvider.Economy.AbandonAsync();
+                    return;
+                }
+
+                bool retryConflict = _save.NeedsReview && confirmed == default;
+                if (confirmed.Conflict != null) await _save.DiscardPendingAsync();
+                if (!this || !ReferenceEquals(_save, ServiceProvider.Save)) return;
+                await ServiceProvider.Account.SyncAsync();
+                // Only a deliberate retry can clear a review on this player's queue.
+                if (retryConflict && ReferenceEquals(_save, ServiceProvider.Save) && _save.IsOnline && _save.NeedsReview)
+                    await _save.FlushAsync();
             }
             catch (Exception error)
             {
@@ -107,7 +128,7 @@ namespace Golfie.UI
             finally
             {
                 _busy = false;
-                Refresh();
+                if (this && isActiveAndEnabled) Refresh();
             }
         }
     }

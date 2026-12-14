@@ -1,18 +1,16 @@
 {
-    "name":  "Golfie.Services",
-    "rootNamespace":  "Golfie.Services",
-    "references":  [
-                       "Golfie.Courses",
-                       "Golfie.Economy",
-                       "Golfie.Purchasing",
-                       "Unity.Addressables",
-                       "Unity.ResourceManager",
-                       "Unity.Services.Core",
-                       "Unity.Services.Core.Environments",
-                       "Unity.Services.Analytics",
-                       "Unity.Services.Authentication",
-                       "Unity.Services.Authentication.PlayerAccounts",
-                       "Golfie.Save",
-                       "Golfie.Contracts"
-                   ]
+  "name": "Golfie.Services",
+  "rootNamespace": "Golfie.Services",
+  "references": [
+    "Golfie.Contracts",
+    "Golfie.Services.Accounts",
+    "Golfie.Services.Settings",
+    "Golfie.Services.Analytics",
+    "Golfie.Services.Content",
+    "Golfie.Services.Economy",
+    "Golfie.Services.Leaderboards",
+    "Golfie.Services.Advertisements",
+    "Golfie.Save",
+    "Golfie.Purchasing"
+  ]
 }

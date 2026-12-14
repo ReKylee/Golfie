@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/ReKylee/Golfie/schemas/courses-v1",
+  "title": "Course catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "Id",
+    "Courses"
+  ],
+  "properties": {
+    "Version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "EndsAt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 253402300799
+    },
+    "Id": {
+      "$ref": "#/definitions/id"
+    },
+    "MapPrefabAddress": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9._/-]*)?(?![\\s\\S])"
+    },
+    "Courses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/course"
+      },
+      "minItems": 0,
+      "maxItems": 512
+    }
+  },
+  "definitions": {
+    "id": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+    },
+    "course": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Id",
+        "PreviousId",
+        "Approved",
+        "MoveLimit",
+        "TwoStarMoves",
+        "ThreeStarMoves",
+        "CoinPickups",
+        "StickerBits"
+      ],
+      "properties": {
+        "Id": {
+          "$ref": "#/definitions/id"
+        },
+        "PreviousId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(?:[a-z0-9]+(?:_[a-z0-9]+)*)?$"
+        },
+        "Approved": {
+          "type": "boolean"
+        },
+        "MoveLimit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "TwoStarMoves": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "ThreeStarMoves": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "CoinPickups": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "StickerBits": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      }
+    }
+  }
+}

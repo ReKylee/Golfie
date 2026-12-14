@@ -8,11 +8,18 @@
     "Golfie.Economy",
     "Golfie.Purchasing",
     "Golfie.Services",
+    "Golfie.Services.Leaderboards",
+    "Golfie.Services.Advertisements",
     "LitMotion",
     "LitMotion.Extensions",
     "Unity.TextMeshPro",
     "UnityEngine.UI",
     "Unity.Addressables",
-    "Unity.ResourceManager"
+    "Unity.ResourceManager",
+    "Golfie.Services.Content",
+    "Golfie.Services.Economy",
+    "Golfie.Services.Analytics",
+    "Golfie.Services.Accounts",
+    "Golfie.Services.Settings"
   ]
 }

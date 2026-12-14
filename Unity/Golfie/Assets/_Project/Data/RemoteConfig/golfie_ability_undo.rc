@@ -1,0 +1,14 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/remote-config.schema.json",
+  "entries": {
+    "golfie_ability_undo": {
+      "Version": 1,
+      "Id": "undo",
+      "Effect": 0,
+      "CoinsPrice": 50,
+      "InitialFreeUses": 3,
+      "WeeklyFreeUses": 1,
+      "MaxUsesPerAttempt": 0
+    }
+  }
+}

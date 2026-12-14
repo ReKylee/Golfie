@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/remote-config.schema.json",
+  "entries": {
+    "golfie_advertising": {
+      "Version": 1,
+      "DoubleWinDailyLimit": 10,
+      "DoubleGiftDailyLimit": 1,
+      "ShopDailyLimit": 1,
+      "ShopDiamonds": 1,
+      "UndoDailyLimit": 3,
+      "InterstitialDailyLimit": 8,
+      "MinimumWins": 12,
+      "MinimumDays": 2,
+      "LevelInterval": 3,
+      "CooldownSeconds": 150,
+      "PurchaseSuppressionDays": 30,
+      "RewardedContinue": true,
+      "MapBanner": true,
+      "ShopBanner": true,
+      "NoAdsUSku": "",
+      "RewardedUndoAbilityId": "undo"
+    }
+  }
+}

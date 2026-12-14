@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/ReKylee/Golfie/schemas/club-v1",
+  "title": "Club",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "PortalTier",
+    "WindFieldTier",
+    "GoldTier",
+    "Tiers"
+  ],
+  "properties": {
+    "Version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "EndsAt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 253402300799
+    },
+    "PortalTier": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "WindFieldTier": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "GoldTier": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "Tiers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/club_tier"
+      },
+      "minItems": 1
+    }
+  },
+  "definitions": {
+    "club_tier": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "CoinsPrice",
+        "LengthMultiplier",
+        "Bounces"
+      ],
+      "properties": {
+        "CoinsPrice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "LengthMultiplier": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 3.4028234663852886e+38
+        },
+        "Bounces": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    }
+  }
+}

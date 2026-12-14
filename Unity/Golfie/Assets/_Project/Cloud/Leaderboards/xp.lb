@@ -1,0 +1,50 @@
+{
+  "$schema": "https://ugs-config-schemas.unity3d.com/v1/leaderboards.schema.json",
+  "Name": "Lifetime XP",
+  "SortOrder": "desc",
+  "UpdateType": "keepBest",
+  "TieringConfig": {
+    "Strategy": "score",
+    "Tiers": [
+      {
+        "Id": "golf_legend",
+        "Cutoff": 30750
+      },
+      {
+        "Id": "major_winner",
+        "Cutoff": 23550
+      },
+      {
+        "Id": "tour_champion",
+        "Cutoff": 17150
+      },
+      {
+        "Id": "tour_pro",
+        "Cutoff": 11550
+      },
+      {
+        "Id": "club_champion",
+        "Cutoff": 6750
+      },
+      {
+        "Id": "club_captain",
+        "Cutoff": 3250
+      },
+      {
+        "Id": "senior_member",
+        "Cutoff": 1350
+      },
+      {
+        "Id": "member",
+        "Cutoff": 450
+      },
+      {
+        "Id": "junior_member",
+        "Cutoff": 100
+      },
+      {
+        "Id": "caddie"
+      }
+    ]
+  }
+}

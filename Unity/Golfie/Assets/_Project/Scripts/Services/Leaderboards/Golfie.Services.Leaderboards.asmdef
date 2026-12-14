@@ -1,0 +1,10 @@
+{
+  "name": "Golfie.Services.Leaderboards",
+  "rootNamespace": "Golfie.Leaderboards",
+  "references": [
+    "Golfie.Contracts",
+    "Unity.Services.Authentication",
+    "Unity.Services.Core",
+    "Unity.Services.Leaderboards"
+  ]
+}

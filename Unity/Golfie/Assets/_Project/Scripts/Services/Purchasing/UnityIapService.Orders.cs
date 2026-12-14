@@ -2,280 +2,179 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Golfie.Contracts;
-using Golfie.Save;
-using Unity.Services.CloudCode;
-using UnityEngine;
 using UnityEngine.Purchasing;
 
 namespace Golfie.Purchasing
 {
     internal sealed partial class UnityIapService
     {
-        private readonly Dictionary<string, (Order Order, TaskCompletionSource<bool> Confirmation)> _deliveries = new(StringComparer.Ordinal);
-        private bool _ordersLoaded, _starting, _disposed;
+        private sealed class Delivery
+        {
+            internal Order Order;
+            internal TaskCompletionSource<bool> Confirmation;
+        }
+
+        private readonly Dictionary<string, Delivery> _deliveries = new(StringComparer.Ordinal);
+        private bool _starting;
         private string _purchaseProfile, _statusProfile;
         public string StatusMessage { get; private set; }
         public event Action StatusChanged;
-        public event Action PurchaseDelivered;
+        public event Action<PurchaseResult> Fulfilled;
         public bool IsBusy => _starting || _purchaseProfile != null || _deliveries.Count != 0;
 
-        private void ListenForOrders()
+        private void Received(Order order) => TryReceiveOrder(order, null);
+
+        private bool TryReceiveOrder(Order order, ISet<string> openOrders)
         {
-            _controller.OnPurchasesFetched += Restored;
-            _controller.OnPurchasesFetchFailed += RestoreFailed;
-            _controller.OnPurchasePending += Received;
-            _controller.OnPurchaseConfirmed += Confirmed;
-            _controller.OnPurchaseFailed += Failed;
-            _controller.OnPurchaseDeferred += Received;
+            var google = order.Info?.Google;
+            if (google == null || !PurchaseCheckout.ValidId(google.ObfuscatedProfileId)) return false;
+            openOrders?.Add(PurchaseCheckout.RequestId(google.ObfuscatedProfileId));
+            if (!string.IsNullOrEmpty(google.PurchaseToken)) _ = ProcessOrderAsync(order, google);
+            return true;
         }
 
-        public void Dispose()
+        private async Task ProcessOrderAsync(Order order, IGoogleOrderInfo google)
         {
-            if (_disposed) return;
-            _disposed = true;
-            Invalidate();
-            if (_auth != null)
+            if (!IsCurrentPlayer || google.ObfuscatedAccountId != _save.Session.AccountId)
             {
-                _auth.SignedOut -= Invalidate;
-                _auth.Expired -= Invalidate;
-            }
-            if (_controller == null) return;
-            _controller.OnStoreDisconnected -= OnDisconnected;
-            _controller.OnAuthAccountChanged -= OnAccountChanged;
-            _controller.OnProductsFetched -= ClearPrices;
-            _controller.OnPurchasesFetched -= Restored;
-            _controller.OnPurchasesFetchFailed -= RestoreFailed;
-            _controller.OnPurchasePending -= Received;
-            _controller.OnPurchaseConfirmed -= Confirmed;
-            _controller.OnPurchaseFailed -= Failed;
-            _controller.OnPurchaseDeferred -= Received;
-        }
-
-        // Capture values before awaits: Unity may replace mutable listing metadata during a refresh.
-        internal static (string NativeId, string USku, ProductType Type, string Price, string Currency, decimal Amount) Quote(CatalogListing listing) =>
-            (listing.id, listing.definition.id, listing.definition.type, listing.metadata.localizedPriceString,
-                listing.metadata.isoCurrencyCode, listing.metadata.localizedPrice);
-
-        private bool CanStartPurchase(int displayedRulesVersion) => IsCurrentPlayer() &&
-            displayedRulesVersion > 0 && _save.Session.Definition.Version == displayedRulesVersion &&
-            !_save.IsSyncing && !_save.NeedsReview && _save.PendingCount == 0 && !_save.HasOfflineAttempt;
-
-        public async Task<bool> StartPurchaseAsync(OfferDefinition offer, string displayedPrice, int displayedRulesVersion)
-        {
-            if (_starting || _purchaseProfile != null || _deliveries.Count != 0 || !_ordersLoaded ||
-                !CanStartPurchase(displayedRulesVersion) || string.IsNullOrWhiteSpace(displayedPrice)) return false;
-            var shown = SelectedListing(offer);
-            if (shown?.metadata.localizedPriceString != displayedPrice) return false;
-            var quote = Quote(shown);
-
-            _starting = true;
-            try
-            {
-                _loading = RefreshAsync(restore: false);
-                await _loading;
-                var listing = SelectedListing(offer);
-                if (listing == null || Quote(listing) != quote || !CanStartPurchase(displayedRulesVersion)) return false;
-
-                var request = new PreparePurchaseRequest
+                if (_purchaseProfile == google.ObfuscatedProfileId)
                 {
-                    RequestId = Guid.NewGuid().ToString("N"),
-                    ExpectedRulesVersion = displayedRulesVersion,
-                    CatalogListingId = offer.CatalogListingId,
-                    USku = offer.USku
-                };
-                if (_save.Session.RequiresIntegrity)
-                    request.IntegrityToken = await _integrity.RequestAsync(RequestFingerprint.Checkout(_profileKey, request));
-                RequireCurrentPlayer();
-                var checkout = await CloudCodeService.Instance.CallModuleEndpointAsync<PurchaseCheckout>(
-                    EconomyLimits.ModuleName, "PreparePurchase", new Dictionary<string, object> { ["request"] = request });
-                RequireCurrentPlayer();
-                if (!ValidCheckout(checkout, request, _save.Session.AccountId, _save.EstimatedServerUnixTime) || !CanStartPurchase(displayedRulesVersion) ||
-                    !_ordersLoaded || SelectedListing(offer) != listing || Quote(listing) != quote ||
-                    _controller.GooglePlayStoreExtendedService == null)
-                    return false;
-
-                _controller.GooglePlayStoreExtendedService.SetObfuscatedAccountId(checkout.AccountId);
-                _purchaseProfile = checkout.Id;
-                _statusProfile = checkout.Id;
-                SetStatus(checkout.Id, "Waiting for Google Play.");
-                _controller.GooglePlayStoreExtendedService.SetObfuscatedProfileId(_purchaseProfile);
-                _controller.PurchaseProduct(listing.id, GooglePlay.Name);
-                return true;
-            }
-            catch
-            {
-                _purchaseProfile = null;
-                throw;
-            }
-            finally { _starting = false; }
-        }
-
-        internal static bool ValidCheckout(PurchaseCheckout checkout, PreparePurchaseRequest request, string accountId, long serverTime) =>
-            checkout != null && request != null && Guid.TryParseExact(checkout.Id, "N", out _) &&
-            checkout.Id == request.RequestId && serverTime > 0 && checkout.ExpiresAt > serverTime &&
-            !string.IsNullOrEmpty(accountId) && checkout.AccountId == accountId &&
-            checkout.CatalogListingId == request.CatalogListingId && checkout.USku == request.USku;
-
-        private void Restored(string store, Orders orders)
-        {
-            if (store != GooglePlay.Name || !IsCurrentPlayer()) return;
-            _ordersLoaded = true;
-            foreach (var order in orders.PendingOrders) Received(store, order);
-            foreach (var order in orders.DeferredOrders) Received(store, order);
-        }
-
-        private void RestoreFailed(string store, PurchasesFetchFailureDescription failure)
-        {
-            _ordersLoaded = false;
-            Debug.LogWarning("Could not recover Google Play orders. Reload the shop before purchasing.");
-        }
-
-        private async void Received(string store, Order order)
-        {
-            if (store != GooglePlay.Name) return;
-            var google = order?.Info?.Google;
-            string profileId = google?.ObfuscatedProfileId;
-            string hash = string.IsNullOrEmpty(google?.PurchaseToken) ? null : RequestFingerprint.PurchaseToken(google.PurchaseToken);
-            if (hash != null && _deliveries.TryGetValue(hash, out var active))
-            {
-                if (active.Order is DeferredOrder && order is PendingOrder)
-                    _deliveries[hash] = (order, active.Confirmation);
+                    _purchaseProfile = null;
+                    _ordersLoaded = false;
+                    StatusChanged?.Invoke();
+                }
                 return;
             }
-            try { await DeliverAsync(order, hash); }
-            catch (Exception)
-            {
-                // Provider exceptions can contain payment tokens; do not log them.
-                _ordersLoaded = false;
-                SetStatus(profileId, "Your purchase is awaiting delivery. Reload the shop to retry.");
-            }
-            finally
-            {
-                if (_purchaseProfile == profileId) _purchaseProfile = null;
-            }
-        }
+            var token = google.PurchaseToken;
+            var flow = google.ObfuscatedProfileId;
 
-        private async Task DeliverAsync(Order order, string hash)
-        {
-            if (!IsCurrentPlayer() || order?.Info.Google == null ||
-                order.Info.Google.ObfuscatedAccountId != _save.Session.AccountId) return;
-            var google = order.Info.Google;
-            if (!Guid.TryParseExact(google.ObfuscatedProfileId, "N", out _) ||
-                string.IsNullOrEmpty(google.PurchaseToken)) return;
-            var items = order.CartOrdered.Items();
-            if (items.Count != 1 || items[0].Quantity != 1) return;
+            if (_deliveries.TryGetValue(token, out var current))
+            {
+                // A deferred or unknown order may become payable during a native history refresh.
+                if (order is PendingOrder && (current.Order is DeferredOrder ||
+                    !KnownProduct(current.Order) && KnownProduct(order))) current.Order = order;
+                return;
+            }
 
-            if (!_deliveries.TryAdd(hash, (order, null))) return;
-            bool refreshOrder = false;
+            var delivery = new Delivery { Order = order };
+            _deliveries.Add(token, delivery);
             try
             {
-                var request = new RedeemPurchaseRequest
+                if (order is PendingOrder && !KnownProduct(order))
                 {
-                    ProfileId = google.ObfuscatedProfileId,
-                    PurchaseToken = google.PurchaseToken
-                };
-                if (_save.Session.RequiresIntegrity)
-                    request.IntegrityToken = await _integrity.RequestAsync(RequestFingerprint.Redeem(_profileKey, request));
-                RequireCurrentPlayer();
-                var result = await CloudCodeService.Instance.CallModuleEndpointAsync<PurchaseResult>(
-                    EconomyLimits.ModuleName, "RedeemPurchase", new Dictionary<string, object> { ["request"] = request });
-                RequireCurrentPlayer();
-                if (result?.Status == PurchaseStatus.PendingPayment)
-                {
-                    SetStatus(google.ObfuscatedProfileId, "Payment is awaiting approval. It will be delivered after Google confirms payment.");
+                    if (_resolving is not { IsCompleted: false }) _resolving = ResolveProductsAsync();
+                    await _resolving;
+                    if (!KnownProduct(delivery.Order))
+                        throw new InvalidOperationException("Product metadata is unavailable.");
                     return;
                 }
-                if (result?.Status is not (PurchaseStatus.Granted or PurchaseStatus.AlreadyGranted))
-                {
-                    _ordersLoaded = false;
-                    SetStatus(google.ObfuscatedProfileId, result?.Status == PurchaseStatus.ReviewRequired
-                        ? $"Your purchase needs support review. Reference: {result.ReviewId}"
-                        : "Your purchase is awaiting delivery. Reload the shop to retry.");
-                    return;
-                }
-
-                // Read the committed Cloud Save grant before acknowledging payment. Redelivery is idempotent.
-                await _save.RefreshAsync();
-                RequireCurrentPlayer();
-                if (_save.Load(SaveKeys.Revision) < result.Revision)
-                    throw new InvalidOperationException("The purchase grant is not yet visible in Cloud Save.");
-                if (order is not PendingOrder pending)
-                {
-                    // Google may settle during deferred verification. Fetch its native paid order before confirming.
-                    _ordersLoaded = false;
-                    refreshOrder = true;
-                    return;
-                }
-                var confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                _deliveries[hash] = (pending, confirmation);
-                _controller.ConfirmPurchase(pending);
-                await WithTimeout(confirmation.Task);
-                if (!await confirmation.Task)
-                    throw new InvalidOperationException("Google Play confirmation failed.");
-                if (IsCurrentPlayer())
-                {
-                    SetStatus(google.ObfuscatedProfileId, "Purchase delivered.");
-                    PurchaseDelivered?.Invoke();
-                }
+                await DeliverAsync(delivery, flow, token);
+            }
+            catch (Exception)
+            {
+                // Native and provider exceptions may contain raw payment evidence.
+                _ordersLoaded = false;
+                SetStatus(flow, "Your purchase is awaiting delivery. Reopen the shop to retry.");
             }
             finally
             {
-                var paidUpdate = ReleaseDelivery(hash, order);
-                if (IsCurrentPlayer())
+                _deliveries.Remove(token);
+                if (_purchaseProfile == flow) _purchaseProfile = null;
+                if (IsCurrentPlayer)
                 {
-                    if (paidUpdate != null) Received(GooglePlay.Name, paidUpdate);
-                    else if (refreshOrder) _controller.FetchPurchases(GooglePlay.Name);
+                    if (!ReferenceEquals(order, delivery.Order)) Received(delivery.Order);
+                    else StatusChanged?.Invoke();
                 }
             }
         }
 
-        private PendingOrder ReleaseDelivery(string hash, Order original)
+        private async Task DeliverAsync(Delivery delivery, string flow, string token)
         {
-            var latest = _deliveries[hash].Order;
-            _deliveries.Remove(hash);
-            return original is DeferredOrder ? latest as PendingOrder : null;
+            var order = delivery.Order;
+            var request = new RedeemPurchaseRequest { ProfileId = flow, PurchaseToken = token };
+            if (_save.Session.RequiresIntegrity)
+                request.IntegrityToken = await _integrity.RequestAsync(RequestFingerprint.Redeem(_profileKey, request));
+            var result = await _save.RedeemPurchaseAsync(request);
+            if (!IsCurrentPlayer) return;
+            switch (result.Status)
+            {
+                case PurchaseStatus.PendingPayment:
+                    SetStatus(flow, "Waiting for payment approval.");
+                    return;
+                case PurchaseStatus.Granted:
+                    Fulfilled?.Invoke(result);
+                    break;
+                case PurchaseStatus.AlreadyGranted:
+                    break;
+                case PurchaseStatus.ReviewRequired:
+                    SetStatus(flow, $"Your purchase needs support review. Reference {result.ReviewId}");
+                    return;
+                default:
+                    _ordersLoaded = false;
+                    SetStatus(flow, "Your purchase is awaiting delivery. Reopen the shop to retry.");
+                    return;
+            }
+
+            if (order is not PendingOrder pending)
+            {
+                // The provider settled while we were verifying the deferred event.
+                // Fetch the corresponding paid order once, then confirm only that order.
+                if (delivery.Order == order && result.Status == PurchaseStatus.Granted)
+                {
+                    _ordersLoaded = false;
+                    Controller.FetchPurchases();
+                }
+                return;
+            }
+            delivery.Confirmation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Controller.ConfirmPurchase(pending);
+            await StoreCatalog.AwaitNative(delivery.Confirmation.Task);
+            await ReleaseCheckoutAsync(flow);
+            if (!IsCurrentPlayer) return;
+            SetStatus(flow, "Purchase delivered.");
         }
 
-        private void Confirmed(string store, Order order)
+        private static bool KnownProduct(Order order)
+        {
+            var items = order.CartOrdered.Items();
+            return items.Count == 1 && items[0].Quantity == 1 &&
+                items[0].Product?.type is ProductType.Consumable or ProductType.NonConsumable;
+        }
+
+        private void Confirmed(Order order)
         {
             string token = order?.Info?.Google?.PurchaseToken;
-            if (store != GooglePlay.Name || string.IsNullOrEmpty(token)) return;
-            if (_deliveries.TryGetValue(RequestFingerprint.PurchaseToken(token), out var delivery))
-                delivery.Confirmation?.TrySetResult(order is not FailedOrder);
+            if (string.IsNullOrEmpty(token) || !_deliveries.TryGetValue(token, out var delivery)) return;
+            if (order is ConfirmedOrder) delivery.Confirmation?.TrySetResult(true);
+            else delivery.Confirmation?.TrySetException(new InvalidOperationException("Google Play confirmation failed."));
         }
 
-        private bool IsCurrentPurchase(Order order)
+        private void Failed(FailedOrder order)
         {
-            // Failures before Google creates an order have no profile. Only one native purchase can be open.
-            var google = order?.Info?.Google;
-            return _purchaseProfile != null && (google == null || google.ObfuscatedProfileId == _purchaseProfile);
-        }
-
-        private void Failed(string store, FailedOrder order)
-        {
-            if (store != GooglePlay.Name || !IsCurrentPurchase(order)) return;
-            string profileId = _purchaseProfile;
+            var flow = _purchaseProfile;
+            if (flow == null || order.Info?.Google?.ObfuscatedProfileId is { } id && id != flow) return;
             _purchaseProfile = null;
-            SetStatus(profileId, order.FailureReason == PurchaseFailureReason.UserCancelled
-                ? "Purchase cancelled." : "Google Play could not complete the purchase. Reload the shop to retry.");
+            if (order.FailureReason == PurchaseFailureReason.UserCancelled) _ = ReleaseCheckoutAsync(flow);
+            SetStatus(flow, order.FailureReason == PurchaseFailureReason.UserCancelled
+                ? "Purchase cancelled." : "Google Play could not complete the purchase. Reopen the shop to retry.");
         }
 
-        private void SetStatus(string profileId, string message)
+        private async Task ReleaseCheckoutAsync(string flow)
         {
-            if (!IsCurrentPlayer() || string.IsNullOrEmpty(profileId) ||
-                _purchaseProfile != null && _purchaseProfile != profileId ||
-                _statusProfile != null && _statusProfile != profileId) return;
-            _statusProfile = profileId;
-            if (StatusMessage == message) return;
+            try { await _save.ReleaseCheckoutAsync(PurchaseCheckout.RequestId(flow)); }
+            catch (Exception)
+            {
+                // Cleanup failure cannot undo a native confirmation. History retries on reconnect.
+                UnityEngine.Debug.LogWarning("Could not retire the saved checkout.");
+            }
+        }
+
+        private void SetStatus(string flow, string message)
+        {
+            if (!IsCurrentPlayer || _purchaseProfile != null && _purchaseProfile != flow) return;
+            if (_statusProfile == flow && StatusMessage == message) return;
+            _statusProfile = flow;
             StatusMessage = message;
-            StatusChanged?.Invoke();
-        }
-
-        private void ClearStatus()
-        {
-            _statusProfile = null;
-            if (StatusMessage == null) return;
-            StatusMessage = null;
             StatusChanged?.Invoke();
         }
     }

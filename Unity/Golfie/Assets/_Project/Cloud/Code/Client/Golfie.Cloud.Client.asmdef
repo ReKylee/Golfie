@@ -1,0 +1,19 @@
+{
+  "name": "Golfie.Cloud.Client",
+  "rootNamespace": "Golfie.Cloud.Client",
+  "references": [
+    "GUID:dcea414711a1d417c899526c51c49ae6",
+    "GUID:f220a277eefae4d3aa9e31c2b43bb307",
+    "GUID:04e5ecec26a14281bc9b4ca0592df15c",
+    "GUID:fe23b281bc6d10c4babb79806471ce1f"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

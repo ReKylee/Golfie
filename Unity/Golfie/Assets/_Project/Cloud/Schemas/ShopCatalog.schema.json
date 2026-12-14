@@ -1,0 +1,181 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/ReKylee/Golfie/schemas/shop-v1",
+  "title": "Shop catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "Version",
+    "Id",
+    "Items",
+    "Window",
+    "Offers"
+  ],
+  "properties": {
+    "Version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "EndsAt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 253402300799
+    },
+    "Id": {
+      "$ref": "#/definitions/id"
+    },
+    "Items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/item"
+      },
+      "minItems": 0
+    },
+    "Window": {
+      "$ref": "#/definitions/sale"
+    },
+    "Offers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/offer"
+      },
+      "minItems": 0
+    }
+  },
+  "definitions": {
+    "id": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+    },
+    "sku": {
+      "type": "string",
+      "maxLength": 128,
+      "pattern": "^com\\.theclub\\.golfie\\.[a-z0-9]+(?:\\.[a-z0-9]+)*$"
+    },
+    "grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Key",
+        "Amount",
+        "Limit"
+      ],
+      "properties": {
+        "Key": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^(coins|diamonds|item_com_theclub_golfie_[a-z0-9_]+)$"
+        },
+        "Amount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "Limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "USku",
+        "Grants"
+      ],
+      "properties": {
+        "USku": {
+          "$ref": "#/definitions/sku"
+        },
+        "Grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/grant"
+          },
+          "minItems": 1,
+          "maxItems": 16
+        }
+      }
+    },
+    "sale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "Kind",
+        "StartsAt",
+        "DurationSeconds",
+        "FirstWinCourseId"
+      ],
+      "properties": {
+        "Kind": {
+          "type": "integer",
+          "enum": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        "StartsAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 253402300799
+        },
+        "DurationSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 253402300799
+        },
+        "FirstWinCourseId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(?:[a-z0-9]+(?:_[a-z0-9]+)*)?$"
+        }
+      }
+    },
+    "offer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "CatalogListingId",
+        "USku",
+        "Kind",
+        "CoinsPrice",
+        "DiamondsPrice",
+        "Window"
+      ],
+      "properties": {
+        "CatalogListingId": {
+          "$ref": "#/definitions/id"
+        },
+        "USku": {
+          "$ref": "#/definitions/sku"
+        },
+        "Kind": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "CoinsPrice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "DiamondsPrice": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "Window": {
+          "$ref": "#/definitions/sale"
+        }
+      }
+    }
+  }
+}

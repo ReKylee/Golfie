@@ -19,6 +19,7 @@
 # MemoryCaptures can get excessive in size
 # They also could contain extremely sensitive data
 /[Mm]emory[Cc]aptures/
+/[Pp]rofiler[Cc]aptures/
 
 # Recordings can get excessive in size
 /[Rr]ecordings/
@@ -140,3 +141,8 @@ crashlytics-build.properties
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
 .vscode/
+
+# Local Cloud Code server and LevelPlay package metadata
+/Assets/CloudCode.meta
+/Assets/CloudCode/CloudCodeLocalServerSettings.asset*
+/Assets/LevelPlay/Editor/LevelPlayVersions.json*

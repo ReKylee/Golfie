@@ -132,11 +132,12 @@ Titles and badge colors are provisional cosmetic milestones. The membership card
   [Gift], ..daily-gift.map(v => [#v #coin]), [#T.daily-gem #gem],
 )
 
-The default schedule above runs for #gift-days days. Opening the map claims the next gift once per UTC day.
-After the last gift or a missed day, the next claim starts at day 1. Rewarded-ad doubling is planned and remains disabled
-until the ad integration is implemented.
+The default schedule above runs for #gift-days days. The first online visit to the map each UTC day claims the next gift.
+After the last gift or a missed day, the next claim starts at day 1. Doubling requires a verified rewarded ad (@ads).
 
 == Leaderboard <leaderboards>
 
-Players compare XP, stars and stickers on separate tabs, each showing the global top 100 and the places around the
-player. XP measures play across wins, stars count each course's best result, and stickers count unique album entries. Ties go to whoever got there first.
+Tap the membership card for the global top 100 or select *Near me* for nearby ranks. The boards track XP, the sum
+of each course's best stars and unique stickers. The XP board shows each player's membership title.
+Cloud Code awards offline wins on reconnect after checking the permit and reward rules.
+The earlier Cloud Save commit breaks ties, including for wins played offline.

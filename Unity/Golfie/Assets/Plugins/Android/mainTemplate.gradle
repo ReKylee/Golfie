@@ -6,8 +6,11 @@ apply from: '../shared/common.gradle'
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 // Android Resolver Dependencies Start
+    implementation 'com.google.android.gms:play-services-ads-identifier:18.1.0' // Assets/LevelPlay/Editor/IronSourceSDKDependencies.xml:14
     implementation 'com.google.android.play:core-common:2.0.4' // Packages/com.google.play.core/Editor/Dependencies.xml:3
     implementation 'com.google.android.play:integrity:1.6.0' // Packages/com.google.play.integrity/Editor/Dependencies.xml:3
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0' // Assets/_Project/Scripts/Services/Advertisements/Editor/ConsentDependencies.xml:3
+    implementation 'com.unity3d.ads-mediation:mediation-sdk:9.8.0' // Assets/LevelPlay/Editor/IronSourceSDKDependencies.xml:6
 // Android Resolver Dependencies End
 **DEPS**}
 

@@ -1,0 +1,77 @@
+{
+  "observedUtc": "2026-12-07T17:25:35Z",
+  "unityVersion": "6000.6.8f1",
+  "cliVersion": "1.3.0",
+  "scale": 1.5,
+  "sizes": {
+    "narrow": {
+      "requested": [
+        800,
+        600
+      ],
+      "actual": [
+        800,
+        600
+      ],
+      "pixels": [
+        1200,
+        900
+      ]
+    },
+    "wide": {
+      "requested": [
+        1280,
+        900
+      ],
+      "actual": [
+        1265.33337,
+        762.6667
+      ],
+      "pixels": [
+        1898,
+        1144
+      ],
+      "note": "Native floating-window bounds were clamped to the current desktop."
+    }
+  },
+  "views": [
+    "Economy catalog wide",
+    "Economy catalog narrow browse",
+    "Economy catalog narrow details",
+    "Testing local tests wide/narrow",
+    "Testing live Account wide/narrow",
+    "Testing live Cloud Save wide/narrow",
+    "Testing live Purchases wide/narrow"
+  ],
+  "findings": {
+    "layoutDefects": [],
+    "notes": [
+      "Narrow Economy navigation becomes a resource picker, with separate Browse and Details pages.",
+      "Odin grant columns align after the subsequent layout pass.",
+      "Purchase listings retain readable IDs, uSKUs and availability with vertical scrolling.",
+      "All live screenshots use the existing development account, manifest12."
+    ]
+  },
+  "restoration": {
+    "scene": "Assets/_Project/Scenes/Game.unity",
+    "startupScene": "Assets/_Project/Scenes/Bootstrap.unity",
+    "playMode": "stopped",
+    "originalWindowCount": 9,
+    "originalWindowGeometriesUnchanged": true,
+    "unsavedDraftsPresent": false,
+    "disposableWindowsClosed": true,
+    "profilerRecordingBefore": false,
+    "profilerRecordingAfter": false,
+    "profilerHistoryClearedOrLoaded": false,
+    "sourceOrAuthoringMutated": false,
+    "serviceButtonsInvoked": false,
+    "consentChanged": false
+  },
+  "console": {
+    "session": "b956b5b269da4181b908764dd6c50f0c",
+    "beforeCursor": 116,
+    "afterCursor": 121,
+    "newWarnings": 0,
+    "newErrors": 0
+  }
+}

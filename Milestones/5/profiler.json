@@ -1,0 +1,1479 @@
+{
+    "MeasuredDate":  "2026-12-07",
+    "Tool":  "Unity native Player Profiler over USB",
+    "Device":  "Google Pixel 6 Pro",
+    "Android":  "17 / API 37",
+    "Resolution":  "1440 x 3120",
+    "Renderer":  "OpenGL ES 3.2 / Mali-G78",
+    "Unity":  "6000.6.8f1",
+    "Architecture":  "ARM64 IL2CPP",
+    "Profile":  "Android Development / Instrumented / OptimizeSpeed",
+    "ScriptDebugging":  false,
+    "DeepProfiling":  false,
+    "Workload":  "First Shop opening after process restart; nine cards; warm driver caches",
+    "RulesVersion":  13,
+    "PlayerRevision":  16,
+    "Coins":  350,
+    "XP":  480,
+    "Store":  "Google Play billing unconfigured",
+    "Before":  {
+                   "Artifact":  {
+                                    "BuildId":  "build_9f93ab41415d",
+                                    "Path":  "C:\\Users\\kiki\\AppData\\Local\\Temp\\Golfie-Milestone-Redo\\Golfie-Development-attribution.apk",
+                                    "Bytes":  88360021,
+                                    "SHA256":  "3A33012C74F42787755644C555CC37C13D88FC558FCF844BCFE40C65C2DF18A4",
+                                    "BuildStartedAt":  "2026-12-07T16:50:10.4219960Z",
+                                    "BuildEndedAt":  "2026-12-07T17:00:31.5448479Z"
+                                },
+                   "SourceHead":  "948d2267f6d5237ed0f69c3337fabb3b76a217f2",
+                   "WorkingDiffStat":  " Unity/Cloud/README.md                                        |  8 +++++---\r\n .../Assets/Settings/Build Profiles/Android Development.asset |  2 +-\r\n .../Assets/Settings/Build Profiles/Android Production.asset  |  2 +-\r\n .../Assets/_Project/Cloud/Economy/GolfieEconomy.ccmr.meta    |  5 ++++-\r\n .../Scripts/Editor/Economy/EconomyResources.Serialization.cs |  8 +++++++-\r\n .../Scripts/Services/Analytics/EconomyActionEvent.cs         |  2 +-\r\n .../Scripts/Tests/EditMode/Economy/EconomyAuthoringTests.cs  | 10 ++++++++++\r\n .../_Project/Scripts/Tests/PlayMode/ScorecardSyncTests.cs    | 12 ++++++++++--\r\n .../Assets/_Project/Scripts/Tests/PlayMode/ShopPopupTests.cs |  6 ++++++\r\n 9 files changed, 45 insertions(+), 10 deletions(-)\r\n",
+                   "BuildSettings":  {
+                                         "active-build-target":  "Android",
+                                         "active-build-target-group":  "Android",
+                                         "development-build":  true,
+                                         "allow-debugging":  false,
+                                         "connect-with-profiler":  false,
+                                         "build-scripts-only":  false,
+                                         "symlink-sources":  false,
+                                         "il2cpp-code-generation":  "OptimizeSpeed",
+                                         "scenes":  [
+                                                        {
+                                                            "path":  "Assets/_Project/Scenes/Bootstrap.unity",
+                                                            "guid":  "5ef3474d4e553bd459d80d19e3014c5b",
+                                                            "enabled":  true
+                                                        },
+                                                        {
+                                                            "path":  "Assets/_Project/Scenes/Game.unity",
+                                                            "guid":  "6a89bb174437024438d2cd4b92b7d1e4",
+                                                            "enabled":  true
+                                                        }
+                                                    ]
+                                     },
+                   "Install":  {
+                                   "Utc":  "2026-12-07T19:32:01.9049153Z",
+                                   "Apk":  "C:\\Users\\kiki\\AppData\\Local\\Temp\\Golfie-Milestone-Redo\\Golfie-Development-attribution.apk",
+                                   "Sha256":  "3A33012C74F42787755644C555CC37C13D88FC558FCF844BCFE40C65C2DF18A4",
+                                   "Install":  "adb install -r; app data preserved",
+                                   "BeforeCoins":  350,
+                                   "BeforeXp":  480,
+                                   "BeforeRevision":  16
+                               },
+                   "RawCapture":  "Shop-baseline-counter-recapture.data",
+                   "RawCaptureSha256":  "d5a6dcc84e15b09d96b83ba97e6b4741de3b621efc773659c30c15e0b0f2e850",
+                   "Summary":  {
+                                   "sessionId":  "9181e0a5",
+                                   "capture":  "C:\\Users\\kiki\\AppData\\Local\\Temp\\Golfie-Milestone-Redo\\Shop-baseline-counter-recapture.data",
+                                   "loaded":  false,
+                                   "captureKind":  "player",
+                                   "frameRange":  {
+                                                      "first":  0,
+                                                      "last":  305,
+                                                      "count":  306
+                                                  },
+                                   "analyzedRange":  {
+                                                         "first":  1,
+                                                         "last":  305,
+                                                         "count":  305
+                                                     },
+                                   "sort":  "cpu",
+                                   "cpuFrameMs":  {
+                                                      "min":  7.524,
+                                                      "p25":  16.492,
+                                                      "median":  16.643,
+                                                      "p75":  16.783,
+                                                      "p95":  17.049,
+                                                      "max":  148.637,
+                                                      "mean":  17.24
+                                                  },
+                                   "mainActiveMs":  {
+                                                        "min":  2.64,
+                                                        "p25":  6.266,
+                                                        "median":  6.931,
+                                                        "p75":  8.435,
+                                                        "p95":  9.625,
+                                                        "max":  148.615,
+                                                        "mean":  8.043
+                                                    },
+                                   "renderActiveMs":  {
+                                                          "min":  0.988,
+                                                          "p25":  4.452,
+                                                          "median":  5.167,
+                                                          "p75":  5.856,
+                                                          "p95":  7.166,
+                                                          "max":  8.875,
+                                                          "mean":  5.086
+                                                      },
+                                   "gpuFrameMs":  {
+                                                      "min":  11.863,
+                                                      "p25":  15.527,
+                                                      "median":  16.38,
+                                                      "p75":  17.214,
+                                                      "p95":  18.689,
+                                                      "max":  34.266,
+                                                      "mean":  16.482
+                                                  },
+                                   "gcAllocBytes":  {
+                                                        "min":  0.0,
+                                                        "p25":  0.0,
+                                                        "median":  0.0,
+                                                        "p75":  0.0,
+                                                        "p95":  40.0,
+                                                        "max":  966175.0,
+                                                        "mean":  7086.0
+                                                    },
+                                   "budget":  {
+                                                  "targetFrameMs":  16.667,
+                                                  "framesOverBudget":  140,
+                                                  "percentOverBudget":  45.9
+                                              },
+                                   "medianFrame":  247,
+                                   "hiccupFrames":  2,
+                                   "gcFrames":  18,
+                                   "spikes":  [
+                                                  {
+                                                      "frame":  34,
+                                                      "cpuMs":  148.637,
+                                                      "mainActiveMs":  148.615,
+                                                      "renderActiveMs":  2.465,
+                                                      "gpuMs":  25.409,
+                                                      "gcAllocBytes":  396226,
+                                                      "bottleneck":  "cpu",
+                                                      "overBudget":  true,
+                                                      "hiccup":  true
+                                                  },
+                                                  {
+                                                      "frame":  67,
+                                                      "cpuMs":  83.222,
+                                                      "mainActiveMs":  83.212,
+                                                      "renderActiveMs":  4.07,
+                                                      "gpuMs":  21.52,
+                                                      "gcAllocBytes":  966175,
+                                                      "bottleneck":  "cpu",
+                                                      "overBudget":  true,
+                                                      "hiccup":  true
+                                                  },
+                                                  {
+                                                      "frame":  71,
+                                                      "cpuMs":  24.798,
+                                                      "mainActiveMs":  24.788,
+                                                      "renderActiveMs":  1.821,
+                                                      "gpuMs":  19.85,
+                                                      "gcAllocBytes":  62384,
+                                                      "bottleneck":  "cpu",
+                                                      "overBudget":  true,
+                                                      "hiccup":  false
+                                                  },
+                                                  {
+                                                      "frame":  37,
+                                                      "cpuMs":  21.257,
+                                                      "mainActiveMs":  21.243,
+                                                      "renderActiveMs":  2.984,
+                                                      "gpuMs":  26.046,
+                                                      "gcAllocBytes":  588722,
+                                                      "bottleneck":  "gpu",
+                                                      "overBudget":  true,
+                                                      "hiccup":  false
+                                                  },
+                                                  {
+                                                      "frame":  77,
+                                                      "cpuMs":  17.499,
+                                                      "mainActiveMs":  3.945,
+                                                      "renderActiveMs":  2.876,
+                                                      "gpuMs":  16.278,
+                                                      "gcAllocBytes":  0,
+                                                      "bottleneck":  "none",
+                                                      "overBudget":  true,
+                                                      "hiccup":  false
+                                                  }
+                                              ]
+                               },
+                   "SelectedFrameCounters":  {
+                                                 "sessionId":  "9181e0a5",
+                                                 "loaded":  false,
+                                                 "analyzedRange":  {
+                                                                       "first":  34,
+                                                                       "last":  34,
+                                                                       "count":  1
+                                                                   },
+                                                 "counters":  [
+                                                                  {
+                                                                      "name":  "GC Allocated In Frame",
+                                                                      "category":  "Memory",
+                                                                      "unit":  "Bytes",
+                                                                      "stats":  {
+                                                                                    "min":  396226.0,
+                                                                                    "p25":  396226.0,
+                                                                                    "median":  396226.0,
+                                                                                    "p75":  396226.0,
+                                                                                    "p95":  396226.0,
+                                                                                    "max":  396226.0,
+                                                                                    "mean":  396226.0
+                                                                                },
+                                                                      "valuesTotal":  1,
+                                                                      "valuesTruncated":  false,
+                                                                      "values":  [
+                                                                                     {
+                                                                                         "frame":  34,
+                                                                                         "value":  396226.0
+                                                                                     }
+                                                                                 ]
+                                                                  },
+                                                                  {
+                                                                      "name":  "Texture Memory",
+                                                                      "category":  "Memory",
+                                                                      "unit":  "Bytes",
+                                                                      "stats":  {
+                                                                                    "min":  75119365.0,
+                                                                                    "p25":  75119365.0,
+                                                                                    "median":  75119365.0,
+                                                                                    "p75":  75119365.0,
+                                                                                    "p95":  75119365.0,
+                                                                                    "max":  75119365.0,
+                                                                                    "mean":  75119365.0
+                                                                                },
+                                                                      "valuesTotal":  1,
+                                                                      "valuesTruncated":  false,
+                                                                      "values":  [
+                                                                                     {
+                                                                                         "frame":  34,
+                                                                                         "value":  75119365.0
+                                                                                     }
+                                                                                 ]
+                                                                  },
+                                                                  {
+                                                                      "name":  "SetPass Calls Count",
+                                                                      "category":  "Render",
+                                                                      "unit":  "Count",
+                                                                      "stats":  {
+                                                                                    "min":  42.0,
+                                                                                    "p25":  42.0,
+                                                                                    "median":  42.0,
+                                                                                    "p75":  42.0,
+                                                                                    "p95":  42.0,
+                                                                                    "max":  42.0,
+                                                                                    "mean":  42.0
+                                                                                },
+                                                                      "valuesTotal":  1,
+                                                                      "valuesTruncated":  false,
+                                                                      "values":  [
+                                                                                     {
+                                                                                         "frame":  34,
+                                                                                         "value":  42.0
+                                                                                     }
+                                                                                 ]
+                                                                  },
+                                                                  {
+                                                                      "name":  "Draw Calls Count",
+                                                                      "category":  "Render",
+                                                                      "unit":  "Count",
+                                                                      "stats":  {
+                                                                                    "min":  46.0,
+                                                                                    "p25":  46.0,
+                                                                                    "median":  46.0,
+                                                                                    "p75":  46.0,
+                                                                                    "p95":  46.0,
+                                                                                    "max":  46.0,
+                                                                                    "mean":  46.0
+                                                                                },
+                                                                      "valuesTotal":  1,
+                                                                      "valuesTruncated":  false,
+                                                                      "values":  [
+                                                                                     {
+                                                                                         "frame":  34,
+                                                                                         "value":  46.0
+                                                                                     }
+                                                                                 ]
+                                                                  }
+                                                              ],
+                                                 "unknown":  [
+
+                                                             ]
+                                             },
+                   "Markers":  [
+                                   {
+                                       "name":  "Golfie.IAP.CreateController",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  1,
+                                       "selfPercent":  1.82,
+                                       "selfMs":  {
+                                                      "sum":  92.373,
+                                                      "mean":  92.373,
+                                                      "median":  92.373,
+                                                      "min":  92.373,
+                                                      "max":  92.373,
+                                                      "perAnalyzedFrame":  0.303
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  94.761,
+                                                       "mean":  94.761,
+                                                       "median":  94.761,
+                                                       "min":  94.761,
+                                                       "max":  94.761,
+                                                       "maxFrame":  34,
+                                                       "perAnalyzedFrame":  0.311
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  140876,
+                                                            "mean":  140876.0,
+                                                            "max":  140876
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  34,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  2096,
+                                                        "selfMs":  92.373
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  34,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  2096,
+                                                          "gcAllocBytes":  140876
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.Shop.OpenContent",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  1,
+                                       "selfPercent":  0.291,
+                                       "selfMs":  {
+                                                      "sum":  14.749,
+                                                      "mean":  14.749,
+                                                      "median":  14.749,
+                                                      "min":  14.749,
+                                                      "max":  14.749,
+                                                      "perAnalyzedFrame":  0.048
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  15.15,
+                                                       "mean":  15.15,
+                                                       "median":  15.15,
+                                                       "min":  15.15,
+                                                       "max":  15.15,
+                                                       "maxFrame":  34,
+                                                       "perAnalyzedFrame":  0.05
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  99748,
+                                                            "mean":  99748.0,
+                                                            "max":  99748
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  34,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  955,
+                                                        "selfMs":  14.749
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  34,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  955,
+                                                          "gcAllocBytes":  99748
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.Shop.OpenStore",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  1,
+                                       "selfPercent":  0.262,
+                                       "selfMs":  {
+                                                      "sum":  13.289,
+                                                      "mean":  13.289,
+                                                      "median":  13.289,
+                                                      "min":  13.289,
+                                                      "max":  13.289,
+                                                      "perAnalyzedFrame":  0.044
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  108.634,
+                                                       "mean":  108.634,
+                                                       "median":  108.634,
+                                                       "min":  108.634,
+                                                       "max":  108.634,
+                                                       "maxFrame":  34,
+                                                       "perAnalyzedFrame":  0.356
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  28532,
+                                                            "mean":  28532.0,
+                                                            "max":  28532
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  34,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  2004,
+                                                        "selfMs":  13.289
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  34,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  2004,
+                                                          "gcAllocBytes":  28532
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.UI.dll!Golfie.UI::ShopPopup.Update() [Invoke]",
+                                       "category":  "Scripts",
+                                       "framesPresent":  271,
+                                       "calls":  271,
+                                       "selfPercent":  0.04,
+                                       "selfMs":  {
+                                                      "sum":  2.039,
+                                                      "mean":  0.008,
+                                                      "median":  0.002,
+                                                      "min":  0.001,
+                                                      "max":  0.355,
+                                                      "perAnalyzedFrame":  0.007
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  2.06,
+                                                       "mean":  0.008,
+                                                       "median":  0.002,
+                                                       "min":  0.001,
+                                                       "max":  0.361,
+                                                       "maxFrame":  153,
+                                                       "perAnalyzedFrame":  0.007
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  3176,
+                                                            "mean":  11.7,
+                                                            "max":  794
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  153,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  173,
+                                                        "selfMs":  0.355
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  92,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  173,
+                                                          "gcAllocBytes":  794
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.Shop.ItemsReady",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  1,
+                                       "selfPercent":  0.013,
+                                       "selfMs":  {
+                                                      "sum":  0.669,
+                                                      "mean":  0.669,
+                                                      "median":  0.669,
+                                                      "min":  0.669,
+                                                      "max":  0.669,
+                                                      "perAnalyzedFrame":  0.002
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  9.443,
+                                                       "mean":  9.443,
+                                                       "median":  9.443,
+                                                       "min":  9.443,
+                                                       "max":  9.443,
+                                                       "maxFrame":  37,
+                                                       "perAnalyzedFrame":  0.031
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  7362,
+                                                            "mean":  7362.0,
+                                                            "max":  7362
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  37,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  323,
+                                                        "selfMs":  0.669
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  37,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  323,
+                                                          "gcAllocBytes":  7362
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.Shop.CreateRow",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  9,
+                                       "selfPercent":  0.012,
+                                       "selfMs":  {
+                                                      "sum":  0.625,
+                                                      "mean":  0.625,
+                                                      "median":  0.625,
+                                                      "min":  0.625,
+                                                      "max":  0.625,
+                                                      "perAnalyzedFrame":  0.002
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  8.689,
+                                                       "mean":  8.689,
+                                                       "median":  8.689,
+                                                       "min":  8.689,
+                                                       "max":  8.689,
+                                                       "maxFrame":  37,
+                                                       "perAnalyzedFrame":  0.028
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  8820,
+                                                            "mean":  8820.0,
+                                                            "max":  8820
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  37,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  332,
+                                                        "selfMs":  0.296
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  37,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  332,
+                                                          "gcAllocBytes":  1898
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.UI.dll!Golfie.UI::Popup.Awake() [Invoke]",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  1,
+                                       "selfPercent":  0.002,
+                                       "selfMs":  {
+                                                      "sum":  0.084,
+                                                      "mean":  0.084,
+                                                      "median":  0.084,
+                                                      "min":  0.084,
+                                                      "max":  0.084,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  0.084,
+                                                       "mean":  0.084,
+                                                       "median":  0.084,
+                                                       "min":  0.084,
+                                                       "max":  0.084,
+                                                       "maxFrame":  34,
+                                                       "perAnalyzedFrame":  0.0
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  0,
+                                                            "mean":  0.0,
+                                                            "max":  0
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  34,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  942,
+                                                        "selfMs":  0.084
+                                                    }
+                                   },
+                                   {
+                                       "name":  "Golfie.UI.dll!Golfie.UI::CurrencyLabel.OnEnable() [Invoke]",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  2,
+                                       "selfPercent":  0.002,
+                                       "selfMs":  {
+                                                      "sum":  0.082,
+                                                      "mean":  0.082,
+                                                      "median":  0.082,
+                                                      "min":  0.082,
+                                                      "max":  0.082,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  0.085,
+                                                       "mean":  0.085,
+                                                       "median":  0.085,
+                                                       "min":  0.085,
+                                                       "max":  0.085,
+                                                       "maxFrame":  34,
+                                                       "perAnalyzedFrame":  0.0
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  724,
+                                                            "mean":  724.0,
+                                                            "max":  724
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  34,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  861,
+                                                        "selfMs":  0.064
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  34,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  878,
+                                                          "gcAllocBytes":  364
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.UI.dll!Golfie.UI::ShopPopup.OnEnable() [Invoke]",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  1,
+                                       "selfPercent":  0.001,
+                                       "selfMs":  {
+                                                      "sum":  0.048,
+                                                      "mean":  0.048,
+                                                      "median":  0.048,
+                                                      "min":  0.048,
+                                                      "max":  0.048,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  123.835,
+                                                       "mean":  123.835,
+                                                       "median":  123.835,
+                                                       "min":  123.835,
+                                                       "max":  123.835,
+                                                       "maxFrame":  34,
+                                                       "perAnalyzedFrame":  0.406
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  1232,
+                                                            "mean":  1232.0,
+                                                            "max":  1232
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  34,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  943,
+                                                        "selfMs":  0.048
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  34,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  943,
+                                                          "gcAllocBytes":  1232
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.Services.dll!Golfie.Services::Bootstrap.Start() [Coroutine: MoveNext] [Invoke]",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  1,
+                                       "selfPercent":  0.001,
+                                       "selfMs":  {
+                                                      "sum":  0.045,
+                                                      "mean":  0.045,
+                                                      "median":  0.045,
+                                                      "min":  0.045,
+                                                      "max":  0.045,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  0.046,
+                                                       "mean":  0.046,
+                                                       "median":  0.046,
+                                                       "min":  0.046,
+                                                       "max":  0.046,
+                                                       "maxFrame":  156,
+                                                       "perAnalyzedFrame":  0.0
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  64,
+                                                            "mean":  64.0,
+                                                            "max":  64
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  156,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  103,
+                                                        "selfMs":  0.045
+                                                    },
+                                       "heaviestGc":  {
+                                                          "frame":  156,
+                                                          "thread":  "Main Thread",
+                                                          "sampleId":  103,
+                                                          "gcAllocBytes":  64
+                                                      }
+                                   },
+                                   {
+                                       "name":  "Golfie.UI.dll!Golfie.UI::PressFeedback.Awake() [Invoke]",
+                                       "category":  "Scripts",
+                                       "framesPresent":  2,
+                                       "calls":  15,
+                                       "selfPercent":  0.001,
+                                       "selfMs":  {
+                                                      "sum":  0.044,
+                                                      "mean":  0.022,
+                                                      "median":  0.019,
+                                                      "min":  0.019,
+                                                      "max":  0.025,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  0.044,
+                                                       "mean":  0.022,
+                                                       "median":  0.019,
+                                                       "min":  0.019,
+                                                       "max":  0.025,
+                                                       "maxFrame":  34,
+                                                       "perAnalyzedFrame":  0.0
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  0,
+                                                            "mean":  0.0,
+                                                            "max":  0
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  34,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  860,
+                                                        "selfMs":  0.007
+                                                    }
+                                   },
+                                   {
+                                       "name":  "Golfie.Services.dll!Golfie.Services::Bootstrap.Start() [Coroutine: System.Collections.IEnumerator.get_Current] [Invoke]",
+                                       "category":  "Scripts",
+                                       "framesPresent":  1,
+                                       "calls":  1,
+                                       "selfPercent":  0.0,
+                                       "selfMs":  {
+                                                      "sum":  0.001,
+                                                      "mean":  0.001,
+                                                      "median":  0.001,
+                                                      "min":  0.001,
+                                                      "max":  0.001,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                       "totalMs":  {
+                                                       "sum":  0.001,
+                                                       "mean":  0.001,
+                                                       "median":  0.001,
+                                                       "min":  0.001,
+                                                       "max":  0.001,
+                                                       "maxFrame":  156,
+                                                       "perAnalyzedFrame":  0.0
+                                                   },
+                                       "gcAllocBytes":  {
+                                                            "sum":  0,
+                                                            "mean":  0.0,
+                                                            "max":  0
+                                                        },
+                                       "heaviest":  {
+                                                        "frame":  156,
+                                                        "thread":  "Main Thread",
+                                                        "sampleId":  105,
+                                                        "selfMs":  0.001
+                                                    }
+                                   }
+                               ]
+               },
+    "After":  {
+                  "Artifact":  {
+                                   "Path":  "C:\\Users\\kiki\\AppData\\Local\\Temp\\Golfie-Milestone-Redo\\Golfie-Development-after.apk",
+                                   "Sha256":  "6A1534E2B67C49DB890A87C0D16B562C777B7B794090A7814644DECECF8E816F",
+                                   "Bytes":  88369402,
+                                   "Source":  "cea73f1677287d499e5ac5e7a2eeaf01d69033c9",
+                                   "BuildId":  "build_ebd433f7bb4a",
+                                   "Variant":  "Instrumented",
+                                   "NativeSymbols":  "SymbolTable"
+                               },
+                  "RawCapture":  "Shop-first-open-after-process.data",
+                  "RawCaptureSha256":  "a44f07cbffe5a80996b23ac64938d9ef8e1cea89ea18e47eb15863f0ad628796",
+                  "Summary":  {
+                                  "sessionId":  "bbabdc7d",
+                                  "capture":  "C:\\Users\\kiki\\AppData\\Local\\Temp\\Golfie-Milestone-Redo\\Shop-first-open-after-process.data",
+                                  "loaded":  false,
+                                  "captureKind":  "player",
+                                  "frameRange":  {
+                                                     "first":  0,
+                                                     "last":  300,
+                                                     "count":  301
+                                                 },
+                                  "analyzedRange":  {
+                                                        "first":  1,
+                                                        "last":  300,
+                                                        "count":  300
+                                                    },
+                                  "sort":  "cpu",
+                                  "cpuFrameMs":  {
+                                                     "min":  7.783,
+                                                     "p25":  16.494,
+                                                     "median":  16.648,
+                                                     "p75":  16.806,
+                                                     "p95":  17.03,
+                                                     "max":  77.958,
+                                                     "mean":  16.957
+                                                 },
+                                  "mainActiveMs":  {
+                                                       "min":  3.153,
+                                                       "p25":  6.295,
+                                                       "median":  6.976,
+                                                       "p75":  8.25,
+                                                       "p95":  9.509,
+                                                       "max":  77.936,
+                                                       "mean":  7.711
+                                                   },
+                                  "renderActiveMs":  {
+                                                         "min":  1.453,
+                                                         "p25":  4.445,
+                                                         "median":  5.161,
+                                                         "p75":  5.961,
+                                                         "p95":  7.395,
+                                                         "max":  9.432,
+                                                         "mean":  5.176
+                                                     },
+                                  "gpuFrameMs":  {
+                                                     "min":  11.164,
+                                                     "p25":  15.615,
+                                                     "median":  16.557,
+                                                     "p75":  17.458,
+                                                     "p95":  19.01,
+                                                     "max":  27.056,
+                                                     "mean":  16.507
+                                                 },
+                                  "gcAllocBytes":  {
+                                                       "min":  0.0,
+                                                       "p25":  0.0,
+                                                       "median":  0.0,
+                                                       "p75":  0.0,
+                                                       "p95":  40.0,
+                                                       "max":  971124.0,
+                                                       "mean":  7121.0
+                                                   },
+                                  "budget":  {
+                                                 "targetFrameMs":  16.667,
+                                                 "framesOverBudget":  142,
+                                                 "percentOverBudget":  47.3
+                                             },
+                                  "medianFrame":  166,
+                                  "hiccupFrames":  2,
+                                  "gcFrames":  18,
+                                  "spikes":  [
+                                                 {
+                                                     "frame":  70,
+                                                     "cpuMs":  77.958,
+                                                     "mainActiveMs":  77.936,
+                                                     "renderActiveMs":  2.78,
+                                                     "gpuMs":  21.04,
+                                                     "gcAllocBytes":  971124,
+                                                     "bottleneck":  "cpu",
+                                                     "overBudget":  true,
+                                                     "hiccup":  true
+                                                 },
+                                                 {
+                                                     "frame":  32,
+                                                     "cpuMs":  73.464,
+                                                     "mainActiveMs":  73.447,
+                                                     "renderActiveMs":  3.501,
+                                                     "gpuMs":  19.945,
+                                                     "gcAllocBytes":  436539,
+                                                     "bottleneck":  "cpu",
+                                                     "overBudget":  true,
+                                                     "hiccup":  true
+                                                 },
+                                                 {
+                                                     "frame":  36,
+                                                     "cpuMs":  30.811,
+                                                     "mainActiveMs":  30.793,
+                                                     "renderActiveMs":  7.964,
+                                                     "gpuMs":  23.747,
+                                                     "gcAllocBytes":  589216,
+                                                     "bottleneck":  "cpu",
+                                                     "overBudget":  true,
+                                                     "hiccup":  false
+                                                 },
+                                                 {
+                                                     "frame":  143,
+                                                     "cpuMs":  17.742,
+                                                     "mainActiveMs":  6.915,
+                                                     "renderActiveMs":  4.115,
+                                                     "gpuMs":  16.646,
+                                                     "gcAllocBytes":  0,
+                                                     "bottleneck":  "none",
+                                                     "overBudget":  true,
+                                                     "hiccup":  false
+                                                 },
+                                                 {
+                                                     "frame":  270,
+                                                     "cpuMs":  17.356,
+                                                     "mainActiveMs":  6.222,
+                                                     "renderActiveMs":  9.432,
+                                                     "gpuMs":  17.556,
+                                                     "gcAllocBytes":  0,
+                                                     "bottleneck":  "gpu",
+                                                     "overBudget":  true,
+                                                     "hiccup":  false
+                                                 }
+                                             ]
+                              },
+                  "SelectedFrameCounters":  {
+                                                "sessionId":  "bbabdc7d",
+                                                "loaded":  false,
+                                                "analyzedRange":  {
+                                                                      "first":  32,
+                                                                      "last":  32,
+                                                                      "count":  1
+                                                                  },
+                                                "counters":  [
+                                                                 {
+                                                                     "name":  "GC Allocated In Frame",
+                                                                     "category":  "Memory",
+                                                                     "unit":  "Bytes",
+                                                                     "stats":  {
+                                                                                   "min":  436539.0,
+                                                                                   "p25":  436539.0,
+                                                                                   "median":  436539.0,
+                                                                                   "p75":  436539.0,
+                                                                                   "p95":  436539.0,
+                                                                                   "max":  436539.0,
+                                                                                   "mean":  436539.0
+                                                                               },
+                                                                     "valuesTotal":  1,
+                                                                     "valuesTruncated":  false,
+                                                                     "values":  [
+                                                                                    {
+                                                                                        "frame":  32,
+                                                                                        "value":  436539.0
+                                                                                    }
+                                                                                ]
+                                                                 },
+                                                                 {
+                                                                     "name":  "Texture Memory",
+                                                                     "category":  "Memory",
+                                                                     "unit":  "Bytes",
+                                                                     "stats":  {
+                                                                                   "min":  75119365.0,
+                                                                                   "p25":  75119365.0,
+                                                                                   "median":  75119365.0,
+                                                                                   "p75":  75119365.0,
+                                                                                   "p95":  75119365.0,
+                                                                                   "max":  75119365.0,
+                                                                                   "mean":  75119365.0
+                                                                               },
+                                                                     "valuesTotal":  1,
+                                                                     "valuesTruncated":  false,
+                                                                     "values":  [
+                                                                                    {
+                                                                                        "frame":  32,
+                                                                                        "value":  75119365.0
+                                                                                    }
+                                                                                ]
+                                                                 },
+                                                                 {
+                                                                     "name":  "SetPass Calls Count",
+                                                                     "category":  "Render",
+                                                                     "unit":  "Count",
+                                                                     "stats":  {
+                                                                                   "min":  42.0,
+                                                                                   "p25":  42.0,
+                                                                                   "median":  42.0,
+                                                                                   "p75":  42.0,
+                                                                                   "p95":  42.0,
+                                                                                   "max":  42.0,
+                                                                                   "mean":  42.0
+                                                                               },
+                                                                     "valuesTotal":  1,
+                                                                     "valuesTruncated":  false,
+                                                                     "values":  [
+                                                                                    {
+                                                                                        "frame":  32,
+                                                                                        "value":  42.0
+                                                                                    }
+                                                                                ]
+                                                                 },
+                                                                 {
+                                                                     "name":  "Draw Calls Count",
+                                                                     "category":  "Render",
+                                                                     "unit":  "Count",
+                                                                     "stats":  {
+                                                                                   "min":  46.0,
+                                                                                   "p25":  46.0,
+                                                                                   "median":  46.0,
+                                                                                   "p75":  46.0,
+                                                                                   "p95":  46.0,
+                                                                                   "max":  46.0,
+                                                                                   "mean":  46.0
+                                                                               },
+                                                                     "valuesTotal":  1,
+                                                                     "valuesTruncated":  false,
+                                                                     "values":  [
+                                                                                    {
+                                                                                        "frame":  32,
+                                                                                        "value":  46.0
+                                                                                    }
+                                                                                ]
+                                                                 },
+                                                                 {
+                                                                     "name":  "Draw Calls Count",
+                                                                     "category":  "UI Toolkit",
+                                                                     "unit":  "Count",
+                                                                     "stats":  {
+                                                                                   "min":  0.0,
+                                                                                   "p25":  0.0,
+                                                                                   "median":  0.0,
+                                                                                   "p75":  0.0,
+                                                                                   "p95":  0.0,
+                                                                                   "max":  0.0,
+                                                                                   "mean":  0.0
+                                                                               },
+                                                                     "valuesTotal":  1,
+                                                                     "valuesTruncated":  false,
+                                                                     "values":  [
+                                                                                    {
+                                                                                        "frame":  32,
+                                                                                        "value":  0.0
+                                                                                    }
+                                                                                ]
+                                                                 }
+                                                             ],
+                                                "unknown":  [
+
+                                                            ]
+                                            },
+                  "Markers":  [
+                                  {
+                                      "name":  "Golfie.Shop.OpenContent",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  1,
+                                      "selfPercent":  0.316,
+                                      "selfMs":  {
+                                                     "sum":  15.427,
+                                                     "mean":  15.427,
+                                                     "median":  15.427,
+                                                     "min":  15.427,
+                                                     "max":  15.427,
+                                                     "perAnalyzedFrame":  0.051
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  15.751,
+                                                      "mean":  15.751,
+                                                      "median":  15.751,
+                                                      "min":  15.751,
+                                                      "max":  15.751,
+                                                      "maxFrame":  32,
+                                                      "perAnalyzedFrame":  0.053
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  101572,
+                                                           "mean":  101572.0,
+                                                           "max":  101572
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  32,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  2531,
+                                                       "selfMs":  15.427
+                                                   },
+                                      "heaviestGc":  {
+                                                         "frame":  32,
+                                                         "thread":  "Main Thread",
+                                                         "sampleId":  2531,
+                                                         "gcAllocBytes":  101572
+                                                     }
+                                  },
+                                  {
+                                      "name":  "Golfie.Shop.OpenStore",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  1,
+                                      "selfPercent":  0.244,
+                                      "selfMs":  {
+                                                     "sum":  11.942,
+                                                     "mean":  11.942,
+                                                     "median":  11.942,
+                                                     "min":  11.942,
+                                                     "max":  11.942,
+                                                     "perAnalyzedFrame":  0.04
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  12.023,
+                                                      "mean":  12.023,
+                                                      "median":  12.023,
+                                                      "min":  12.023,
+                                                      "max":  12.023,
+                                                      "maxFrame":  32,
+                                                      "perAnalyzedFrame":  0.04
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  26079,
+                                                           "mean":  26079.0,
+                                                           "max":  26079
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  32,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  3605,
+                                                       "selfMs":  11.942
+                                                   },
+                                      "heaviestGc":  {
+                                                         "frame":  32,
+                                                         "thread":  "Main Thread",
+                                                         "sampleId":  3605,
+                                                         "gcAllocBytes":  26079
+                                                     }
+                                  },
+                                  {
+                                      "name":  "Golfie.Shop.CreateRow",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  9,
+                                      "selfPercent":  0.039,
+                                      "selfMs":  {
+                                                     "sum":  1.926,
+                                                     "mean":  1.926,
+                                                     "median":  1.926,
+                                                     "min":  1.926,
+                                                     "max":  1.926,
+                                                     "perAnalyzedFrame":  0.006
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  13.239,
+                                                      "mean":  13.239,
+                                                      "median":  13.239,
+                                                      "min":  13.239,
+                                                      "max":  13.239,
+                                                      "maxFrame":  36,
+                                                      "perAnalyzedFrame":  0.044
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  8820,
+                                                           "mean":  8820.0,
+                                                           "max":  8820
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  36,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  342,
+                                                       "selfMs":  1.499
+                                                   },
+                                      "heaviestGc":  {
+                                                         "frame":  36,
+                                                         "thread":  "Main Thread",
+                                                         "sampleId":  342,
+                                                         "gcAllocBytes":  1898
+                                                     }
+                                  },
+                                  {
+                                      "name":  "Golfie.UI.dll!Golfie.UI::ShopPopup.Update() [Invoke]",
+                                      "category":  "Scripts",
+                                      "framesPresent":  268,
+                                      "calls":  268,
+                                      "selfPercent":  0.038,
+                                      "selfMs":  {
+                                                     "sum":  1.836,
+                                                     "mean":  0.007,
+                                                     "median":  0.002,
+                                                     "min":  0.001,
+                                                     "max":  0.379,
+                                                     "perAnalyzedFrame":  0.006
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  1.855,
+                                                      "mean":  0.007,
+                                                      "median":  0.002,
+                                                      "min":  0.001,
+                                                      "max":  0.385,
+                                                      "maxFrame":  213,
+                                                      "perAnalyzedFrame":  0.006
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  3176,
+                                                           "mean":  11.9,
+                                                           "max":  794
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  213,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  173,
+                                                       "selfMs":  0.379
+                                                   },
+                                      "heaviestGc":  {
+                                                         "frame":  91,
+                                                         "thread":  "Main Thread",
+                                                         "sampleId":  97,
+                                                         "gcAllocBytes":  794
+                                                     }
+                                  },
+                                  {
+                                      "name":  "Golfie.Shop.ItemsReady",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  1,
+                                      "selfPercent":  0.022,
+                                      "selfMs":  {
+                                                     "sum":  1.058,
+                                                     "mean":  1.058,
+                                                     "median":  1.058,
+                                                     "min":  1.058,
+                                                     "max":  1.058,
+                                                     "perAnalyzedFrame":  0.004
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  14.469,
+                                                      "mean":  14.469,
+                                                      "median":  14.469,
+                                                      "min":  14.469,
+                                                      "max":  14.469,
+                                                      "maxFrame":  36,
+                                                      "perAnalyzedFrame":  0.048
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  7362,
+                                                           "mean":  7362.0,
+                                                           "max":  7362
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  36,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  333,
+                                                       "selfMs":  1.058
+                                                   },
+                                      "heaviestGc":  {
+                                                         "frame":  36,
+                                                         "thread":  "Main Thread",
+                                                         "sampleId":  333,
+                                                         "gcAllocBytes":  7362
+                                                     }
+                                  },
+                                  {
+                                      "name":  "Golfie.UI.dll!Golfie.UI::CurrencyLabel.OnEnable() [Invoke]",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  2,
+                                      "selfPercent":  0.002,
+                                      "selfMs":  {
+                                                     "sum":  0.077,
+                                                     "mean":  0.077,
+                                                     "median":  0.077,
+                                                     "min":  0.077,
+                                                     "max":  0.077,
+                                                     "perAnalyzedFrame":  0.0
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  0.08,
+                                                      "mean":  0.08,
+                                                      "median":  0.08,
+                                                      "min":  0.08,
+                                                      "max":  0.08,
+                                                      "maxFrame":  32,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  724,
+                                                           "mean":  724.0,
+                                                           "max":  724
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  32,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  2437,
+                                                       "selfMs":  0.059
+                                                   },
+                                      "heaviestGc":  {
+                                                         "frame":  32,
+                                                         "thread":  "Main Thread",
+                                                         "sampleId":  2454,
+                                                         "gcAllocBytes":  364
+                                                     }
+                                  },
+                                  {
+                                      "name":  "Golfie.UI.dll!Golfie.UI::Popup.Awake() [Invoke]",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  1,
+                                      "selfPercent":  0.002,
+                                      "selfMs":  {
+                                                     "sum":  0.073,
+                                                     "mean":  0.073,
+                                                     "median":  0.073,
+                                                     "min":  0.073,
+                                                     "max":  0.073,
+                                                     "perAnalyzedFrame":  0.0
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  0.073,
+                                                      "mean":  0.073,
+                                                      "median":  0.073,
+                                                      "min":  0.073,
+                                                      "max":  0.073,
+                                                      "maxFrame":  32,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  0,
+                                                           "mean":  0.0,
+                                                           "max":  0
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  32,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  2518,
+                                                       "selfMs":  0.073
+                                                   }
+                                  },
+                                  {
+                                      "name":  "Golfie.UI.dll!Golfie.UI::PressFeedback.Awake() [Invoke]",
+                                      "category":  "Scripts",
+                                      "framesPresent":  2,
+                                      "calls":  15,
+                                      "selfPercent":  0.001,
+                                      "selfMs":  {
+                                                     "sum":  0.056,
+                                                     "mean":  0.028,
+                                                     "median":  0.024,
+                                                     "min":  0.024,
+                                                     "max":  0.031,
+                                                     "perAnalyzedFrame":  0.0
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  0.056,
+                                                      "mean":  0.028,
+                                                      "median":  0.024,
+                                                      "min":  0.024,
+                                                      "max":  0.031,
+                                                      "maxFrame":  32,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  0,
+                                                           "mean":  0.0,
+                                                           "max":  0
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  32,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  2517,
+                                                       "selfMs":  0.01
+                                                   }
+                                  },
+                                  {
+                                      "name":  "Golfie.Services.dll!Golfie.Services::Bootstrap.Start() [Coroutine: MoveNext] [Invoke]",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  1,
+                                      "selfPercent":  0.001,
+                                      "selfMs":  {
+                                                     "sum":  0.055,
+                                                     "mean":  0.055,
+                                                     "median":  0.055,
+                                                     "min":  0.055,
+                                                     "max":  0.055,
+                                                     "perAnalyzedFrame":  0.0
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  0.056,
+                                                      "mean":  0.056,
+                                                      "median":  0.056,
+                                                      "min":  0.056,
+                                                      "max":  0.056,
+                                                      "maxFrame":  81,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  64,
+                                                           "mean":  64.0,
+                                                           "max":  64
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  81,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  179,
+                                                       "selfMs":  0.055
+                                                   },
+                                      "heaviestGc":  {
+                                                         "frame":  81,
+                                                         "thread":  "Main Thread",
+                                                         "sampleId":  179,
+                                                         "gcAllocBytes":  64
+                                                     }
+                                  },
+                                  {
+                                      "name":  "Golfie.UI.dll!Golfie.UI::ShopPopup.OnEnable() [Invoke]",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  1,
+                                      "selfPercent":  0.001,
+                                      "selfMs":  {
+                                                     "sum":  0.051,
+                                                     "mean":  0.051,
+                                                     "median":  0.051,
+                                                     "min":  0.051,
+                                                     "max":  0.051,
+                                                     "perAnalyzedFrame":  0.0
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  27.827,
+                                                      "mean":  27.827,
+                                                      "median":  27.827,
+                                                      "min":  27.827,
+                                                      "max":  27.827,
+                                                      "maxFrame":  32,
+                                                      "perAnalyzedFrame":  0.093
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  1232,
+                                                           "mean":  1232.0,
+                                                           "max":  1232
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  32,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  2519,
+                                                       "selfMs":  0.051
+                                                   },
+                                      "heaviestGc":  {
+                                                         "frame":  32,
+                                                         "thread":  "Main Thread",
+                                                         "sampleId":  2519,
+                                                         "gcAllocBytes":  1232
+                                                     }
+                                  },
+                                  {
+                                      "name":  "Golfie.Services.dll!Golfie.Services::Bootstrap.Start() [Coroutine: System.Collections.IEnumerator.get_Current] [Invoke]",
+                                      "category":  "Scripts",
+                                      "framesPresent":  1,
+                                      "calls":  1,
+                                      "selfPercent":  0.0,
+                                      "selfMs":  {
+                                                     "sum":  0.001,
+                                                     "mean":  0.001,
+                                                     "median":  0.001,
+                                                     "min":  0.001,
+                                                     "max":  0.001,
+                                                     "perAnalyzedFrame":  0.0
+                                                 },
+                                      "totalMs":  {
+                                                      "sum":  0.001,
+                                                      "mean":  0.001,
+                                                      "median":  0.001,
+                                                      "min":  0.001,
+                                                      "max":  0.001,
+                                                      "maxFrame":  81,
+                                                      "perAnalyzedFrame":  0.0
+                                                  },
+                                      "gcAllocBytes":  {
+                                                           "sum":  0,
+                                                           "mean":  0.0,
+                                                           "max":  0
+                                                       },
+                                      "heaviest":  {
+                                                       "frame":  81,
+                                                       "thread":  "Main Thread",
+                                                       "sampleId":  181,
+                                                       "selfMs":  0.001
+                                                   }
+                                  }
+                              ]
+              },
+    "StatePreservation":  {
+                              "Utc":  "2026-12-07T19:41:02.2979841Z",
+                              "V6Files":  4,
+                              "V6BytesPreservedAcrossBaseline":  true,
+                              "RestoredApk":  "Golfie-Development-after.apk",
+                              "Revision":  16,
+                              "Coins":  350,
+                              "XP":  480,
+                              "Pending":  0,
+                              "StayAwakeRestored":  0
+                          }
+}

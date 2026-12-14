@@ -1,3 +1,4 @@
+using Golfie.Contracts;
 using Golfie.Services;
 using Golfie.Save;
 using LitMotion;
@@ -18,6 +19,7 @@ namespace Golfie.UI
 		[SerializeField] [Required] private TMP_Text accountLevel;
 		[SerializeField] [Required] private TMP_Text xpLabel;
 		[SerializeField] [Required] private Graphic badge;
+		[SerializeField, Required] private GameObject progression, practice;
 
 		[Tooltip("Stretches from the left of the bar; its right anchor is set to the progress.")]
 		[SerializeField]
@@ -25,6 +27,8 @@ namespace Golfie.UI
 		private RectTransform xpFill;
 
 		private MotionHandle _fill;
+		private ProgressionDefinition _shownRules;
+		private int _shownXp;
 		private ISaveService _progress;
 		private IAccountService _account;
 
@@ -36,29 +40,51 @@ namespace Golfie.UI
 			if (_account != null) _account.IdentityChanged += RefreshName;
 			RefreshName();
 			_progress.ProgressChanged += RefreshProgress;
-			_progress.SessionChanged += RefreshProgress;
-			RefreshProgress();
+			_progress.SessionChanged += RefreshSession;
+			RefreshSession();
 		}
 
 		private void OnDisable()
 		{
 			_progress.ProgressChanged -= RefreshProgress;
-			_progress.SessionChanged -= RefreshProgress;
+			_progress.SessionChanged -= RefreshSession;
 			if (_account != null) _account.IdentityChanged -= RefreshName;
 			_fill.TryCancel();
+			_shownRules = null;
 		}
 
 		private void RefreshName()
 		{
-			playerName.text = string.IsNullOrEmpty(_account?.Username) ? "Guest" : _account.Username;
+			playerName.text = _account?.LocalOnly == true ? "Local player" :
+				_account?.IsSignedIn != true ? "Offline" :
+				!string.IsNullOrEmpty(_account.Username) ? _account.Username :
+				_account.IsLinked ? "Unity Player" : "Guest";
+		}
+
+		private void RefreshSession()
+		{
+			bool hasProgress = _progress.Session != null;
+			progression.SetActive(hasProgress);
+			practice.SetActive(!hasProgress);
+			if (hasProgress)
+			{
+				if (!ReferenceEquals(_shownRules, _progress.Session.Definition.Progression)) RefreshProgress();
+				return;
+			}
+			_fill.TryCancel();
+			_shownRules = null;
+			xpFill.anchorMax = new Vector2(0f, xpFill.anchorMax.y);
 		}
 
 		private void RefreshProgress()
 		{
+			var rules = _progress.Session?.Definition.Progression;
+			if (rules == null) return;
 			int xp = _progress.Load(SaveKeys.Experience);
-			var economy = ServiceProvider.Economy;
-			if (economy.Config.Progression == null) return;
-			var rank = economy.Config.Progression.Evaluate(xp);
+			if (ReferenceEquals(_shownRules, rules) && _shownXp == xp) return;
+			_shownRules = rules;
+			_shownXp = xp;
+			var rank = rules.Evaluate(xp);
 			rankName.text = rank.Rank.Title;
 			accountLevel.text = rank.Level.ToString();
 			var color = rank.Rank.BadgeColor;
@@ -70,7 +96,7 @@ namespace Golfie.UI
 			if (!Mathf.Approximately(xpFill.anchorMax.x, progress))
 				_fill = LMotion.Create(xpFill.anchorMax.x, progress, 0.9f)
 							   .WithEase(Ease.OutCubic).WithDelay(0.4f)
-							   .Bind(x => xpFill.anchorMax = new Vector2(x, xpFill.anchorMax.y)).AddTo(this);
+							   .Bind(xpFill, static (x, fill) => fill.anchorMax = new Vector2(x, fill.anchorMax.y));
 		}
 	}
 }

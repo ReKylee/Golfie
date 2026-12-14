@@ -498,6 +498,17 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 56154234}
   m_CullTransparentMesh: 1
+--- !u!114 &63437071 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6702844963205386143, guid: b8154ad38b72c0e4380ef749b668828d, type: 3}
+  m_PrefabInstance: {fileID: 620315824538190569}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0bf76c518852fa840a665262b7150d7d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Golfie.UI::Golfie.UI.Popup
 --- !u!1 &99518680
 GameObject:
   m_ObjectHideFlags: 0
@@ -6273,6 +6284,13 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Golfie.UI::Golfie.UI.PopupLayer
   bannerPanel: {fileID: 620315824538190570}
+  blockingPanels:
+  - {fileID: 341176474}
+  - {fileID: 63437071}
+  - {fileID: 1535746289}
+  - {fileID: 242053947}
+  - {fileID: 1423510004}
+  - {fileID: 2063238651}
 --- !u!224 &753379330 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 451395787732038720, guid: 07fca9f8bd710ea4aa9eefd9b29b7773, type: 3}

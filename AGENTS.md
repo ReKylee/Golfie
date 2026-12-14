@@ -65,7 +65,7 @@ Keep layout, sprites, references and tuning on the prefab. Use concrete componen
 
 | Need | Existing components and how to use them |
 | --- | --- |
-| Panels and feedback | Put a `Popup` on the panel's group under `PopupLayer` for transitions, input and visibility. Add `PressFeedback` to a selectable or call `ElementFeedback.Play` for an accent. |
+| Panels and feedback | Put a `Popup` on the panel's group. In the Game scene, assign each menu popup once on `PopupLayer`. The shop is `bannerPanel`. All others, including the shop's nested Contents popup, go in `blockingPanels`. Assign controls and labels in the Inspector so reordering children cannot change their bindings. Add `PressFeedback` to a selectable or call `ElementFeedback.Play` for an accent. |
 | Inputs and rewards | Reuse `NumberPad`, `PlayerNameField`, `VolumeSlider`, `CurrencyLabel` and `RewardedAdButton`. Bind settings with `SettingsPages` and the existing account and privacy panels. |
 | Home map | `MapViewport` mounts the embedded or Addressable `CourseMap`. Assign its tee and ordered `LevelNode` slots. Keep the animated label on the pulse canvas. `MapTransition` handles focus and reveal. Bootstrap passes `CourseMap.ValidatePrefab` to `AddressableContent` so publication and installation use the same slot checks. |
 | Dotted trail | On `CoreMap/Path`, set `DottedPath`'s start to the tee, then assign each arc's end to a hole. Bend is the signed sweep in degrees. Positive bows left as you travel, negative bows right and zero draws a straight link. Set clearance for the plates and labels. Dots are centred on each span at the chosen spacing. `DottedPathPreview` refreshes the mesh on authoring changes. Scrolling and pulsing a label need no path updates. |

@@ -11,7 +11,8 @@ namespace Golfie.UI
     public sealed class PopupLayer : MonoBehaviour
     {
         [SerializeField] private Popup bannerPanel;
-        private Popup[] _panels;
+        [SerializeField] private Popup[] blockingPanels;
+
         private IAdBanners _ads;
         private int _visible;
         public bool IsClear => _visible == 0;
@@ -20,23 +21,22 @@ namespace Golfie.UI
         private void Awake()
         {
             _ads = ServiceProvider.Ads;
-            _panels = GetComponentsInChildren<Popup>(true);
-            foreach (var panel in _panels)
-            {
-                panel.VisibilityChanged += Count;
-                if (panel != bannerPanel && _ads != null)
-                    panel.VisibilityChanged += _ads.SetBlockingPopup;
-            }
+            if (bannerPanel) bannerPanel.VisibilityChanged += Count;
+            foreach (var panel in blockingPanels)
+                panel.VisibilityChanged += BlockingPanelChanged;
         }
 
         private void OnDestroy()
         {
-            foreach (var panel in _panels)
-            {
-                panel.VisibilityChanged -= Count;
-                if (panel != bannerPanel && _ads != null)
-                    panel.VisibilityChanged -= _ads.SetBlockingPopup;
-            }
+            if (bannerPanel) bannerPanel.VisibilityChanged -= Count;
+            foreach (var panel in blockingPanels)
+                panel.VisibilityChanged -= BlockingPanelChanged;
+        }
+
+        private void BlockingPanelChanged(bool shown)
+        {
+            Count(shown);
+            _ads?.SetBlockingPopup(shown);
         }
 
         private void Count(bool shown)

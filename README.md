@@ -13,7 +13,7 @@ Golfie is a portrait mini-golf puzzle game for Android. The project includes the
 3. For online work, sign in to Unity, open **Services > Golfie** and select **development-next** in the environment menu. Check the [deployment instructions](Unity/Golfie/Assets/_Project/Cloud/README.md) before publishing. Keep server secrets in UGS Secrets.
 4. For Android, choose **Android Development** for an instrumented APK or **Android Production** for a release AAB. Production requires provider setup, a release signing key and the Google Cloud project number. Use a [clean build](https://docs.unity.com/en-us/engine/6000.7/manual/building-and-publishing/build-clean-build) for release verification.
 
-After the age prompt, eligible players sign in anonymously. Open **Settings > Member > Connect account** to link a Unity Player Account and recover confirmed progress after reinstalling or changing phones. Pending offline results stay on the original device. Sync before uninstalling.
+After the age prompt, eligible players sign in anonymously. In **Settings > Member**, choose **Link guest progress** to keep this player on a new Unity Player Account. Choose **Restore existing account** to load a previous player. Switching replaces guest progress on this device. Rewards stay with the player who earned them. Sync pending results before switching or uninstalling.
 
 Under-13 profiles can select every included hole. A local win moves the Play button to the next hole on this device. Local play keeps cloud rewards, purchases, standings, ads and Analytics off. Teens can save online. Ads are adult-only. Configured builds check ad privacy automatically and show any required forms. Analytics needs a separate adult opt-in.
 

@@ -52,6 +52,7 @@ namespace Golfie.Save
         event Action<AdPlacement, AdReceipt> AdRewardConfirmed;
         event Action<SessionInfo> AssignmentConfirmed;
         Task AttachPlayerAsync(string playerId);
+        bool CanDetach(bool linked);
         void BeginConnection();
         Task OpenSessionAsync();
         void Disconnect();

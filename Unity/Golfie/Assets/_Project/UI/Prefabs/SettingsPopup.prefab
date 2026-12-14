@@ -1539,7 +1539,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Connect account
+  m_text: Link guest progress
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: c1561b689f58f584cafe23f13fbf9365, type: 2}
   m_sharedMaterial: {fileID: 2100000, guid: 09a175a54521f7c4b8fbdcfb7ea47c8c, type: 2}
@@ -4869,6 +4869,8 @@ MonoBehaviour:
   connect: {fileID: 4881565963619724879}
   restore: {fileID: 21846796317387991}
   manage: {fileID: 7727984809911240266}
+  connectLabel: {fileID: 4025265837533621998}
+  restoreLabel: {fileID: 9146839900938220337}
 --- !u!1 &6209580700074296320
 GameObject:
   m_ObjectHideFlags: 0
@@ -6180,7 +6182,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Use another account
+  m_text: Restore existing account
   m_TextDirection: 0
   m_fontAsset: {fileID: 11400000, guid: c1561b689f58f584cafe23f13fbf9365, type: 2}
   m_sharedMaterial: {fileID: 2100000, guid: 09a175a54521f7c4b8fbdcfb7ea47c8c, type: 2}

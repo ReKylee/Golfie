@@ -19,7 +19,7 @@ namespace Golfie.UI.Tests
         private GameObject _root;
         private FakeAccount _account;
         private IAccountService _previousAccount;
-        private TMP_Text _identity, _playerId, _status;
+        private TMP_Text _identity, _playerId, _status, _connectLabel, _restoreLabel;
         private TMP_InputField _username;
         private Button _connect, _restore, _rename, _manage;
 
@@ -39,6 +39,8 @@ namespace Golfie.UI.Tests
             _status = (TMP_Text)Reference("status");
             _connect = (Button)Reference("connect");
             _restore = (Button)Reference("restore");
+            _connectLabel = (TMP_Text)Reference("connectLabel");
+            _restoreLabel = (TMP_Text)Reference("restoreLabel");
             _manage = (Button)Reference("manage");
             using var field = new SerializedObject(Reference("nameField"));
             _username = (TMP_InputField)field.FindProperty("input").objectReferenceValue;
@@ -104,10 +106,12 @@ namespace Golfie.UI.Tests
             _restore.onClick.Invoke();
             Assert.That(_account.RestoreCalls, Is.Zero);
             Assert.That(_status.text, Does.Contain("unlinked"));
+            Assert.That(_restoreLabel.text, Is.EqualTo("Keep this player"));
 
             _account.IsSignedIn = true;
             _account.NotifyChanged();
             Assert.That(_identity.text, Is.EqualTo("Account connected"));
+            Assert.That(_status.text, Does.Not.Contain("lose"));
             Assert.That(_username.interactable && _manage.interactable, Is.True);
             _restore.onClick.Invoke();
             Assert.That(_account.RestoreCalls, Is.EqualTo(1));
@@ -128,21 +132,41 @@ namespace Golfie.UI.Tests
         }
 
         [Test]
-        public void PendingProgressBlocksRestoreAndGuestRequiresASecondClick()
+        public void GuestRestoreWarnsAboutLossAndRepeatingTheTapKeepsTheGuest()
+        {
+            Assert.That(_connectLabel.text, Is.EqualTo("Link guest progress"));
+            Assert.That(_restoreLabel.text, Is.EqualTo("Restore existing account"));
+            _restore.onClick.Invoke();
+            Assert.That(_status.text, Does.Contain("lose your guest progress").And.Contain("Rewards won't transfer"));
+            Assert.That(_connectLabel.text, Is.EqualTo("Switch accounts"));
+            Assert.That(_restoreLabel.text, Is.EqualTo("Keep guest progress"));
+            _restore.onClick.Invoke();
+            Assert.That(_account.RestoreCalls, Is.Zero);
+            Assert.That(_connectLabel.text, Is.EqualTo("Link guest progress"));
+            Assert.That(_restoreLabel.text, Is.EqualTo("Restore existing account"));
+
+            _restore.onClick.Invoke();
+            _connect.onClick.Invoke();
+            Assert.That(_account.RestoreCalls, Is.EqualTo(1));
+            Assert.That(_account.LinkCalls, Is.Zero);
+        }
+
+        [Test]
+        public void PendingProgressBlocksRestoreEvenAfterTheWarning()
         {
             _restore.onClick.Invoke();
             Assert.That(_status.text, Does.Contain("guest"));
             _account.CanSwitchAccount = false;
-            _restore.onClick.Invoke();
-            _restore.onClick.Invoke();
+            _connect.onClick.Invoke();
             Assert.That(_account.RestoreCalls, Is.Zero);
             Assert.That(_status.text, Does.Contain("syncing"));
+            Assert.That(_connectLabel.text, Is.EqualTo("Link guest progress"));
 
             _account.CanSwitchAccount = true;
             _restore.onClick.Invoke();
             Assert.That(_account.RestoreCalls, Is.Zero);
             Assert.That(_status.text, Does.Contain("guest"));
-            _restore.onClick.Invoke();
+            _connect.onClick.Invoke();
             Assert.That(_account.RestoreCalls, Is.EqualTo(1));
         }
 

@@ -130,7 +130,7 @@ namespace Golfie.Services
 
         public bool CanSwitch() => _opened && _sync.IsCompleted && !_save.IsSyncing &&
             !_economy.PracticingRound && !_store.IsBusy && !_ads.IsBusy &&
-            (_account.RequiresSignIn || _save.PendingCount == 0 && _save.ActiveAttempt == null);
+            (_account.RequiresSignIn || _save.CanDetach(_account.IsLinked));
 
         public void PrepareSwitch()
         {

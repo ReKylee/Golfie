@@ -141,6 +141,10 @@ namespace Golfie.Save
             return gift;
         }
 
+        // Unlinked guests cannot return to recover an outstanding payment after switching.
+        bool IPlayerSave.CanDetach(bool linked) => PendingCount == 0 && !HasOfflineAttempt &&
+            _data.Attempt == null && (linked || _data.Checkouts == null);
+
         public void BeginConnection()
         {
             // Keep confirmed balances and actionable notices while the initial request is pending.
@@ -152,11 +156,11 @@ namespace Golfie.Save
         public async Task OpenSessionAsync()
         {
             await _gate.WaitAsync();
+            var previous = Session;
             try
             {
                 if (RefreshRequested != null) _notifications.Connect();
                 ExecuteBatchRequest claims = null;
-            var previous = Session;
                 if (PendingCount > 0 && !NeedsReview && _data.Pending[0].Kind == CommandKind.OfflineWin)
                 {
                     if (_data.InFlight == null) await CommitAsync(next => claims = next.PrepareBatch());

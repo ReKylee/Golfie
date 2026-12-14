@@ -12,7 +12,6 @@ namespace Golfie.UI.Tests
 {
     [Category("Integration")]
     [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
-    [PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public sealed class SettingsPrefabTests
     {
         [Test]

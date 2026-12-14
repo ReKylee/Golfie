@@ -15,8 +15,6 @@ namespace Golfie.Tests
 {
     [Explicit("Creates temporary player-specific overrides and schedules a project message in development-next.")]
     [Category("Integration")]
-    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup)),
-     PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public sealed class UnityOverrideProofTests : DevelopmentPlayerFixture
     {
         [UnityTest]

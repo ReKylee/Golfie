@@ -19,27 +19,13 @@ using Object = UnityEngine.Object;
 
 namespace Golfie.Economy.Tests
 {
-    public sealed class GameSceneStartup : IPrebuildSetup, IPostBuildCleanup
+    public sealed class GameSceneStartup : IPrebuildSetup
     {
-        private const string Startup = "Golfie.Tests.Startup";
-
-        // The test fixture supplies account data; Bootstrap must not open the player's account.
-        public void Setup()
-        {
-            SessionState.SetString(Startup, AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
-            EditorSceneManager.playModeStartScene =
-                AssetDatabase.LoadAssetAtPath<SceneAsset>(SceneManager.GetActiveScene().path);
-        }
-
-        public void Cleanup()
-        {
-            string path = SessionState.GetString(Startup, "");
-            EditorSceneManager.playModeStartScene = path.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(path);
-            SessionState.EraseString(Startup);
-        }
+        // The runner activates its own scene before Play. Never nominate that temporary asset for later plays.
+        public void Setup() => EditorSceneManager.playModeStartScene = null;
     }
 
-    [PrebuildSetup(typeof(GameSceneStartup)), PostBuildCleanup(typeof(GameSceneStartup))]
+    [PrebuildSetup(typeof(GameSceneStartup))]
     public abstract class GameSceneFixture
     {
         protected static EconomyDefinition ShippedConfig =>

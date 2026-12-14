@@ -13,7 +13,6 @@ namespace Golfie.UI.Tests
 {
     [Category("Integration")]
     [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
-    [PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public sealed class AccountSettingsTests
     {
         private GameObject _root;

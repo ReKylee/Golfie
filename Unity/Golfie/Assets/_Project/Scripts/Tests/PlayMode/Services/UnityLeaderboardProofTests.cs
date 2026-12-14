@@ -20,8 +20,7 @@ using UnityEngine.TestTools;
 namespace Golfie.Tests
 {
     [TestFixture, Category("Unit")]
-    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup)),
-     PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
+    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public sealed class LeaderboardRankingTests
     {
         [TestCase(false)]
@@ -50,8 +49,6 @@ namespace Golfie.Tests
 
     [Explicit("Compares an online win and an approved offline win for disposable development-next players. Requires permission to remove the test scores.")]
     [Category("System")]
-    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup)),
-     PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public sealed class UnityLeaderboardProofTests : DevelopmentPlayerFixture
     {
         [UnityTest]

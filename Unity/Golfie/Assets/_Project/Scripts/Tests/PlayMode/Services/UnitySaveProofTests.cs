@@ -22,6 +22,7 @@ using UnityEngine.TestTools;
 
 namespace Golfie.Tests
 {
+    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public abstract class DevelopmentPlayerFixture
     {
         protected const string Project = "e2a0973f-0e92-4ae4-b9a7-a3ddcad4a02f";
@@ -145,8 +146,6 @@ namespace Golfie.Tests
 
     [Explicit("Uses a disposable Authentication profile in development-next.")]
     [Category("System")]
-    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup)),
-     PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public sealed class UnitySaveProofTests : DevelopmentPlayerFixture
     {
         [UnityTest]
@@ -224,8 +223,6 @@ namespace Golfie.Tests
 
     [Explicit("Validates development-next Access Control with a disposable player.")]
     [Category("Integration")]
-    [PrebuildSetup(typeof(Golfie.Economy.Tests.GameSceneStartup)),
-     PostBuildCleanup(typeof(Golfie.Economy.Tests.GameSceneStartup))]
     public sealed class UnityPlayerAccessTests : DevelopmentPlayerFixture
     {
         [UnityTest]

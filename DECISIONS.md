@@ -282,3 +282,29 @@ Chose: The ball stops once it's slower than 0.05 m/s on nearly flat ground, and 
 
 AI: Claude wrote the code.
 Who: Peleg
+
+### 2026-12-15 - Surfaces
+
+Options: A surface component or asset / Presets / A look and a physics material with the same name
+
+Chose: A look and a physics material with the same name - Each ProBuilder shape gets its look from `Art/Surfaces` on the Mesh Renderer and the physics material of the same name on the Mesh Collider. A component would only hold those two references. The aim guide already reads the physics material, so a new surface needs no code.
+
+Who: Peleg
+
+### 2026-12-15 - The hole
+
+Options: A trigger the ball falls through / Cutting each green by hand in ProBuilder / A Hole prefab and a command that cuts the green around it
+
+Chose: A Hole prefab and a Cut Hole command - The ball drops through a real opening, so the aim guide shows the same path as the shot. The hole is the same size in every level, and moving it only needs another cut. The cup is black and 1.5 m deep so it reads as a pit, not a cup.
+
+AI: Claude compared how other golf games make holes and wrote `HoleCutter`. Peleg asked for a fixed-size hole that's easy to move, and for the black, deeper cup.
+Who: Peleg
+
+### 2026-12-15 - Out of bounds
+
+Options: Trigger boxes around the course / One trigger over the course / The forest ground itself
+
+Chose: The forest ground itself - The ball is out when it touches ground with the Forest physics material. There are no extra objects to place, and a ball in the cup can never set it off. The forest is level with the green, so the ball only touches it once its centre has crossed the edge, and a ball resting on the lip stays in. Forest goes behind the walls too, for balls that jump them.
+
+AI: Claude suggested trigger boxes first. Peleg suggested detecting the forest, and Claude wrote the code.
+Who: Peleg

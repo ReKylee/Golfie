@@ -12,6 +12,7 @@ namespace Golfie.Gameplay.Tests
     /// The ball is launched and stopped the way ShotController does it.
     /// </summary>
     [Category("Integration")]
+    [PrebuildSetup(typeof(Economy.Tests.GameSceneStartup))]
     public class ShotPathTests
     {
         private const float BallRadius = 0.225f;

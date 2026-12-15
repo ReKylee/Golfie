@@ -67,6 +67,20 @@ namespace Golfie.Gameplay.Tests
         }
 
         [UnityTest]
+        public IEnumerator GuidePassesThroughTheSpotTheBallLeft()
+        {
+            Ground(new Vector2(-50f, 0f), new Vector2(60f, 0f));
+            Box(new Vector3(0f, 0.5f, -34f), new Vector3(30f, 1f, 0.5f), Quaternion.identity, "Wall");
+            Rigidbody body = Ball();
+            yield return Settle();
+            var path = new Vector3[4096];
+
+            int count = ShotPath.Trace(body, body.GetComponent<Collider>(), Launch(1f), 0f, 200f, 1, path, out _);
+            // Straight back off the wall, a real ball rolls about 1.4 m past the spot it was launched from.
+            Assert.That(path[count - 1].z, Is.LessThan(-40f - BallRadius), "The guide stopped at the ball's starting spot.");
+        }
+
+        [UnityTest]
         public IEnumerator GuideNarrowsOnlyWhenBallGoesPastIt()
         {
             Ground(new Vector2(-50f, 0f), new Vector2(60f, 0f));
@@ -139,7 +153,7 @@ namespace Golfie.Gameplay.Tests
 
         private Rigidbody Ball()
         {
-            var ball = new GameObject("Ball");
+            var ball = new GameObject("Ball") { layer = LayerMask.NameToLayer("GolfBall") };
             _made.Add(ball);
             ball.transform.position = new Vector3(0f, BallRadius, -40f);
             var collider = ball.AddComponent<SphereCollider>();

@@ -35,6 +35,9 @@ namespace Golfie.Gameplay
 
         private static readonly float MinRestNormalY = Mathf.Cos(MaxRestSlope * Mathf.Deg2Rad);
 
+        // The ball's own layer. The ball and its renderer use it, and level geometry must not.
+        private const string BallLayer = "GolfBall";
+
         /// <summary>
         /// Most points Trace writes for a path of the given length and bounces: one per step, one per wall and the
         /// step it cuts short, and a few for the start and the last short step.
@@ -78,9 +81,11 @@ namespace Golfie.Gameplay
             continues = false;
             Bounds bounds = ball.bounds;
             float radius = bounds.extents.y;
+            // The ball will have left its starting spot by the time the path comes back to it, so the casts skip it.
+            int layers = Physics.DefaultRaycastLayers & ~LayerMask.GetMask(BallLayer);
             if (new Vector3(launch.x, 0f, launch.z) == Vector3.zero
                 || !Physics.Raycast(bounds.center, Vector3.down, out RaycastHit ground, radius + MaxDrop,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                    layers, QueryTriggerInteraction.Ignore))
             {
                 return 0;
             }
@@ -120,7 +125,7 @@ namespace Golfie.Gameplay
 
                     // The sphere is a little smaller than the ball, so it clears the ground it rolls on and meets only walls and ramps.
                     if (Physics.SphereCast(motion.Center, radius * 0.9f, motion.Direction, out RaycastHit wall, step,
-                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                            layers, QueryTriggerInteraction.Ignore)
                         && wall.normal.y < MinGroundNormalY)
                     {
                         motion.Center += motion.Direction * wall.distance;
@@ -163,7 +168,7 @@ namespace Golfie.Gameplay
                     // Casting down from one step above the next point finds the ground on ramps up to 45 degrees.
                     Vector3 next = motion.Center + motion.Direction * step;
                     if (!Physics.Raycast(next + Vector3.up * step, Vector3.down, out ground, step + radius + MaxDrop,
-                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                            layers, QueryTriggerInteraction.Ignore))
                     {
                         continues = true;
                         return count;

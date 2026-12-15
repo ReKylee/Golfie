@@ -6,7 +6,7 @@ namespace Golfie.Gameplay
     /// <summary>
     /// Draws the aim guide and the power ring on the ground under the ball while a shot is aimed.
     /// Both hide at zero power, so they stay hidden while the ball rolls and while the finger is above its start point.
-    /// The guide draws the path from <see cref="ShotPath.Trace"/>. When the ball would carry on past the guide's
+    /// The guide draws the path from <see cref="ShotPath.Trace"/>. When the ball would keep going past the guide's
     /// length, its last bounce or a drop, the guide's last stretch narrows to show that the ball keeps going.
     /// </summary>
     public sealed class ShotVisuals : MonoBehaviour
@@ -64,7 +64,7 @@ namespace Golfie.Gameplay
             _width = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.5f, 1f), new Keyframe(1f, 1f));
 
             // startColor and endColor only change a gradient's first and last keys,
-            // so any middle keys left on the Line Renderer would show as colors around the ring.
+            // so any middle keys left on the Line Renderer would show as colours around the ring.
             powerRing.colorGradient = new Gradient();
 
             // The ring keeps its shape, so its points are placed once around this object's centre.

@@ -18,6 +18,8 @@ Paths below are relative to `Unity/Golfie/Assets/_Project`. Start in `Data` for 
 | --- | --- |
 | `Data/RemoteConfig` | All active `.rc` files in one folder. Name each file after its key. Edit in **Services > Golfie**. |
 | `Data/Events` | Game Override drafts. Saving the first campaign creates this folder. |
+| `Data/PhysicsMaterials`, `Art/Surfaces` | Each surface's physics material and look, paired by name: Grass, Wall, Block and Cup. Forest uses Grass physics. |
+| `Courses` | Level prefabs and the `Hole` prefab. |
 | `Data/Items`, `Data/IAP` | Native `Item` and `Skin` assets, and Unity IAP `.ucat` listings respectively. Preserve uSKU addresses and listing filenames. |
 | `Cloud/Code` | `GolfieEconomy.ccmu` links `Server` and the generated `Client`. Keep the Editor-only `Tests` assembly beside them. |
 | `Cloud/Triggers`, `Cloud/Leaderboards` | Use the UGS CLI for trigger files and Unity Deployment for board definitions. Saving progression generates `xp.lb`. |
@@ -26,7 +28,7 @@ Paths below are relative to `Unity/Golfie/Assets/_Project`. Start in `Data` for 
 | `Scripts/Contracts` | Engine-free definitions, shared progression rules, Cloud Code requests and results, typed save keys. |
 | `Scripts/Courses`, `Scripts/Economy` | Player area navigation and native item types respectively. |
 | `Scripts/Gameplay` | Playing a course: shot input, ball physics and the aim guide. |
-| `Scripts/Editor` | `GolfieWindow` owns the workspace UI, `Economy` owns local authoring and validation, `Deployment` owns UGS integrations, and `UI` owns previews and baking. |
+| `Scripts/Editor` | `GolfieWindow` owns the workspace UI, `Economy` owns local authoring and validation, `Deployment` owns UGS integrations, `UI` owns previews and baking, and `HoleCutter` cuts holes into greens. |
 | `Scripts/UI`, `UI` | Reusable controls and screen behavior live in scripts. Author map prefabs and trees in `UI/Map`, other prefabs in `UI/Prefabs` and visual resources under `UI`. |
 | `Scripts/Tests` | Client Edit Mode and Play Mode fixtures. |
 
@@ -55,6 +57,7 @@ Both the native Cloud Code module and generated client reference `Golfie.Contrac
 
 ## Gameplay rules
 
+- Build course geometry from ProBuilder shapes at scale 1, sized by Shape Size. Give each shape a surface: set the Mesh Renderer to the `Art/Surfaces` look and the Mesh Collider to the physics material of the same name. A green is a flat box. Place `Courses/Hole` on it, select the holes, Ctrl+click the green last and run **Tools > Golfie > Cut Hole**. Cut again after moving a hole. To resize a cut green, click **Reset Shape**, change Shape Size and cut again.
 - Author each level as a prefab with Inspector-linked puzzle components and one course definition. Tune move limits, star thresholds, prices and payouts in Unity Remote Config. A new level should need no new code.
 - One shot costs one move. Going out of bounds returns the ball to the shot's origin and still costs the move. The Club's aim guide must match the real shot. Skins never affect physics.
 - Portals work both ways and preserve speed and direction. Buttons stay pressed. Doors never close on the ball. Use *puzzle component* for a Portal, Button, Door or Wind Field.

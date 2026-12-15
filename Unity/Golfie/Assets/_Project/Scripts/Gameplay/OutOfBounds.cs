@@ -66,10 +66,7 @@ namespace Golfie.Gameplay
             // Stopped before it sleeps, so it carries no speed from the roll into the next shot.
             _body.linearVelocity = Vector3.zero;
             _body.angularVelocity = Vector3.zero;
-            // Setting the body's position moves the Transform only after the next physics step, and the body is put to
-            // sleep straight away, so the Transform is moved here as well.
             _body.position = _origin;
-            transform.position = _origin;
             _body.Sleep();
             _shot.enabled = true;
             _returning = false;

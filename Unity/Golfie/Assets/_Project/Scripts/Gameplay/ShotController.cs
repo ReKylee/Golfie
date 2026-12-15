@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -61,6 +62,11 @@ namespace Golfie.Gameplay
         public Vector3 Launch =>
             Vector3.RotateTowards(Direction, Vector3.up, launchAngle * Power * Mathf.Deg2Rad, 0f) * (Power * maxSpeed);
 
+        /// <summary>
+        /// Raised once for each shot, with the ball's resting position before it moved. A cancelled drag raises nothing.
+        /// </summary>
+        public event Action<Vector3> Fired;
+
         private void Awake()
         {
             _body = GetComponent<Rigidbody>();
@@ -122,13 +128,23 @@ namespace Golfie.Gameplay
             {
                 if (Power >= cancelPower)
                 {
-                    // The ball is asleep, so setting its velocity gives the same push as a velocity change. Unlike a force,
-                    // it shows in linearVelocity at once, so the next StopIfAtRest sees a moving ball and leaves it alone.
-                    _body.linearVelocity = Launch;
+                    Fire(Launch);
                 }
 
                 Aiming = false;
             }
+        }
+
+        /// <summary>
+        /// Shoots the ball at rest and raises <see cref="Fired"/>.
+        /// </summary>
+        internal void Fire(Vector3 launch)
+        {
+            Vector3 origin = _body.position;
+            // The ball is asleep, so setting its velocity gives the same push as a velocity change. Unlike a force,
+            // it shows in linearVelocity at once, so the next StopIfAtRest sees a moving ball and leaves it alone.
+            _body.linearVelocity = launch;
+            Fired?.Invoke(origin);
         }
 
         private bool IsInAimArea(Vector2 finger)

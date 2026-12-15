@@ -1276,6 +1276,7 @@ GameObject:
   - component: {fileID: 1227645348}
   - component: {fileID: 1227645347}
   - component: {fileID: 1227645350}
+  - component: {fileID: 1227645351}
   m_Layer: 3
   m_Name: GolfBall
   m_TagString: Untagged
@@ -1368,6 +1369,18 @@ MonoBehaviour:
   cancelPower: 0.1
   splitAboveBall: 0.06
   launchAngle: 10
+--- !u!114 &1227645351
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1227645345}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 908dab2a1e6f8c946b14b7a65a01d8fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Golfie.Gameplay::Golfie.Gameplay.MoveCount
 --- !u!1 &1318685256
 GameObject:
   m_ObjectHideFlags: 0

@@ -24,7 +24,9 @@
     "Golfie.Services.Advertisements",
     "Golfie.Services.Accounts",
     "Golfie.Services.Economy",
-    "Golfie.Services.Analytics"
+    "Golfie.Services.Analytics",
+    "Unity.ProBuilder",
+    "Unity.ProBuilder.Editor"
   ],
   "includePlatforms": [
     "Editor"

@@ -333,3 +333,12 @@ Chose: The ball is also out of bounds once it falls 5 m below where the shot sta
 
 AI: Peleg found the bug. Claude wrote the fix and its test.
 Who: Peleg
+
+### 2026-12-16 - Where the ball starts
+
+Options: The ball's spot in the scene / A tee in each level
+
+Chose: A tee in each level - Every level prefab has an empty Tee object on the ground where the ball starts. The ball goes onto it when the attempt starts and on every Retry, so where the ball sits in the scene doesn't matter.
+
+AI: Claude wrote the code.
+Who: Peleg

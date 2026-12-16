@@ -308,3 +308,28 @@ Chose: The forest ground itself - The ball is out when it touches ground with th
 
 AI: Claude suggested trigger boxes first. Peleg suggested detecting the forest, and Claude wrote the code.
 Who: Peleg
+
+### 2026-12-16 - Winning and losing
+
+Options: Win when the ball drops into the cup / Win when it comes to rest in the cup
+
+Chose: Win when it comes to rest in the cup - A ball that clips the cup and pops back out doesn't count. Like the forest, the cup's physics material tells us the ball is in, so the Hole prefab needs no trigger. A hole on the last move still wins. The player loses when the last move ends anywhere else, and a ball that went out of bounds on its last move loses once it's back.
+
+AI: Claude suggested reading the cup's physics material instead of adding a trigger to the Hole prefab, and wrote the code. Peleg chose to wait until the ball comes to rest.
+Who: Peleg
+
+### 2026-12-16 - Retry
+
+Options: Reload the scene / Reset the attempt in place
+
+Chose: Reset the attempt in place - The ball goes back to the start and the move count resets without reloading anything. Pickups, stickers, Undo and Hole Magnet will each reset themselves when the attempt restarts, so adding them won't change Retry.
+
+AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-16 - A ball that flies past the forest
+
+Chose: The ball is also out of bounds once it falls 5 m below where the shot started. A fast ball could fly over the forest without touching it and fall forever, and the move never ended. Measuring from the shot works wherever a level sits in the world. A level with a deeper drop needs a bigger Fall Depth on the ball.
+
+AI: Peleg found the bug. Claude wrote the fix and its test.
+Who: Peleg

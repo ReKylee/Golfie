@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,6 +10,7 @@ namespace Golfie.Gameplay
     /// Look stays off for the whole drag, so the area below the line never turns the camera.
     /// A move ends when the ball falls asleep, and only then can the next shot be aimed. <see cref="ShotPath.StopIfAtRest"/>
     /// stops a slow ball on nearly flat ground, and PhysX puts a ball to sleep anywhere else it comes to rest.
+    /// Nothing that ends the move runs while the script is off, so a move stays open while another script holds the shot.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     // Runs before Cinemachine's input controller, so Look is already switched for this frame's press when the camera reads it.
@@ -38,6 +40,7 @@ namespace Golfie.Gameplay
         private Rigidbody _body;
         private Collider _ball;
         private Vector2 _start;
+        private bool _moving;
 
         /// <summary>
         /// True from a press below the aiming line until its release.
@@ -60,6 +63,17 @@ namespace Golfie.Gameplay
         /// </summary>
         public Vector3 Launch =>
             Vector3.RotateTowards(Direction, Vector3.up, launchAngle * Power * Mathf.Deg2Rad, 0f) * (Power * maxSpeed);
+
+        /// <summary>
+        /// Raised once for each shot, with the ball's resting position before it moved. A cancelled drag raises nothing.
+        /// </summary>
+        public event Action<Vector3> Fired;
+
+        /// <summary>
+        /// Raised once for each shot, in the physics step that finds the ball asleep after it. The next shot can be aimed
+        /// only after this, so a handler can judge the move before the player takes another.
+        /// </summary>
+        public event Action Stopped;
 
         private void Awake()
         {
@@ -84,6 +98,11 @@ namespace Golfie.Gameplay
         private void FixedUpdate()
         {
             ShotPath.StopIfAtRest(_body, _ball);
+            if (_moving && _body.IsSleeping())
+            {
+                _moving = false;
+                Stopped?.Invoke();
+            }
         }
 
         private void Update()
@@ -113,8 +132,9 @@ namespace Golfie.Gameplay
 
             Vector2 pull = _start - finger;
             // No power while the ball rolls, or while the finger is above its start point,
-            // which would send the ball back toward the camera.
-            bool canShoot = pull.y >= 0f && _body.IsSleeping();
+            // which would send the ball back toward the camera. PhysX can put the ball to sleep during a physics step and
+            // this frame's Update can run before the next one, so the shot also waits for Stopped.
+            bool canShoot = pull.y >= 0f && !_moving && _body.IsSleeping();
             Power = canShoot ? Mathf.Clamp01(pull.magnitude / (Screen.height * fullPowerDrag)) : 0f;
             Direction = ToGround(pull);
 
@@ -122,13 +142,24 @@ namespace Golfie.Gameplay
             {
                 if (Power >= cancelPower)
                 {
-                    // The ball is asleep, so setting its velocity gives the same push as a velocity change. Unlike a force,
-                    // it shows in linearVelocity at once, so the next StopIfAtRest sees a moving ball and leaves it alone.
-                    _body.linearVelocity = Launch;
+                    Fire(Launch);
                 }
 
                 Aiming = false;
             }
+        }
+
+        /// <summary>
+        /// Shoots the ball at rest and raises <see cref="Fired"/>, then <see cref="Stopped"/> once it is asleep again.
+        /// </summary>
+        internal void Fire(Vector3 launch)
+        {
+            Vector3 origin = _body.position;
+            // The ball is asleep, so setting its velocity gives the same push as a velocity change. Unlike a force,
+            // it shows in linearVelocity at once, so the next StopIfAtRest sees a moving ball and leaves it alone.
+            _body.linearVelocity = launch;
+            _moving = true;
+            Fired?.Invoke(origin);
         }
 
         private bool IsInAimArea(Vector2 finger)

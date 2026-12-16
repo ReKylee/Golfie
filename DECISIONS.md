@@ -282,3 +282,63 @@ Chose: The ball stops once it's slower than 0.05 m/s on nearly flat ground, and 
 
 AI: Claude wrote the code.
 Who: Peleg
+
+### 2026-12-15 - Surfaces
+
+Options: A surface component or asset / Presets / A look and a physics material with the same name
+
+Chose: A look and a physics material with the same name - Each ProBuilder shape gets its look from `Art/Surfaces` on the Mesh Renderer and the physics material of the same name on the Mesh Collider. A component would only hold those two references. The aim guide already reads the physics material, so a new surface needs no code.
+
+Who: Peleg
+
+### 2026-12-15 - The hole
+
+Options: A trigger the ball falls through / Cutting each green by hand in ProBuilder / A Hole prefab and a command that cuts the green around it
+
+Chose: A Hole prefab and a Cut Hole command - The ball drops through a real opening, so the aim guide shows the same path as the shot. The hole is the same size in every level, and moving it only needs another cut. The cup is black and 1.5 m deep so it reads as a pit, not a cup.
+
+AI: Claude compared how other golf games make holes and wrote `HoleCutter`. Peleg asked for a fixed-size hole that's easy to move, and for the black, deeper cup.
+Who: Peleg
+
+### 2026-12-15 - Out of bounds
+
+Options: Trigger boxes around the course / One trigger over the course / The forest ground itself
+
+Chose: The forest ground itself - The ball is out when it touches ground with the Forest physics material. There are no extra objects to place, and a ball in the cup can never set it off. The forest is level with the green, so the ball only touches it once its centre has crossed the edge, and a ball resting on the lip stays in. Forest goes behind the walls too, for balls that jump them.
+
+AI: Claude suggested trigger boxes first. Peleg suggested detecting the forest, and Claude wrote the code.
+Who: Peleg
+
+### 2026-12-16 - Winning and losing
+
+Options: Win when the ball drops into the cup / Win when it comes to rest in the cup
+
+Chose: Win when it comes to rest in the cup - A ball that clips the cup and pops back out doesn't count. Like the forest, the cup's physics material tells us the ball is in, so the Hole prefab needs no trigger. A hole on the last move still wins. The player loses when the last move ends anywhere else, and a ball that went out of bounds on its last move loses once it's back.
+
+AI: Claude suggested reading the cup's physics material instead of adding a trigger to the Hole prefab, and wrote the code. Peleg chose to wait until the ball comes to rest.
+Who: Peleg
+
+### 2026-12-16 - Retry
+
+Options: Reload the scene / Reset the attempt in place
+
+Chose: Reset the attempt in place - The ball goes back to the start and the move count resets without reloading anything. Pickups, stickers, Undo and Hole Magnet will each reset themselves when the attempt restarts, so adding them won't change Retry.
+
+AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-16 - A ball that flies past the forest
+
+Chose: The ball is also out of bounds once it falls 5 m below where the shot started. A fast ball could fly over the forest without touching it and fall forever, and the move never ended. Measuring from the shot works wherever a level sits in the world. A level with a deeper drop needs a bigger Fall Depth on the ball.
+
+AI: Peleg found the bug. Claude wrote the fix and its test.
+Who: Peleg
+
+### 2026-12-16 - Where the ball starts
+
+Options: The ball's spot in the scene / A tee in each level
+
+Chose: A tee in each level - Every level prefab has an empty Tee object on the ground where the ball starts. The ball goes onto it when the attempt starts and on every Retry, so where the ball sits in the scene doesn't matter.
+
+AI: Claude wrote the code.
+Who: Peleg

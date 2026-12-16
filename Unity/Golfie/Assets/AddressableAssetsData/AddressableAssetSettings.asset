@@ -133,7 +133,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 1f836a9ca8254934e9d0521c9cd0a19b, type: 2}
   - {fileID: 11400000, guid: 2fb70ede1180c6d4d8082a0332e8c4b3, type: 2}
   - {fileID: 11400000, guid: 3800b4921c7b0d34c922123a10b54e19, type: 2}
-  - {fileID: 11400000, guid: 6688bfeff6f27ae4d9e4215d8112311c, type: 2}
   m_ActiveProfileId: fbbf0f9c56703c840a16779863cba336
   m_CcdManagedData:
     EnvironmentId: 

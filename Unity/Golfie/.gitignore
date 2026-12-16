@@ -146,3 +146,6 @@ crashlytics-build.properties
 /Assets/CloudCode.meta
 /Assets/CloudCode/CloudCodeLocalServerSettings.asset*
 /Assets/LevelPlay/Editor/LevelPlayVersions.json*
+
+# ProBuilder editor state: last shape sizes and tool toggles
+/ProjectSettings/Packages/com.unity.probuilder/Settings.json

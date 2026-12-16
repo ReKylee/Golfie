@@ -2,7 +2,7 @@
   "$schema": "https://ugs-config-schemas.unity3d.com/v1/remote-config.schema.json",
   "entries": {
     "golfie_courses_core": {
-      "Version": 3,
+      "Version": 4,
       "Id": "core",
       "MapPrefabAddress": "core",
       "Courses": [
@@ -11,10 +11,10 @@
           "PreviousId": "",
           "Approved": true,
           "MoveLimit": 6,
-          "TwoStarMoves": 1,
-          "ThreeStarMoves": 3,
-          "CoinPickups": 5,
-          "StickerBits": 3
+          "TwoStarMoves": 2,
+          "ThreeStarMoves": 4,
+          "CoinPickups": 0,
+          "StickerBits": 0
         },
         {
           "Id": "core_02",

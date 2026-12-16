@@ -18,6 +18,8 @@ Paths below are relative to `Unity/Golfie/Assets/_Project`. Start in `Data` for 
 | --- | --- |
 | `Data/RemoteConfig` | All active `.rc` files in one folder. Name each file after its key. Edit in **Services > Golfie**. |
 | `Data/Events` | Game Override drafts. Saving the first campaign creates this folder. |
+| `Data/PhysicsMaterials`, `Art/Surfaces` | Each surface's physics material and look, paired by name: Grass, Wall, Block, Cup and Forest. |
+| `Courses` | Level prefabs, each named after its course ID, and the `Hole` prefab. |
 | `Data/Items`, `Data/IAP` | Native `Item` and `Skin` assets, and Unity IAP `.ucat` listings respectively. Preserve uSKU addresses and listing filenames. |
 | `Cloud/Code` | `GolfieEconomy.ccmu` links `Server` and the generated `Client`. Keep the Editor-only `Tests` assembly beside them. |
 | `Cloud/Triggers`, `Cloud/Leaderboards` | Use the UGS CLI for trigger files and Unity Deployment for board definitions. Saving progression generates `xp.lb`. |
@@ -25,7 +27,8 @@ Paths below are relative to `Unity/Golfie/Assets/_Project`. Start in `Data` for 
 | `Scripts/Bootstrap`, `Scripts/Services` | Startup wiring and services by domain. Session owns Android network callbacks. Save and Purchasing share the Integrity assembly. |
 | `Scripts/Contracts` | Engine-free definitions, shared progression rules, Cloud Code requests and results, typed save keys. |
 | `Scripts/Courses`, `Scripts/Economy` | Player area navigation and native item types respectively. |
-| `Scripts/Editor` | `GolfieWindow` owns the workspace UI, `Economy` owns local authoring and validation, `Deployment` owns UGS integrations, and `UI` owns previews and baking. |
+| `Scripts/Gameplay` | Playing a course: the level's `Course`, shot input, ball physics, the aim guide, the move count, out of bounds and the attempt's win, loss and Retry. |
+| `Scripts/Editor` | `GolfieWindow` owns the workspace UI, `Economy` owns local authoring and validation, `Deployment` owns UGS integrations, `UI` owns previews and baking, and `HoleCutter` cuts holes into greens. |
 | `Scripts/UI`, `UI` | Reusable controls and screen behavior live in scripts. Author map prefabs and trees in `UI/Map`, other prefabs in `UI/Prefabs` and visual resources under `UI`. |
 | `Scripts/Tests` | Client Edit Mode and Play Mode fixtures. |
 
@@ -54,10 +57,13 @@ Both the native Cloud Code module and generated client reference `Golfie.Contrac
 
 ## Gameplay rules
 
-- Author each level as a prefab with Inspector-linked puzzle components and one course definition. Tune move limits, star thresholds, prices and payouts in Unity Remote Config. A new level should need no new code.
-- One shot costs one move. Going out of bounds returns the ball to the shot's origin and still costs the move. The Club's aim guide must match the real shot. Skins never affect physics.
+- Build course geometry from ProBuilder shapes at scale 1, sized by Shape Size. Give each shape a surface: set the Mesh Renderer to the `Art/Surfaces` look and the Mesh Collider to the physics material of the same name. A green is a flat box. Place `Courses/Hole` on it, select the holes, Ctrl+click the green last and run **Tools > Golfie > Cut Hole**. Cut again after moving a hole. To resize a cut green, click **Reset Shape**, change Shape Size and cut again.
+- Surround each course with Forest ground level with the green, behind the walls as well as along open sides, so a ball that jumps a wall lands on it. The ball goes out of bounds when it touches ground with the Forest physics material, which `OutOfBounds` on the ball names. Because the Forest is level with the green, the ball touches it only once its centre has crossed the edge. A ball that flies past the Forest is out of bounds once it falls `OutOfBounds`' Fall Depth below the shot's origin, so keep every course's lowest ground above that.
+- Author each level as a prefab with Inspector-linked puzzle components and one course definition. Name the prefab after its course ID, such as `core_01`. Put a `Course` on its root and assign its Tee, an empty child placed on the ground where the ball starts. The ball and its `Attempt` stay in the scene, never in the prefab. `Attempt` sets `Course.Attempt` during `Awake`, so a level object reads it from `GetComponentInParent<Course>()` in `Start` to subscribe to `Restarted`, and unsubscribes in `OnDestroy`. Code that creates a level must pass it to the attempt in the same frame. Run `CourseRulesTests` after every change to a level.
+- Tune move limits, star thresholds, prices and payouts in Unity Remote Config. A new level should need no new code.
+- One shot costs one move. Going out of bounds returns the ball to the shot's origin and still costs the move. `Attempt` judges each move once the ball is asleep: resting on Cup ground wins, otherwise using the last move loses. It is the only script that switches `ShotController` on and off. The Club's aim guide must match the real shot. Skins never affect physics.
 - Portals work both ways and preserve speed and direction. Buttons stay pressed. Doors never close on the ball. Use *puzzle component* for a Portal, Button, Door or Wind Field.
-- Buy and use boosters during the attempt. Never stock them or sell them in the shop. Undo restores the ball, puzzle state, pickups and move. Hole Magnet lasts until completion or retry. A Continue adds moves and caps the win at one star. Reset attempt state and effects on retry without relying on a scene reload.
+- Buy and use boosters during the attempt. Never stock them or sell them in the shop. Undo restores the ball, puzzle state, pickups and move. Hole Magnet lasts until completion or retry. A Continue adds moves and caps the win at one star. Reset attempt state and effects on retry without relying on a scene reload: each part subscribes to `Attempt.Restarted` and resets itself.
 - Bank pickups only on a win. Replays earn Coins and XP. Owned stickers stay in the album and disappear from the course. Coins never convert to Diamonds.
 - Pause for blocking UI. Keep the shop and ads out of active play except for a requested rewarded Undo.
 

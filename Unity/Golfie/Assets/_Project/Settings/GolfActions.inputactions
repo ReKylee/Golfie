@@ -1,0 +1,78 @@
+{
+    "version": 1,
+    "name": "GolfActions",
+    "maps": [
+        {
+            "name": "Player",
+            "id": "0c5c5410-9d0d-4e01-9c02-5d8fdbcdb2cc",
+            "actions": [
+                {
+                    "name": "Look",
+                    "type": "Value",
+                    "id": "b005f8e8-1cd2-4d79-80c9-1336f8ccd282",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true,
+                    "priority": 0
+                },
+                {
+                    "name": "AimPress",
+                    "type": "Button",
+                    "id": "a051655e-a31a-4cb0-90ba-57961d5f8a7b",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                },
+                {
+                    "name": "AimPosition",
+                    "type": "Value",
+                    "id": "2031994f-1ce9-42fb-90f1-7d7ba64b446c",
+                    "expectedControlType": "Vector2",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true,
+                    "priority": 0
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "75ff5747-45bb-4044-a6d2-0b878a358fda",
+                    "path": "<Touchscreen>/delta/x",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Look",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "2bb80e63-cc30-4ac7-9214-b57e4fd09b0d",
+                    "path": "<Touchscreen>/primaryTouch/press",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "AimPress",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "51e256b7-1ce3-4e7a-97db-c78e5f114d50",
+                    "path": "<Touchscreen>/primaryTouch/position",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "AimPosition",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}

@@ -24,6 +24,10 @@ namespace Golfie.Gameplay
         // The ball counts as resting on ground at most this far below it, in metres.
         private const float GroundGap = 0.05f;
 
+        // shortcut: the scene's course is set in the Inspector, pass the loaded one in once courses load from the map.
+        [Tooltip("The course this ball plays. The ball starts on its tee, wherever the ball sits in the scene.")]
+        [SerializeField] private Course course;
+
         [Tooltip("Physics material of the cup. A ball that comes to rest on it is holed.")]
         [SerializeField] private PhysicsMaterial cup;
 
@@ -37,7 +41,6 @@ namespace Golfie.Gameplay
         private ShotController _shot;
         private MoveCount _moves;
         private OutOfBounds _outOfBounds;
-        private Vector3 _start;
 
         /// <summary>
         /// Playing until a move ends in the cup or uses the last move.
@@ -56,8 +59,10 @@ namespace Golfie.Gameplay
             _shot = GetComponent<ShotController>();
             _moves = GetComponent<MoveCount>();
             _outOfBounds = GetComponent<OutOfBounds>();
-            // shortcut: the ball's spawn point is the start, replace it with the level's tee once levels define one.
-            _start = _body.position;
+
+            // Every Awake runs before any Start, so the level's objects find the attempt in their Start.
+            course.Attempt = this;
+            PlaceOnTee();
         }
 
         private void OnEnable()
@@ -75,19 +80,27 @@ namespace Golfie.Gameplay
         }
 
         /// <summary>
-        /// Starts a new attempt: every part of the old one resets, and the ball drops back onto its starting spot.
+        /// Starts a new attempt: every part of the old one resets, and the ball goes back onto the tee.
         /// </summary>
         public void Retry()
         {
             Restarted?.Invoke();
-
-            _body.linearVelocity = Vector3.zero;
-            _body.angularVelocity = Vector3.zero;
-            _body.position = _start;
-            _body.WakeUp();
-
+            PlaceOnTee();
             State = Outcome.Playing;
             _shot.enabled = true;
+        }
+
+        // The ball's centre goes one radius above the tee, so it starts at rest. The Rigidbody interpolates, so the ball is
+        // drawn where its body is and moving only the Transform would not move it. The Transform moves too, so the ball
+        // is drawn on the tee before the next physics step.
+        private void PlaceOnTee()
+        {
+            Vector3 tee = course.Tee.position + Vector3.up * _ball.bounds.extents.y;
+            _body.linearVelocity = Vector3.zero;
+            _body.angularVelocity = Vector3.zero;
+            _body.position = tee;
+            transform.position = tee;
+            _body.WakeUp();
         }
 
         private void Judge()

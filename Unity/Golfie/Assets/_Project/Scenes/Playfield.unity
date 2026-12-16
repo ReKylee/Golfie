@@ -1654,7 +1654,7 @@ Transform:
   m_GameObject: {fileID: 1227645345}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 3.5, z: -7}
+  m_LocalPosition: {x: 0, y: 0.5, z: -7}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1755,6 +1755,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Golfie.Gameplay::Golfie.Gameplay.OutOfBounds
   edge: {fileID: 13400000, guid: d80b4e6188a8829448edcd53a16e31d0, type: 2}
+  fallDepth: 5
   returnDelay: 1
 --- !u!114 &1227645353
 MonoBehaviour:
@@ -1768,6 +1769,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a32beeb9409ffc944a33c129e184842d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Golfie.Gameplay::Golfie.Gameplay.Attempt
+  course: {fileID: 3806867354326053078}
   cup: {fileID: 13400000, guid: afc793ce9db407b42bbefcaae5470af8, type: 2}
   moveLimit: 5
 --- !u!114 &1227645354
@@ -1984,7 +1986,7 @@ Transform:
   m_GameObject: {fileID: 1320719817}
   serializedVersion: 2
   m_LocalRotation: {x: 0.15212344, y: -0, z: -0, w: 0.98836154}
-  m_LocalPosition: {x: 7.05005, y: 5.003529, z: -14.282705}
+  m_LocalPosition: {x: 7.05005, y: 2.003529, z: -14.282705}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3015,7 +3017,7 @@ Transform:
   m_GameObject: {fileID: 1728583779}
   serializedVersion: 2
   m_LocalRotation: {x: 0.15212344, y: -0, z: -0, w: 0.98836154}
-  m_LocalPosition: {x: 7.05005, y: 5.003529, z: -14.282705}
+  m_LocalPosition: {x: 7.05005, y: 2.003529, z: -14.282705}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -3984,7 +3986,7 @@ PrefabInstance:
       objectReference: {fileID: 1377413624}
     - target: {fileID: 745933978569252417, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 374
+      value: 422
       objectReference: {fileID: 0}
     - target: {fileID: 892662811000175294, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -3992,7 +3994,7 @@ PrefabInstance:
       objectReference: {fileID: 957694172}
     - target: {fileID: 892662811000175294, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 378
+      value: 426
       objectReference: {fileID: 0}
     - target: {fileID: 937287414507478529, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4012,7 +4014,7 @@ PrefabInstance:
       objectReference: {fileID: 1840058020}
     - target: {fileID: 1396931032879436974, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 370
+      value: 418
       objectReference: {fileID: 0}
     - target: {fileID: 1417414702402106139, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4020,7 +4022,7 @@ PrefabInstance:
       objectReference: {fileID: 1525797277}
     - target: {fileID: 1417414702402106139, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 362
+      value: 410
       objectReference: {fileID: 0}
     - target: {fileID: 1458740761485154749, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4028,7 +4030,7 @@ PrefabInstance:
       objectReference: {fileID: 1823072600}
     - target: {fileID: 1458740761485154749, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 370
+      value: 418
       objectReference: {fileID: 0}
     - target: {fileID: 1507995014397949075, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4040,7 +4042,7 @@ PrefabInstance:
       objectReference: {fileID: 503349051}
     - target: {fileID: 1678003593524483397, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 1998
+      value: 2046
       objectReference: {fileID: 0}
     - target: {fileID: 1854913265741282952, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4080,7 +4082,7 @@ PrefabInstance:
       objectReference: {fileID: 1701167391}
     - target: {fileID: 3384902373762861077, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 375
+      value: 423
       objectReference: {fileID: 0}
     - target: {fileID: 3663800864565123625, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4104,7 +4106,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6053441516714197681, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 3
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6053441516714197681, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4144,7 +4146,7 @@ PrefabInstance:
       objectReference: {fileID: 1535114940}
     - target: {fileID: 6259299203872149760, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 370
+      value: 418
       objectReference: {fileID: 0}
     - target: {fileID: 6301287598741259576, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4164,7 +4166,7 @@ PrefabInstance:
       objectReference: {fileID: 547913503}
     - target: {fileID: 6643747684938662743, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 364
+      value: 412
       objectReference: {fileID: 0}
     - target: {fileID: 6840418236927799885, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4180,7 +4182,7 @@ PrefabInstance:
       objectReference: {fileID: 126532526}
     - target: {fileID: 7148898638593239922, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 1067
+      value: 1115
       objectReference: {fileID: 0}
     - target: {fileID: 7175832852452512069, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4188,7 +4190,7 @@ PrefabInstance:
       objectReference: {fileID: 101955117}
     - target: {fileID: 7175832852452512069, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 370
+      value: 418
       objectReference: {fileID: 0}
     - target: {fileID: 7429180142262179895, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_LocalPosition.x
@@ -4208,7 +4210,7 @@ PrefabInstance:
       objectReference: {fileID: 1862730072}
     - target: {fileID: 7830074904353613704, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 372
+      value: 420
       objectReference: {fileID: 0}
     - target: {fileID: 7908902580766521427, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4220,7 +4222,7 @@ PrefabInstance:
       objectReference: {fileID: 1014237511}
     - target: {fileID: 7913830981160769435, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 370
+      value: 418
       objectReference: {fileID: 0}
     - target: {fileID: 7919835758931446378, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4232,7 +4234,7 @@ PrefabInstance:
       objectReference: {fileID: 576707662}
     - target: {fileID: 8364361076059760914, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_VersionIndex
-      value: 370
+      value: 418
       objectReference: {fileID: 0}
     - target: {fileID: 8472494307182982344, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
       propertyPath: m_Mesh
@@ -4259,6 +4261,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
+--- !u!114 &3806867354326053078 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6478642229517344880, guid: a303bcd04e8fb594caa9966031b67020, type: 3}
+  m_PrefabInstance: {fileID: 3806867354326053077}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7228333e5d9e2aa458559f7eb9015db9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Golfie.Gameplay::Golfie.Gameplay.Course
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

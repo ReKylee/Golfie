@@ -24,6 +24,12 @@ namespace Golfie.Gameplay.Tests
         protected MoveCount MoveCount { get; private set; }
         protected Attempt Attempt { get; private set; }
         protected Rigidbody Body { get; private set; }
+        protected Course Course { get; private set; }
+
+        /// <summary>
+        /// Where the ball was as soon as the scene had loaded, before the tests waited for it to rest.
+        /// </summary>
+        protected Vector3 LoadedPosition { get; private set; }
 
         [UnitySetUp]
         public IEnumerator LoadPlayfield()
@@ -40,7 +46,8 @@ namespace Golfie.Gameplay.Tests
             MoveCount = Shot.GetComponent<MoveCount>();
             Attempt = Shot.GetComponent<Attempt>();
             Body = Shot.GetComponent<Rigidbody>();
-            // The ball starts above the tee and drops onto it.
+            Course = UnityEngine.Object.FindAnyObjectByType<Course>();
+            LoadedPosition = Body.position;
             yield return Until(Body.IsSleeping, "The ball never came to rest on the tee.");
         }
 

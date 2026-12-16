@@ -78,6 +78,28 @@ namespace Golfie.Gameplay.Tests
         }
 
         [UnityTest]
+        public IEnumerator BallThatFliesOverTheForestReturns()
+        {
+            Vector3 origin = _body.position;
+            LogAssert.Expect(LogType.Log, "Move 1");
+            LogAssert.Expect(LogType.Log, "Out of bounds");
+
+            // High and fast off the open tee end, so the ball clears the forest and falls with nothing below it.
+            _shot.Fire(new Vector3(0f, 15f, -20f));
+            yield return Until(() => !_shot.enabled, "The falling ball never went out of bounds.");
+            Assert.That(_body.position.y, Is.LessThan(origin.y - 4f), "The ball landed on the forest instead of flying over it.");
+            yield return Until(() => _shot.enabled, "The ball never came back.");
+
+            yield return new WaitForFixedUpdate();
+
+            var origin1Mm = new Vector3EqualityComparer(1e-3f);
+            Assert.That(_body.position, Is.EqualTo(origin).Using(origin1Mm));
+            Assert.That(_shot.transform.position, Is.EqualTo(origin).Using(origin1Mm),
+                $"The ball is drawn {(_shot.transform.position - origin).ToString("F6")} from where the move started.");
+            Assert.That(_moves.Moves, Is.EqualTo(1));
+        }
+
+        [UnityTest]
         public IEnumerator ShotThatStaysInCountsWithoutReturning()
         {
             Vector3 origin = _body.position;

@@ -9,8 +9,8 @@ Levels are built from these reusable components, and a new level needs no new co
 #table(
   columns: (auto, 1.2fr, 1fr),
   [Component], [Behaviour], [Settings],
-  [Portal #text(fill: ctp.mauve.rgb)[◎]], [The ball comes out of the partner portal with the same speed and direction. Every portal works both ways.], [Partner],
-  [Button #text(fill: ctp.yellow.rgb)[▣]], [Pressed once, when the ball first rolls over it, and stays pressed. Switches its Doors and Wind Fields.], [Targets],
+  [Portal #text(fill: ctp.mauve.rgb)[◎]], [The ball comes out of the partner portal with the same speed and direction. Every portal works both ways. Can be switched by a Button.], [Partner],
+  [Button #text(fill: ctp.yellow.rgb)[▣]], [Pressed once, when the ball first rolls over it, and stays pressed. Switches its Doors, Wind Fields and Portals.], [Targets],
   [Door #text(fill: ctp.yellow.rgb)[▮]], [A wall that a Button slides open or closed], [Starts open or closed, opening time],
   [Wind Field #text(fill: ctp.sky.rgb)[≋]], [Pushes the ball with a constant force while it is inside. Can be switched by a Button.], [Size, direction, strength],
 )
@@ -67,9 +67,9 @@ Each level hides 1 to 3 stickers, and the number does not follow the level order
 Each level is a prefab assembled from puzzle component prefabs. An area resource such as CoreCourses.rc owns its
 stable string ID, map order, move limit, star thresholds and allowed sticker bits. The map reads the selected area
 directly from the installed economy. Buttons and portals are linked
-to their targets in the Inspector. Before a course is approved for production rewards, its authored layout must be checked for
-broken links, illegal overlaps and unreachable stickers, and a recorded route must demonstrate three stars with
-the starting aim guide and no boosters. This gameplay validation remains to be implemented.
+to their targets in the Inspector. Before a course is approved for production rewards, the designer checks it for
+broken links, illegal overlaps and unreachable stickers, and plays a three-star route with the starting aim guide and
+no boosters.
 
 Courses are built at ten times real size: one Unity unit is one metre, the ball is 0.45 m across, and gravity is tuned
 by feel. Size level pieces against the ball and keep every Transform at a scale of 1.

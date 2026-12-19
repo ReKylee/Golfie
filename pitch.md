@@ -41,8 +41,8 @@ Earn 3 stars on every level, find every sticker, fill the album, max out your cl
 ## Feel
 
 The ball rolls with weight and clicks into the hole.
-Portals pop it out with a whoosh, buttons press down with a thunk as the door slides open, and wind
-streaks show which way it will push.
+Portals pop it out with a whoosh, buttons press down with a thunk as the door slides open, and arrows
+floating over the wind show which way it will push.
 Stars land one by one at the end of the level, and coins fly to the counter.
 
 ## Scope

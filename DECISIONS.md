@@ -342,3 +342,12 @@ Chose: A tee in each level - Every level prefab has an empty Tee object on the g
 
 AI: Claude wrote the code.
 Who: Peleg
+
+### 2026-12-18 - The aim guide and the wind
+
+Options: Stop at the field / Ignore the wind / Bend with the wind
+
+Chose: Ignore the wind until the Club upgrade - Below the upgrade the guide draws the path as if there were no wind. With it, the guide bends with the wind.
+
+AI: Not Used
+Who: Peleg

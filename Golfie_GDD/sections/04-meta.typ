@@ -33,7 +33,7 @@
 == Club upgrades <club>
 
 Club upgrades are bought with coins in the shop, and each one extends the aim guide. Until the matching upgrade is bought, the guide stops at the
-first wall, portal or Wind Field it meets. It shows doors as they are now and never shows which route is best. Lengths
+first wall or portal it meets and draws the path as if there were no wind. It shows doors as they are now and never shows which route is best. Lengths
 are compared with the starting guide. A session is one level won.
 
 #table(

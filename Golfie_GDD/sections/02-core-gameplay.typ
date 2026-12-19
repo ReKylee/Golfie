@@ -88,7 +88,7 @@
 == Feel <feel>
 
 The ball rolls with weight and clicks into the hole. A portal pops it out with a whoosh. Buttons press down with a thunk
-as the door slides open, and streaks in a Wind Field show which way it will push. At the end of the level the stars land
+as the door slides open, and arrows floating low over a Wind Field show which way it will push. At the end of the level the stars land
 one by one and the coins fly to the counter. The phone ticks at every quarter of shot power and clicks when the ball
 drops.
 

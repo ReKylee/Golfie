@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 [assembly: InternalsVisibleTo("Golfie.PlayMode.Tests")]
@@ -12,9 +13,11 @@ namespace Golfie.Gameplay
     /// </summary>
     internal static class ShotPath
     {
-        // A move ends once the ball is on the ground, slower than this in metres per second, on ground tilted less than
-        // MaxRestSlope degrees. Damping takes a share of the speed each step, so without this the ball would crawl
-        // for seconds before PhysX put it to sleep.
+        // A move ends once the ball is on the ground, slower than this in metres per second, and the push on it that no
+        // wall holds back is no stronger than gravity's pull down a MaxRestSlope degree slope. The push is the slope's
+        // pull plus any Wind Field's. Damping takes a share of the speed each step, so without this the ball would crawl
+        // for seconds before PhysX put it to sleep. A Wind Field's push keeps the ball awake, so PhysX alone would
+        // never end a move with the ball held against a wall by the wind.
         private const float StopSpeed = 0.05f;
         private const float MaxRestSlope = 2f;
 
@@ -33,7 +36,14 @@ namespace Golfie.Gameplay
         // A minute of physics steps at 50 a second. The ball stops or reaches the guide's end long before that.
         private const int MaxSteps = 3000;
 
-        private static readonly float MinRestNormalY = Mathf.Cos(MaxRestSlope * Mathf.Deg2Rad);
+        // Gravity's pull along a MaxRestSlope degree slope, as a share of gravity.
+        private static readonly float MaxRestPull =
+            Mathf.Sin(MaxRestSlope * Mathf.Deg2Rad) * Mathf.Cos(MaxRestSlope * Mathf.Deg2Rad);
+
+        // Wind Fields don't overlap, so the ball touches at most one, plus the ground and a few walls. Each query fills it
+        // afresh, so nothing in it needs clearing between plays.
+        [NoAutoStaticsCleanup]
+        private static readonly Collider[] Touching = new Collider[8];
 
         // The ball's own layer. The ball and its renderer use it, and level geometry must not.
         private const string BallLayer = "GolfBall";
@@ -46,8 +56,8 @@ namespace Golfie.Gameplay
             Mathf.CeilToInt(length / StepLength) + 2 * maxBounces + 4;
 
         /// <summary>
-        /// Stops the ball and puts it to sleep once it is slow on nearly flat ground. Call it every physics step.
-        /// A sleeping ball means the move has ended.
+        /// Stops the ball and puts it to sleep once it is slow on the ground and nothing it can't resist pushes it.
+        /// Call it every physics step. A sleeping ball means the move has ended.
         /// </summary>
         internal static void StopIfAtRest(Rigidbody body, Collider ball)
         {
@@ -57,9 +67,14 @@ namespace Golfie.Gameplay
             }
 
             Bounds bounds = ball.bounds;
-            if (Physics.Raycast(bounds.center, Vector3.down, out RaycastHit ground, bounds.extents.y + GroundGap,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                && IsAtRest(body.linearVelocity.magnitude, ground.normal))
+            float radius = bounds.extents.y;
+            int layers = Layers();
+            float gravity = -Physics.gravity.y;
+            if (Physics.Raycast(bounds.center, Vector3.down, out RaycastHit ground, radius + GroundGap,
+                    layers, QueryTriggerInteraction.Ignore)
+                && IsAtRest(body.linearVelocity.magnitude,
+                    Unheld(Downhill(ground.normal) * gravity + WindAt(bounds.center, radius, layers), bounds.center, radius, layers),
+                    gravity))
             {
                 body.linearVelocity = Vector3.zero;
                 body.angularVelocity = Vector3.zero;
@@ -67,22 +82,64 @@ namespace Golfie.Gameplay
             }
         }
 
-        private static bool IsAtRest(float speed, Vector3 groundNormal) =>
-            speed <= StopSpeed && groundNormal.y >= MinRestNormalY;
+        private static bool IsAtRest(float speed, Vector3 push, float gravity) =>
+            speed <= StopSpeed && push.magnitude <= gravity * MaxRestPull;
+
+        // Every layer the casts can hit. The ball will have left its starting spot by the time the path comes back to it.
+        private static int Layers() => Physics.DefaultRaycastLayers & ~LayerMask.GetMask(BallLayer);
+
+        /// <summary>
+        /// The flat push of the switched-on Wind Field a ball at center overlaps, or zero.
+        /// </summary>
+        private static Vector3 WindAt(Vector3 center, float radius, int layers)
+        {
+            int count = Physics.OverlapSphereNonAlloc(center, radius, Touching, layers, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                if (Touching[i].isTrigger && Touching[i].TryGetComponent(out WindField field))
+                {
+                    return field.Push;
+                }
+            }
+
+            return Vector3.zero;
+        }
+
+        /// <summary>
+        /// The part of a flat push that walls touching the ball do not hold back. The second cast finds the other wall of a corner.
+        /// </summary>
+        private static Vector3 Unheld(Vector3 push, Vector3 center, float radius, int layers)
+        {
+            for (int i = 0; i < 2 && push != Vector3.zero; i++)
+            {
+                // The sphere is a little smaller than the ball, so it clears the ground and meets only a wall within GroundGap.
+                if (!Physics.SphereCast(center, radius * 0.9f, push.normalized, out RaycastHit wall, radius * 0.1f + GroundGap,
+                        layers, QueryTriggerInteraction.Ignore)
+                    || wall.normal.y >= MinGroundNormalY)
+                {
+                    break;
+                }
+
+                Vector3 normal = new Vector3(wall.normal.x, 0f, wall.normal.z).normalized;
+                push -= normal * Mathf.Min(0f, Vector3.Dot(push, normal));
+            }
+
+            return push;
+        }
 
         /// <summary>
         /// Follows a ball at rest after the given launch, one physics step at a time, and writes a ground point into path
         /// every StepLength metres from start onwards. Returns how many points it wrote. continues is true when the
         /// points end at start plus length, at the wall after the last bounce or at a drop while the ball still moves.
+        /// With throughWind, Wind Fields bend the path. Without it the path is the one the ball would take with no wind.
         /// </summary>
         internal static int Trace(Rigidbody body, Collider ball, Vector3 launch, float start, float length,
-            int maxBounces, Vector3[] path, out bool continues)
+            int maxBounces, bool throughWind, Vector3[] path, out bool continues)
         {
             continues = false;
             Bounds bounds = ball.bounds;
             float radius = bounds.extents.y;
-            // The ball will have left its starting spot by the time the path comes back to it, so the casts skip it.
-            int layers = Physics.DefaultRaycastLayers & ~LayerMask.GetMask(BallLayer);
+            int layers = Layers();
             if (new Vector3(launch.x, 0f, launch.z) == Vector3.zero
                 || !Physics.Raycast(bounds.center, Vector3.down, out RaycastHit ground, radius + MaxDrop,
                     layers, QueryTriggerInteraction.Ignore))
@@ -91,6 +148,13 @@ namespace Golfie.Gameplay
             }
 
             Motion motion = new Motion(body, ball, launch, ground);
+            // shortcut: the wind is looked up at each ground check, so the path meets a field's edge up to StepLength late.
+            // Look it up where the path crosses an edge if guides through wind miss by too much.
+            if (throughWind)
+            {
+                motion.Wind = WindAt(motion.Center, radius, layers);
+            }
+
             float dt = Time.fixedDeltaTime;
             int count = 0;
             int bouncesLeft = maxBounces;
@@ -102,7 +166,7 @@ namespace Golfie.Gameplay
             {
                 float speed = motion.Step();
                 moved = Mathf.Min(moved + speed * dt, end);
-                bool stopped = motion.IsStopped(speed);
+                bool stopped = motion.IsStopped(speed, layers);
                 bool last = stopped || moved >= end;
 
                 // The points follow the ball in whole steps, plus a short one when it stops or reaches the end.
@@ -150,7 +214,8 @@ namespace Golfie.Gameplay
                             bouncesLeft--;
                         }
 
-                        if (!motion.HitWall(wall.collider.sharedMaterial, normal, bounces))
+                        motion.HitWall(wall.collider.sharedMaterial, normal, bounces);
+                        if (motion.IsStopped(motion.Velocity.magnitude, layers))
                         {
                             return count;
                         }
@@ -181,6 +246,10 @@ namespace Golfie.Gameplay
                     }
 
                     motion.FollowGround(ground, step);
+                    if (throughWind)
+                    {
+                        motion.Wind = WindAt(motion.Center, radius, layers);
+                    }
                 }
 
                 if (stopped)
@@ -209,6 +278,8 @@ namespace Golfie.Gameplay
             public Vector3 Center;
             public Vector3 Velocity;
             public Vector3 Direction;
+            // The flat push of the Wind Field the ball is in.
+            public Vector3 Wind;
 
             private readonly float _radius;
             private readonly float _gravity;
@@ -240,6 +311,7 @@ namespace Golfie.Gameplay
                 Center = bounds.center;
                 Velocity = new Vector3(launch.x, 0f, launch.z);
                 Direction = Velocity.normalized;
+                Wind = Vector3.zero;
                 _radius = bounds.extents.y;
                 _gravity = -Physics.gravity.y;
                 _dt = Time.fixedDeltaTime;
@@ -263,6 +335,8 @@ namespace Golfie.Gameplay
             /// </summary>
             public float Step()
             {
+                // The wind pushes on the ground and in the air alike.
+                Velocity += Wind * _dt;
                 // The most friction can change the velocity by in this step.
                 float grip;
                 if (_height > 0f || _lift > 0f)
@@ -304,25 +378,25 @@ namespace Golfie.Gameplay
             /// <summary>
             /// True when the ball is on the ground and at rest by the rule that ends a move.
             /// </summary>
-            public bool IsStopped(float speed) => _height <= 0f && _lift <= 0f && IsAtRest(speed, _groundNormal);
+            public bool IsStopped(float speed, int layers) =>
+                _height <= 0f && _lift <= 0f
+                && IsAtRest(speed, Unheld(Downhill(_groundNormal) * _gravity + Wind, Center, _radius, layers), _gravity);
 
             /// <summary>
-            /// Bounces the ball off a wall with the given flat normal. Returns false when the hit leaves it at rest.
+            /// Bounces the ball off a wall with the given flat normal.
             /// </summary>
-            public bool HitWall(PhysicsMaterial wallMaterial, Vector3 normal, bool bounces)
+            public void HitWall(PhysicsMaterial wallMaterial, Vector3 normal, bool bounces)
             {
                 // The spin stays as it was, so the ball curves away from the wall until friction lines the two up again.
                 Velocity = Bounce(Velocity, normal, bounces ? CombinedBounciness(_ballMaterial, wallMaterial) : 0f,
                     CombinedFriction(_ballMaterial, wallMaterial));
-                if (IsAtRest(Velocity.magnitude, _groundNormal))
+                if (Velocity != Vector3.zero)
                 {
-                    return false;
+                    Direction = Velocity.normalized;
                 }
 
-                Direction = Velocity.normalized;
                 // Steps off the wall so the next cast does not meet it again at zero distance.
                 Center += normal * 0.01f;
-                return true;
             }
 
             /// <summary>

@@ -25,12 +25,15 @@ namespace Golfie.Gameplay
         [SerializeField] private LineRenderer aimGuide;
         [SerializeField] private LineRenderer powerRing;
 
-        // shortcut: the same length and bounces for every player. Read both from the Club tier once Club upgrades are playable.
+        // shortcut: the same length, bounces and wind for every player. Read them from the Club tier once Club upgrades are playable.
         [Tooltip("Longest the aim guide gets along its path, bounces included, in metres. A weaker shot shows a shorter guide that ends where the ball stops.")]
         [SerializeField, Min(0f)] private float guideLength = 3f;
 
         [Tooltip("Walls the aim guide bounces off before it stops at the next one.")]
         [SerializeField, Min(0)] private int maxBounces;
+
+        [Tooltip("Bends the aim guide with the wind inside Wind Fields. Off, the guide shows the path the ball would take with no wind.")]
+        [SerializeField] private bool windFields;
 
         [Tooltip("Length of the narrowing stretch at the guide's end when the ball keeps going past it, in metres.")]
         [SerializeField, Min(0f)] private float fadeLength = 1f;
@@ -115,7 +118,8 @@ namespace Golfie.Gameplay
             bool continues;
             using (TraceMarker.Auto())
             {
-                count = ShotPath.Trace(_body, _ball, launch, ringRadius, guideLength, maxBounces, _path, out continues);
+                count = ShotPath.Trace(_body, _ball, launch, ringRadius, guideLength, maxBounces, windFields, _path,
+                    out continues);
             }
 
             aimGuide.positionCount = count;

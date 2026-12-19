@@ -9,7 +9,7 @@ namespace Golfie.Gameplay
     /// and releasing it shoots the ball the opposite way to the drag, as seen on screen.
     /// Look stays off for the whole drag, so the area below the line never turns the camera.
     /// A move ends when the ball falls asleep, and only then can the next shot be aimed. <see cref="ShotPath.StopIfAtRest"/>
-    /// stops a slow ball on nearly flat ground, and PhysX puts a ball to sleep anywhere else it comes to rest.
+    /// stops a slow ball that no slope or Wind Field is moving, and PhysX puts a ball to sleep anywhere else it comes to rest.
     /// Nothing that ends the move runs while the script is off, so a move stays open while another script holds the shot.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]

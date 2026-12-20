@@ -198,12 +198,12 @@
 }
 #let draw-button(p) = {
   import cetz.draw: *
-  rect((p.at(0) - 0.25, p.at(1) - 0.25), (p.at(0) + 0.25, p.at(1) + 0.25), fill: ctp.yellow.rgb.transparentize(40%), stroke: 0.8pt + ctp.yellow.rgb.darken(30%), radius: 0.08)
-  circle(p, radius: 0.12, fill: ctp.red.rgb, stroke: none)
+  circle(p, radius: 0.25, fill: ctp.yellow.rgb.transparentize(40%), stroke: 0.8pt + ctp.yellow.rgb.darken(30%))
+  rect((p.at(0) - 0.11, p.at(1) - 0.11), (p.at(0) + 0.11, p.at(1) + 0.11), fill: none, stroke: 1pt + white, radius: 0.03)
 }
-#let draw-door(a, b, open: false) = {
+#let draw-gate(a, b, lowered: false) = {
   import cetz.draw: *
-  if open {
+  if lowered {
     rect(a, b, fill: none, stroke: (paint: ctp.yellow.rgb, dash: "dashed", thickness: 0.8pt))
   } else {
     rect(a, b, fill: ctp.yellow.rgb.transparentize(55%), stroke: 0.8pt + ctp.yellow.rgb.darken(30%))

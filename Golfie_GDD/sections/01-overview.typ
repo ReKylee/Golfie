@@ -6,7 +6,7 @@
 
 Golfie is a hybrid-casual puzzle mini-golf game for Android, played in portrait with one thumb from a third-person camera.
 Each of its #level-count levels is a small, hand-made 3D course with a move limit. The player drags back from the ball to
-aim, releases to shoot, and looks for a route to the hole through portals, buttons, doors and wind fields, past coins and
+aim, releases to shoot, and looks for a route to the hole through portals, buttons, gates and wind fields, past coins and
 hidden stickers.
 
 Sinking the ball earns 1 to 3 stars depending on how many moves are left, and more stars pay more coins and XP. A player
@@ -42,7 +42,7 @@ Between levels, coins buy Club upgrades that extend the aim guide. Coins and dia
   [Term], [Meaning],
   [Move], [One shot. The level is lost when no moves remain and the ball is not in the hole.],
   [Attempt], [One play of a level. Retrying starts a new attempt.],
-  [Puzzle component], [A reusable part that changes the ball's path: Portal, Button, Door or Wind Field],
+  [Puzzle component], [A reusable part that changes the ball's path: Portal, Button, Gate or Wind Field],
   [Booster], [Undo a shot or Hole Magnet, bought with coins during a level],
   [Continue], [#T.continue-moves extra moves in the same attempt, after running out],
   [Club], [The player's club. Its upgrades extend the aim guide.],

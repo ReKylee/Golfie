@@ -7,7 +7,7 @@ Format: Portrait, one thumb, 3D top-down
 ## Core loop
 
 Each level is a small, hand-made golf course with a move limit.
-Drag back from the ball to aim, release to shoot, and plan a route through portals, buttons, doors and wind fields to reach the hole.
+Drag back from the ball to aim, release to shoot, and plan a route through portals, buttons, gates and wind fields to reach the hole.
 Pick up coins and hidden stickers on the way.
 Sink the ball with moves to spare to earn 1–3 stars.
 Run out of moves and you retry.
@@ -41,7 +41,7 @@ Earn 3 stars on every level, find every sticker, fill the album, max out your cl
 ## Feel
 
 The ball rolls with weight and clicks into the hole.
-Portals pop it out with a whoosh, buttons press down with a thunk as the door slides open, and arrows
+Portals pop it out with a whoosh, buttons press down with a thunk as the gate sinks into the ground, and arrows
 floating over the wind show which way it will push.
 Stars land one by one at the end of the level, and coins fly to the counter.
 

@@ -10,14 +10,14 @@ Levels are built from these reusable components, and a new level needs no new co
   columns: (auto, 1.2fr, 1fr),
   [Component], [Behaviour], [Settings],
   [Portal #text(fill: ctp.mauve.rgb)[∩]], [An upright doorway with a blue and an orange side. The ball comes out of the partner portal on the side of the same colour, at the same speed, and its direction turns with the doorways. Every portal works both ways. Can be switched by a Button, and the ball rolls through the empty frame while it is off.], [Place and facing of each doorway, frame colour, starts on or off],
-  [Button #text(fill: ctp.yellow.rgb)[▣]], [Pressed once, when the ball first rolls over it, and stays pressed. Switches its Doors, Wind Fields and Portals.], [Targets],
-  [Door #text(fill: ctp.yellow.rgb)[▮]], [A wall that a Button slides open or closed], [Starts open or closed, opening time],
+  [Button #text(fill: ctp.yellow.rgb)[◉]], [Switches everything of its kind in the level each time the ball rolls onto it. Its icon glows while they are on.], [Kind: Portals (purple, spiral), Wind Fields (light blue, chevron) or Gates (yellow, hollow square)],
+  [Gate #text(fill: ctp.yellow.rgb)[▮]], [A wall that a Button raises or lowers into the ground], [Size, starts raised or lowered],
   [Wind Field #text(fill: ctp.sky.rgb)[≋]], [Pushes the ball with a constant force while it is inside. Can be switched by a Button.], [Size, direction, strength],
 )
 
 - A portal exit can sit inside a Wind Field, and the ball is pushed as soon as it comes out. No other components overlap.
-- A door never closes on the ball. It waits until the ball has left.
-- Stickers can be hidden under a wall's overhang, behind a closed door, upwind or beyond a portal, and must be reachable
+- A gate that rises under the ball pushes it out to the side. What a Button switched stays that way when the ball goes out of bounds.
+- Stickers can be hidden under a wall's overhang, behind a raised gate, upwind or beyond a portal, and must be reachable
   within the move limit.
 
 == Example level
@@ -29,7 +29,7 @@ Levels are built from these reusable components, and a new level needs no new co
     // walls
     draw-wall((6.8, 0), (7.2, 5.6))
     draw-wall((0, 6.2), (4.0, 6.6))
-    draw-door((6.8, 5.6), (7.2, 9.0))
+    draw-gate((6.8, 5.6), (7.2, 9.0))
     // puzzle components
     draw-button((3.0, 4.6))
     draw-portal((1.2, 7.6), ctp.mauve.rgb, "A", facing: 0deg)
@@ -46,12 +46,12 @@ Levels are built from these reusable components, and a new level needs no new co
     draw-shot((6.0, 7.6), (9.8, 7.6), col: ctp.peach.rgb, label: "3")
     // labels
     content((1.75, 4.6), text(size: 6pt)[Button])
-    content((7.0, 9.3), text(size: 6pt)[Door, opened by the Button])
+    content((7.0, 9.3), text(size: 6pt)[Gate, lowered by the Button])
     content((11.0, 6.25), text(size: 6pt, fill: ctp.sky.rgb)[Wind])
     content((1.6, 0.45), text(size: 6pt)[Tee])
   }),
-  caption: [Plan of an example level, drawn from above. Shot 1 rolls over the coins and the Button, which opens the Door. Shot 2 lines up with the doorway
-    and shot 3 goes through it into the hole. Portal A opens a longer route, in and out by the blue sides, that crosses the wind, with a
+  caption: [Plan of an example level, drawn from above. Shot 1 rolls over the coins and the Button, which lowers the Gate. Shot 2 lines up with it
+    and shot 3 rolls over it into the hole. Portal A opens a longer route, in and out by the blue sides, that crosses the wind, with a
     sticker hidden near each end. This level's move limit is 6, with 3 moves left for 3 stars and 1 for 2.],
 )
 
@@ -66,8 +66,8 @@ Each level hides 1 to 3 stickers, and the number does not follow the level order
 
 Each level is a prefab assembled from puzzle component prefabs. An area resource such as CoreCourses.rc owns its
 stable string ID, map order, move limit, star thresholds and allowed sticker bits. The map reads the selected area
-directly from the installed economy. Buttons are linked
-to their targets in the Inspector, and a pair of portals is one prefab, so its two doorways are always linked. Before a course is approved for production rewards, the designer checks it for
+directly from the installed economy. A Button finds
+everything of its kind in the level by itself, and a pair of portals is one prefab, so its two doorways are always linked. Before a course is approved for production rewards, the designer checks it for
 broken links, illegal overlaps and unreachable stickers, and plays a three-star route with the starting aim guide and
 no boosters.
 

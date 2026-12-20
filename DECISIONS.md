@@ -347,7 +347,7 @@ Who: Peleg
 
 Options: Stop at the field / Ignore the wind / Bend with the wind
 
-Chose: Ignore the wind until the Club upgrade - Below the upgrade the guide draws the path as if there were no wind. With it, the guide bends with the wind.
+Chose: Ignore the wind until the Club upgrade - Before the club's tier with the wind upgrade the guide draws the path as if there were no wind. With the upgrade, the guide bends with the wind.
 
 AI: Not Used
 Who: Peleg
@@ -356,7 +356,7 @@ Who: Peleg
 
 Options: The camera's normal damping / A smoothed glide / A cut
 
-Chose: The camera's normal damping - The view turns to the ball at once and slides over to it in about a second. The ball stays in the middle of the screen, the player sees where on the course it went, and it needs no extra code.
+Chose: The camera's normal damping - The view turns to the ball at once and slides over to it in about a second. The ball stays in the middle of the screen, and the player can still see where it went on the course.
 
 AI: Not Used.
 Who: Peleg
@@ -365,7 +365,32 @@ Who: Peleg
 
 Options: 5 m below where the shot started / 2 m below the lowest object in the level
 
-Chose: 2 m below the lowest object in the level (this replaces the earlier 5 m rule).
+Chose: 2 m below the lowest object in the level (this replaces the earlier 5 m rule) - this is for the case that the ball somehow flies beyond the forest without touching the floor. so we can still catch the out of bounds.
 
 AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-20 - What a Button switches
+
+Options: Link each Button to its targets in the Inspector / One Button switches everything of its kind in the level
+
+Chose: Everything of its kind - A Button can be for Gates, Wind Fields or portals, and its color and icon should match. The ball can press it again to switch on/off. The icon glows while its targets are on.
+
+AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-20 - A gate that rises under the ball
+
+Options: Wait until the ball has left / Rise and push the ball out
+
+Chose: Rise and push the ball out - The gate blocks the ball at once and only the visible block slides up, so the ball gets pushed out to the side.
+
+AI: Not Used.
+Who: Peleg
+
+### 2026-12-20 - Where the ball sits on the screen
+
+Chose: Below the middle, with a wider view - Better feel, gives the player a bigger view of the screen and still leaves enough room for a full-power drag below it.
+
+AI: Not Used.
 Who: Peleg

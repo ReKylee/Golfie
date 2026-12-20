@@ -90,6 +90,11 @@ namespace Golfie.Gameplay
             {
                 DrawShot();
             }
+            else
+            {
+                // A Button may switch something before the next aim, so each aim starts with a fresh trace.
+                _pathLaunch = Vector3.zero;
+            }
 
             for (int i = 0; i < _lines.Count; i++)
             {

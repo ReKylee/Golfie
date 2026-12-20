@@ -43,6 +43,11 @@ namespace Golfie.Gameplay
         private OutOfBounds _outOfBounds;
 
         /// <summary>
+        /// The course being played.
+        /// </summary>
+        public Course Course => course;
+
+        /// <summary>
         /// Playing until a move ends in the cup or uses the last move.
         /// </summary>
         public Outcome State { get; private set; }

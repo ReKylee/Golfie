@@ -6,7 +6,7 @@ namespace Golfie.Gameplay
 {
     /// <summary>
     /// Returns the ball to where its move started when it touches the edge surface around a course, or when it falls
-    /// far below that spot after flying past the edge.
+    /// below the whole course after flying past the edge.
     /// The ball rolls on for a short wait and the move still counts. <see cref="Attempt"/> holds the shot from
     /// <see cref="Left"/> to <see cref="Returned"/>, and Retry cancels a return that has not happened yet.
     /// </summary>
@@ -16,8 +16,8 @@ namespace Golfie.Gameplay
         [Tooltip("Physics material of the ground outside the course. Touching it puts the ball out of bounds.")]
         [SerializeField] private PhysicsMaterial edge;
 
-        [Tooltip("Metres below the move's starting spot at which a falling ball is out of bounds. Keep it deeper than the course's lowest ground.")]
-        [SerializeField, Min(0f)] private float fallDepth = 5f;
+        [Tooltip("Metres below the course's lowest collider at which a falling ball is out of bounds.")]
+        [SerializeField, Min(0f)] private float fallMargin = 2f;
 
         [Tooltip("Seconds the ball rolls on outside the course before it returns.")]
         [SerializeField, Min(0f)] private float returnDelay = 1f;
@@ -26,6 +26,7 @@ namespace Golfie.Gameplay
         private ShotController _shot;
         private Attempt _attempt;
         private Vector3 _origin;
+        private float _floor;
         private Coroutine _return;
 
         /// <summary>
@@ -43,6 +44,22 @@ namespace Golfie.Gameplay
             _body = GetComponent<Rigidbody>();
             _shot = GetComponent<ShotController>();
             _attempt = GetComponent<Attempt>();
+        }
+
+        // The attempt's Awake has the course by now. A level's colliders stay put, so this is worked out once.
+        private void Start()
+        {
+            float lowest = float.PositiveInfinity;
+            foreach (Collider part in _attempt.Course.GetComponentsInChildren<Collider>())
+            {
+                // A collider that is off has empty bounds at the world's origin.
+                if (part.enabled)
+                {
+                    lowest = Mathf.Min(lowest, part.bounds.min.y);
+                }
+            }
+
+            _floor = lowest - fallMargin;
         }
 
         private void OnEnable()
@@ -76,7 +93,7 @@ namespace Golfie.Gameplay
         // A fast ball can fly over the edge without touching it, and with nothing below it would never come to rest.
         private void FixedUpdate()
         {
-            if (_return == null && _body.position.y < _origin.y - fallDepth)
+            if (_return == null && _body.position.y < _floor)
             {
                 _return = StartCoroutine(Return());
             }

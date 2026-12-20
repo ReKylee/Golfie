@@ -7,7 +7,7 @@ using UnityEngine.TestTools.Utils;
 namespace Golfie.Gameplay.Tests
 {
     /// <summary>
-    /// Every shot is a move, a ball that reaches the forest or falls past it returns to where its move started, and a ball
+    /// Every shot is a move, a ball that reaches the forest or falls below the course returns to where its move started, and a ball
     /// in the cup is never out of bounds.
     /// </summary>
     [Category("System")]
@@ -51,7 +51,7 @@ namespace Golfie.Gameplay.Tests
             // High and fast off the open tee end, so the ball clears the forest and falls with nothing below it.
             Shot.Fire(new Vector3(0f, 15f, -20f));
             yield return Until(() => !Shot.enabled, "The falling ball never went out of bounds.");
-            Assert.That(Body.position.y, Is.LessThan(origin.y - 4f), "The ball landed on the forest instead of flying over it.");
+            Assert.That(Body.position.y, Is.LessThan(origin.y - 3f), "The ball landed on the forest instead of flying over it.");
             yield return Until(() => Shot.enabled, "The ball never came back.");
 
             yield return new WaitForFixedUpdate();
@@ -61,6 +61,22 @@ namespace Golfie.Gameplay.Tests
             Assert.That(Shot.transform.position, Is.EqualTo(origin).Using(origin1Mm),
                 $"The ball is drawn {(Shot.transform.position - origin).ToString("F6")} from where the move started.");
             Assert.That(MoveCount.Moves, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator LongDropOntoTheCourseIsNotOutOfBounds()
+        {
+            LogAssert.Expect(LogType.Log, "Move 1");
+
+            // Far above the green, as when a portal leads from a high deck to a low one.
+            Vector3 low = Body.position;
+            Body.position = low + Vector3.up * 8f;
+            Shot.Fire(new Vector3(0f, 0f, 1f));
+            yield return null;
+            yield return Until(Body.IsSleeping, "The ball never landed.");
+
+            Assert.That(Body.position.y, Is.EqualTo(low.y).Within(0.05f), "The ball is not resting on the green.");
+            Assert.That(Shot.enabled, Is.True, "A long drop onto the course counted as out of bounds.");
         }
 
         [UnityTest]

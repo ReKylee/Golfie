@@ -1,6 +1,6 @@
 using System.Collections;
+using System.Collections.Generic;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -8,31 +8,13 @@ namespace Golfie.Gameplay.Tests
 {
     /// <summary>
     /// Wind Fields push the real ball, never let it rest while they move it, bend the aim guide the way they bend the
-    /// ball, and come back as authored on Retry. Each test plays on flat grass of its own, far from the Demo course,
-    /// with the field under the Demo course so it reaches the attempt. Fields are square from above, so turning one to
+    /// ball, and come back as authored on Retry. Each test plays on flat grass of its own, far from the Sandbox course,
+    /// with the field under the Sandbox course so it reaches the attempt. Fields are square from above, so turning one to
     /// aim it does not change the ground it covers.
     /// </summary>
     [Category("Integration")]
-    public class WindFieldTests : PlayfieldFixture
+    public class WindFieldTests : TestGroundFixture
     {
-        private const string Materials = "Assets/_Project/Data/PhysicsMaterials/";
-
-        // Where the ball starts on the test grass.
-        private static readonly Vector3 Origin = new Vector3(200f, 0f, 0f);
-
-        private float _radius;
-
-        [UnitySetUp]
-        public IEnumerator MoveBallToTestGround()
-        {
-            _radius = Shot.GetComponent<Collider>().bounds.extents.y;
-            Box(Origin + new Vector3(0f, -0.5f, 10f), new Vector3(40f, 1f, 60f), "Grass", false, Quaternion.identity);
-            Body.position = Origin + Vector3.up * _radius;
-            Shot.transform.position = Body.position;
-            Body.WakeUp();
-            yield return Until(Body.IsSleeping, "The ball never came to rest on the test ground.");
-        }
-
         [UnityTest]
         public IEnumerator PushesTheBallOnlyWhileOn()
         {
@@ -59,7 +41,7 @@ namespace Golfie.Gameplay.Tests
             yield return null;
             yield return Until(Body.IsSleeping, "The ball never stopped.");
 
-            Assert.That(Body.position.z - Origin.z, Is.LessThan(1f - _radius), "The ball came to rest inside the field.");
+            Assert.That(Body.position.z - Origin.z, Is.LessThan(1f - Radius), "The ball came to rest inside the field.");
         }
 
         [UnityTest]
@@ -75,7 +57,7 @@ namespace Golfie.Gameplay.Tests
             yield return null;
             yield return Until(Body.IsSleeping, "The move never ended with the ball held by the wind.");
 
-            Assert.That(Body.position.z - Origin.z, Is.EqualTo(3f - _radius).Within(0.05f), "The ball is not resting on the wall.");
+            Assert.That(Body.position.z - Origin.z, Is.EqualTo(3f - Radius).Within(0.05f), "The ball is not resting on the wall.");
         }
 
         [UnityTest]
@@ -89,8 +71,8 @@ namespace Golfie.Gameplay.Tests
 
             var launch = new Vector3(0f, 0f, speed);
             var path = new Vector3[4096];
-            int count = ShotPath.Trace(Body, Shot.GetComponent<Collider>(), launch, 0f, 200f, 1, true, path,
-                out bool continues);
+            int count = ShotPath.Trace(Body, Shot.GetComponent<Collider>(), launch, 0f,
+                new GuideReach { Length = 200f, Bounces = 1, WindFields = true }, path, new List<int>(), out bool continues);
             Assert.That(count, Is.GreaterThan(0));
             Assert.That(continues, Is.False, "The guide is long enough to reach the stop.");
             Vector3 predicted = path[count - 1];
@@ -102,7 +84,7 @@ namespace Golfie.Gameplay.Tests
             Vector3 actual = Body.position;
             float miss = Vector2.Distance(new Vector2(predicted.x, predicted.z), new Vector2(actual.x, actual.z));
             Debug.Log($"Wind at {windAngle}, {speed} m/s: guide ended {miss:F2} m from the ball at {predicted}, ball at {actual}");
-            Assert.That(miss, Is.LessThan(2f * _radius), $"Ball stopped at {actual}, guide ended at {predicted}.");
+            Assert.That(miss, Is.LessThan(2f * Radius), $"Ball stopped at {actual}, guide ended at {predicted}.");
         }
 
         [UnityTest]
@@ -116,30 +98,6 @@ namespace Golfie.Gameplay.Tests
             Attempt.Retry();
 
             Assert.That(field.enabled, Is.True, "Retry left the field switched off.");
-        }
-
-        private WindField Field(Vector3 center, Vector3 size, Vector3 direction)
-        {
-            BoxCollider box = Box(center, size, null, true, Quaternion.LookRotation(direction));
-            box.transform.SetParent(Course.transform, true);
-            return box.gameObject.AddComponent<WindField>();
-        }
-
-        private static BoxCollider Box(Vector3 center, Vector3 size, string material, bool trigger, Quaternion rotation)
-        {
-            // Placed before its collider exists. Physics only learns of a moved Transform at its next step, so a collider
-            // moved after it is made would sit at the origin for queries until then.
-            var gameObject = new GameObject(trigger ? "Wind Field" : "Box");
-            gameObject.transform.SetPositionAndRotation(center, rotation);
-            var box = gameObject.AddComponent<BoxCollider>();
-            box.size = size;
-            box.isTrigger = trigger;
-            if (material != null)
-            {
-                box.sharedMaterial = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(Materials + material + ".physicMaterial");
-            }
-
-            return box;
         }
     }
 }

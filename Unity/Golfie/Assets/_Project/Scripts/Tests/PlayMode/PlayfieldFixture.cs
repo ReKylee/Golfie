@@ -10,7 +10,7 @@ using UnityEngine.TestTools;
 namespace Golfie.Gameplay.Tests
 {
     /// <summary>
-    /// Loads the Demo course in the Playfield scene and waits for the ball to settle on the tee. Tests fire shots the way a
+    /// Loads the Sandbox course in the Playfield scene and waits for the ball to settle on the tee. Tests fire shots the way a
     /// released drag fires them.
     /// </summary>
     [PrebuildSetup(typeof(Economy.Tests.GameSceneStartup))]

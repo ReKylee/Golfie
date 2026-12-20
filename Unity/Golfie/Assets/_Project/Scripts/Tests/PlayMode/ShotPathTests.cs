@@ -22,6 +22,10 @@ namespace Golfie.Gameplay.Tests
         private const float MaxSpeed = 15f;
         private const float LaunchAngle = 10f;
 
+        private static readonly GuideReach Far = new GuideReach { Length = 200f, Bounces = 1 };
+        private static readonly GuideReach Short = new GuideReach { Length = 3f };
+
+        private readonly List<int> _jumps = new List<int>();
         private readonly List<Object> _made = new List<Object>();
         private float _timeScale;
 
@@ -76,7 +80,7 @@ namespace Golfie.Gameplay.Tests
             yield return Settle();
             var path = new Vector3[4096];
 
-            int count = ShotPath.Trace(body, body.GetComponent<Collider>(), Launch(1f), 0f, 200f, 1, false, path, out _);
+            int count = ShotPath.Trace(body, body.GetComponent<Collider>(), Launch(1f), 0f, Far, path, _jumps, out _);
             // Straight back off the wall, a real ball rolls about 1.4 m past the spot it was launched from.
             Assert.That(path[count - 1].z, Is.LessThan(-40f - BallRadius), "The guide stopped at the ball's starting spot.");
         }
@@ -89,10 +93,10 @@ namespace Golfie.Gameplay.Tests
             yield return Settle();
             var path = new Vector3[64];
 
-            ShotPath.Trace(body, body.GetComponent<Collider>(), Launch(1f), 0.4f, 3f, 0, false, path, out bool cut);
+            ShotPath.Trace(body, body.GetComponent<Collider>(), Launch(1f), 0.4f, Short, path, _jumps, out bool cut);
             Assert.That(cut, Is.True, "A full-power shot rolls past a 3 m guide.");
 
-            ShotPath.Trace(body, body.GetComponent<Collider>(), Launch(0.15f), 0.4f, 3f, 0, false, path, out bool weak);
+            ShotPath.Trace(body, body.GetComponent<Collider>(), Launch(0.15f), 0.4f, Short, path, _jumps, out bool weak);
             Assert.That(weak, Is.False, "A weak shot stops inside a 3 m guide.");
         }
 
@@ -120,7 +124,7 @@ namespace Golfie.Gameplay.Tests
             yield return Settle();
             Vector3 launch = Launch(power);
             var path = new Vector3[4096];
-            int count = ShotPath.Trace(body, body.GetComponent<Collider>(), launch, 0f, 200f, 1, false, path, out bool continues);
+            int count = ShotPath.Trace(body, body.GetComponent<Collider>(), launch, 0f, Far, path, _jumps, out bool continues);
             Assert.That(count, Is.GreaterThan(0));
             Assert.That(continues, Is.False, "The guide is long enough to reach the stop.");
             Vector3 predicted = path[count - 1];

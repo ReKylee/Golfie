@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
@@ -40,20 +41,23 @@ namespace Golfie.Gameplay
         private static readonly float MaxRestPull =
             Mathf.Sin(MaxRestSlope * Mathf.Deg2Rad) * Mathf.Cos(MaxRestSlope * Mathf.Deg2Rad);
 
-        // Wind Fields don't overlap, so the ball touches at most one, plus the ground and a few walls. Each query fills it
-        // afresh, so nothing in it needs clearing between plays.
+        // Wind Fields don't overlap, so the ball touches at most one, plus a doorway's opening and frame, the ground and a
+        // few walls. Each query fills it afresh, so nothing in it needs clearing between plays.
         [NoAutoStaticsCleanup]
-        private static readonly Collider[] Touching = new Collider[8];
+        private static readonly Collider[] Touching = new Collider[16];
+
+        // Portals the guide's points have room for. A path that jumps more often ends early.
+        private const int MaxJumps = 4;
 
         // The ball's own layer. The ball and its renderer use it, and level geometry must not.
         private const string BallLayer = "GolfBall";
 
         /// <summary>
-        /// Most points Trace writes for a path of the given length and bounces: one per step, one per wall and the
-        /// step it cuts short, and a few for the start and the last short step.
+        /// Most points Trace writes for a guide of the given reach: one per step, one per wall and the step it cuts short,
+        /// two per portal and the step it cuts short, and a few for the start and the last short step.
         /// </summary>
-        internal static int Capacity(float length, int maxBounces) =>
-            Mathf.CeilToInt(length / StepLength) + 2 * maxBounces + 4;
+        internal static int Capacity(GuideReach reach) =>
+            Mathf.CeilToInt(reach.Length / StepLength) + 2 * reach.Bounces + (reach.Portals ? 3 * MaxJumps : 0) + 5;
 
         /// <summary>
         /// Stops the ball and puts it to sleep once it is slow on the ground and nothing it can't resist pushes it.
@@ -86,7 +90,7 @@ namespace Golfie.Gameplay
             speed <= StopSpeed && push.magnitude <= gravity * MaxRestPull;
 
         // Every layer the casts can hit. The ball will have left its starting spot by the time the path comes back to it.
-        private static int Layers() => Physics.DefaultRaycastLayers & ~LayerMask.GetMask(BallLayer);
+        internal static int Layers() => Physics.DefaultRaycastLayers & ~LayerMask.GetMask(BallLayer);
 
         /// <summary>
         /// The flat push of the switched-on Wind Field a ball at center overlaps, or zero.
@@ -103,6 +107,26 @@ namespace Golfie.Gameplay
             }
 
             return Vector3.zero;
+        }
+
+        /// <summary>
+        /// Finds the doorway a ball's centre passes through between two points at most a StepLength apart.
+        /// share is how much of the way it has gone when it does.
+        /// </summary>
+        private static bool CrossesPortal(Vector3 from, Vector3 to, float radius, int layers, out Portal portal, out float share)
+        {
+            int count = Physics.OverlapSphereNonAlloc(from, radius, Touching, layers, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < count; i++)
+            {
+                if (Touching[i].isTrigger && Touching[i].TryGetComponent(out portal) && portal.IsCrossedBy(from, to, out share))
+                {
+                    return true;
+                }
+            }
+
+            portal = null;
+            share = 0f;
+            return false;
         }
 
         /// <summary>
@@ -130,13 +154,15 @@ namespace Golfie.Gameplay
         /// <summary>
         /// Follows a ball at rest after the given launch, one physics step at a time, and writes a ground point into path
         /// every StepLength metres from start onwards. Returns how many points it wrote. continues is true when the
-        /// points end at start plus length, at the wall after the last bounce or at a drop while the ball still moves.
-        /// With throughWind, Wind Fields bend the path. Without it the path is the one the ball would take with no wind.
+        /// points end at start plus the reach's length, at the wall after the last bounce, at a portal the reach does not go
+        /// through or at a drop while the ball still moves. jumps gets the index of the first point after each portal, so
+        /// the line can be left out between the two doorways.
         /// </summary>
-        internal static int Trace(Rigidbody body, Collider ball, Vector3 launch, float start, float length,
-            int maxBounces, bool throughWind, Vector3[] path, out bool continues)
+        internal static int Trace(Rigidbody body, Collider ball, Vector3 launch, float start, GuideReach reach,
+            Vector3[] path, List<int> jumps, out bool continues)
         {
             continues = false;
+            jumps.Clear();
             Bounds bounds = ball.bounds;
             float radius = bounds.extents.y;
             int layers = Layers();
@@ -150,15 +176,15 @@ namespace Golfie.Gameplay
             Motion motion = new Motion(body, ball, launch, ground);
             // shortcut: the wind is looked up at each ground check, so the path meets a field's edge up to StepLength late.
             // Look it up where the path crosses an edge if guides through wind miss by too much.
-            if (throughWind)
+            if (reach.WindFields)
             {
                 motion.Wind = WindAt(motion.Center, radius, layers);
             }
 
             float dt = Time.fixedDeltaTime;
             int count = 0;
-            int bouncesLeft = maxBounces;
-            float end = start + length;
+            int bouncesLeft = reach.Bounces;
+            float end = start + reach.Length;
             // How far the points reach along the path, and how far the ball has got.
             float traced = 0f;
             float moved = 0f;
@@ -172,9 +198,9 @@ namespace Golfie.Gameplay
                 // The points follow the ball in whole steps, plus a short one when it stops or reaches the end.
                 while (moved - traced >= StepLength || (last && moved - traced > 0.001f))
                 {
-                    // Each pass adds at most one point. Only a ball touching a wall again and again as it slides along
-                    // it can use them all up, so the guide ends there.
-                    if (count == path.Length)
+                    // Each pass adds at most two points. Only a ball touching a wall again and again as it slides along
+                    // it, or jumping through portals again and again, can use them all up, so the guide ends there.
+                    if (count > path.Length - 2)
                     {
                         continues = true;
                         return count;
@@ -188,11 +214,69 @@ namespace Golfie.Gameplay
                     }
 
                     // The sphere is a little smaller than the ball, so it clears the ground it rolls on and meets only walls and ramps.
-                    if (Physics.SphereCast(motion.Center, radius * 0.9f, motion.Direction, out RaycastHit wall, step,
+                    bool hitsWall = Physics.SphereCast(motion.Center, radius * 0.9f, motion.Direction, out RaycastHit wall, step,
                             layers, QueryTriggerInteraction.Ignore)
-                        && wall.normal.y < MinGroundNormalY)
+                        && wall.normal.y < MinGroundNormalY;
+                    if (hitsWall)
                     {
-                        motion.Center += motion.Direction * wall.distance;
+                        step = wall.distance;
+                    }
+
+                    Vector3 next = motion.Center + motion.Direction * step;
+                    if (!hitsWall)
+                    {
+                        // Casting down from one step above the next point finds the ground on ramps up to 45 degrees.
+                        if (!Physics.Raycast(next + Vector3.up * step, Vector3.down, out ground, step + radius + MaxDrop,
+                                layers, QueryTriggerInteraction.Ignore))
+                        {
+                            continues = true;
+                            return count;
+                        }
+
+                        next = ground.point + Vector3.up * radius;
+                    }
+
+                    if (CrossesPortal(motion.Center, next, radius, layers, out Portal portal, out float share))
+                    {
+                        Vector3 crossing = Vector3.Lerp(motion.Center, next, share);
+                        traced += step * share;
+                        if (traced >= start)
+                        {
+                            path[count++] = crossing + Vector3.down * radius;
+                        }
+
+                        Vector3 exit = portal.Exit(crossing, next - motion.Center, out Quaternion turn);
+                        if (!reach.Portals
+                            || !Physics.Raycast(exit, Vector3.down, out ground, radius + MaxDrop, layers,
+                                QueryTriggerInteraction.Ignore))
+                        {
+                            continues = true;
+                            return count;
+                        }
+
+                        motion.Jump(turn, ground);
+                        // A jump inside the ring leaves no line before it to separate from.
+                        if (count > 0)
+                        {
+                            jumps.Add(count);
+                        }
+
+                        if (traced >= start)
+                        {
+                            path[count++] = ground.point;
+                        }
+
+                        if (reach.WindFields)
+                        {
+                            motion.Wind = WindAt(motion.Center, radius, layers);
+                        }
+
+                        continue;
+                    }
+
+                    if (hitsWall)
+                    {
+                        motion.Center = next;
                         traced += wall.distance;
                         if (traced >= start)
                         {
@@ -230,15 +314,6 @@ namespace Golfie.Gameplay
                         continue;
                     }
 
-                    // Casting down from one step above the next point finds the ground on ramps up to 45 degrees.
-                    Vector3 next = motion.Center + motion.Direction * step;
-                    if (!Physics.Raycast(next + Vector3.up * step, Vector3.down, out ground, step + radius + MaxDrop,
-                            layers, QueryTriggerInteraction.Ignore))
-                    {
-                        continues = true;
-                        return count;
-                    }
-
                     traced += step;
                     if (traced >= start - 0.001f)
                     {
@@ -246,7 +321,7 @@ namespace Golfie.Gameplay
                     }
 
                     motion.FollowGround(ground, step);
-                    if (throughWind)
+                    if (reach.WindFields)
                     {
                         motion.Wind = WindAt(motion.Center, radius, layers);
                     }
@@ -404,12 +479,9 @@ namespace Golfie.Gameplay
             /// </summary>
             public void FollowGround(RaycastHit ground, float step)
             {
-                Center = ground.point + Vector3.up * _radius;
-
                 // Where the ground changes angle, ground that turns up meets the ball and may bounce it, and ground
                 // that turns down faster than the ball falls leaves it in the air for a moment.
                 float turn = Rise(Direction, ground.normal) - Rise(Direction, _groundNormal);
-                _groundNormal = ground.normal;
                 if (_height <= 0f && _lift <= 0f)
                 {
                     float speed = Velocity.magnitude;
@@ -426,6 +498,28 @@ namespace Golfie.Gameplay
                     }
                 }
 
+                StandOn(ground);
+            }
+
+            /// <summary>
+            /// Puts the ball on the ground below a portal's exit, with its motion turned and its speed kept.
+            /// </summary>
+            public void Jump(Quaternion turn, RaycastHit ground)
+            {
+                Velocity = TurnFlat(turn, Velocity);
+                _spin = TurnFlat(turn, _spin);
+                Direction = TurnFlat(turn, Direction);
+                StandOn(ground);
+            }
+
+            // Doorways on slopes are tilted, so the turned vector is laid flat again at its old length.
+            private static Vector3 TurnFlat(Quaternion turn, Vector3 flat) =>
+                Vector3.ProjectOnPlane(turn * flat, Vector3.up).normalized * flat.magnitude;
+
+            private void StandOn(RaycastHit ground)
+            {
+                Center = ground.point + Vector3.up * _radius;
+                _groundNormal = ground.normal;
                 if (ground.collider.sharedMaterial != _groundMaterial)
                 {
                     _groundMaterial = ground.collider.sharedMaterial;

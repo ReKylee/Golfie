@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -7,7 +8,8 @@ namespace Golfie.Gameplay
     /// Draws the aim guide and the power ring on the ground under the ball while a shot is aimed.
     /// Both hide at zero power, so they stay hidden while the ball rolls and while the finger is above its start point.
     /// The guide draws the path from <see cref="ShotPath.Trace"/>. When the ball would keep going past the guide's
-    /// length, its last bounce or a drop, the guide's last stretch narrows to show that the ball keeps going.
+    /// length, its last bounce, a portal or a drop, the guide's last stretch narrows to show that the ball keeps going.
+    /// A guide that goes through portals is drawn as one line for each stretch between them.
     /// </summary>
     public sealed class ShotVisuals : MonoBehaviour
     {
@@ -25,15 +27,8 @@ namespace Golfie.Gameplay
         [SerializeField] private LineRenderer aimGuide;
         [SerializeField] private LineRenderer powerRing;
 
-        // shortcut: the same length, bounces and wind for every player. Read them from the Club tier once Club upgrades are playable.
-        [Tooltip("Longest the aim guide gets along its path, bounces included, in metres. A weaker shot shows a shorter guide that ends where the ball stops.")]
-        [SerializeField, Min(0f)] private float guideLength = 3f;
-
-        [Tooltip("Walls the aim guide bounces off before it stops at the next one.")]
-        [SerializeField, Min(0)] private int maxBounces;
-
-        [Tooltip("Bends the aim guide with the wind inside Wind Fields. Off, the guide shows the path the ball would take with no wind.")]
-        [SerializeField] private bool windFields;
+        // shortcut: the same reach for every player. Read it from the Club tier once Club upgrades are playable.
+        [SerializeField] private GuideReach guideReach = new GuideReach { Length = 3f };
 
         [Tooltip("Length of the narrowing stretch at the guide's end when the ball keeps going past it, in metres.")]
         [SerializeField, Min(0f)] private float fadeLength = 1f;
@@ -53,6 +48,12 @@ namespace Golfie.Gameplay
         private Rigidbody _body;
         private Collider _ball;
         private AnimationCurve _width;
+
+        // The guide's lines, one for each stretch. The first is aimGuide and the rest are copies made when first needed.
+        private readonly List<LineRenderer> _lines = new List<LineRenderer>();
+
+        // Index into _path of the first point after each portal.
+        private readonly List<int> _jumps = new List<int>();
         private Vector3[] _path;
         private Vector3 _pathFrom;
         private Vector3 _pathLaunch;
@@ -65,6 +66,7 @@ namespace Golfie.Gameplay
             // The width curve becomes the guide's narrowing end, so the width set on the Line Renderer moves into its multiplier.
             aimGuide.widthMultiplier *= aimGuide.widthCurve.Evaluate(0f);
             _width = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(0.5f, 1f), new Keyframe(1f, 1f));
+            _lines.Add(aimGuide);
 
             // startColor and endColor only change a gradient's first and last keys,
             // so any middle keys left on the Line Renderer would show as colours around the ring.
@@ -83,13 +85,20 @@ namespace Golfie.Gameplay
         private void LateUpdate()
         {
             bool visible = shot.Aiming && shot.Power > 0f;
-            aimGuide.enabled = visible;
             powerRing.enabled = visible;
-            if (!visible)
+            if (visible)
             {
-                return;
+                DrawShot();
             }
 
+            for (int i = 0; i < _lines.Count; i++)
+            {
+                _lines[i].enabled = visible && i <= _jumps.Count;
+            }
+        }
+
+        private void DrawShot()
+        {
             Bounds ball = _ball.bounds;
             transform.position = new Vector3(ball.center.x, ball.min.y + GroundLift, ball.center.z);
 
@@ -107,8 +116,8 @@ namespace Golfie.Gameplay
 
             _pathLaunch = launch;
             _pathFrom = ball.center;
-            // Sized here so guide length and bounces can change during play.
-            int capacity = ShotPath.Capacity(guideLength, maxBounces);
+            // Sized here so the guide's reach can change during play.
+            int capacity = ShotPath.Capacity(guideReach);
             if (_path == null || _path.Length < capacity)
             {
                 _path = new Vector3[capacity];
@@ -118,42 +127,46 @@ namespace Golfie.Gameplay
             bool continues;
             using (TraceMarker.Auto())
             {
-                count = ShotPath.Trace(_body, _ball, launch, ringRadius, guideLength, maxBounces, windFields, _path,
-                    out continues);
+                count = ShotPath.Trace(_body, _ball, launch, ringRadius, guideReach, _path, _jumps, out continues);
             }
 
-            aimGuide.positionCount = count;
-            for (int i = 0; i < count; i++)
+            int first = 0;
+            for (int i = 0; i <= _jumps.Count; i++)
             {
-                aimGuide.SetPosition(i, _path[i] + Vector3.up * GroundLift);
-            }
+                if (i == _lines.Count)
+                {
+                    _lines.Add(Instantiate(aimGuide, aimGuide.transform.parent));
+                }
 
-            Taper(count, continues);
+                bool isLast = i == _jumps.Count;
+                int end = isLast ? count : _jumps[i];
+                DrawLine(_lines[i], first, end, isLast && continues);
+                first = end;
+            }
         }
 
         /// <summary>
-        /// Narrows the guide's last fadeLength metres when the ball keeps going past its end, and keeps it full width otherwise.
+        /// Draws one stretch of the guide, from the path's point at first up to the one before end. A tapered line narrows
+        /// over its last fadeLength metres to show that the ball keeps going past it.
         /// </summary>
-        private void Taper(int count, bool continues)
+        private void DrawLine(LineRenderer line, int first, int end, bool tapered)
         {
-            float fadeStart = 0.5f;
-            float endWidth = 1f;
-            if (continues)
+            float length = 0f;
+            line.positionCount = end - first;
+            for (int i = first; i < end; i++)
             {
-                float length = 0f;
-                for (int i = 1; i < count; i++)
+                line.SetPosition(i - first, _path[i] + Vector3.up * GroundLift);
+                if (i > first)
                 {
                     length += Vector3.Distance(_path[i - 1], _path[i]);
                 }
-
-                // Kept inside the curve so its three keys never share a time.
-                fadeStart = Mathf.Clamp(1f - fadeLength / length, 0.01f, 0.99f);
-                endWidth = FadeEndWidth;
             }
 
+            // Kept inside the curve so its three keys never share a time.
+            float fadeStart = tapered && length > 0f ? Mathf.Clamp(1f - fadeLength / length, 0.01f, 0.99f) : 0.5f;
             _width.MoveKey(1, new Keyframe(fadeStart, 1f));
-            _width.MoveKey(2, new Keyframe(1f, endWidth));
-            aimGuide.widthCurve = _width;
+            _width.MoveKey(2, new Keyframe(1f, tapered ? FadeEndWidth : 1f));
+            line.widthCurve = _width;
         }
     }
 }

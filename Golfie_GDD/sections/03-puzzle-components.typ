@@ -9,7 +9,7 @@ Levels are built from these reusable components, and a new level needs no new co
 #table(
   columns: (auto, 1.2fr, 1fr),
   [Component], [Behaviour], [Settings],
-  [Portal #text(fill: ctp.mauve.rgb)[◎]], [The ball comes out of the partner portal with the same speed and direction. Every portal works both ways. Can be switched by a Button.], [Partner],
+  [Portal #text(fill: ctp.mauve.rgb)[∩]], [An upright doorway with a blue and an orange side. The ball comes out of the partner portal on the side of the same colour, at the same speed, and its direction turns with the doorways. Every portal works both ways. Can be switched by a Button, and the ball rolls through the empty frame while it is off.], [Place and facing of each doorway, frame colour, starts on or off],
   [Button #text(fill: ctp.yellow.rgb)[▣]], [Pressed once, when the ball first rolls over it, and stays pressed. Switches its Doors, Wind Fields and Portals.], [Targets],
   [Door #text(fill: ctp.yellow.rgb)[▮]], [A wall that a Button slides open or closed], [Starts open or closed, opening time],
   [Wind Field #text(fill: ctp.sky.rgb)[≋]], [Pushes the ball with a constant force while it is inside. Can be switched by a Button.], [Size, direction, strength],
@@ -32,8 +32,8 @@ Levels are built from these reusable components, and a new level needs no new co
     draw-door((6.8, 5.6), (7.2, 9.0))
     // puzzle components
     draw-button((3.0, 4.6))
-    draw-portal((1.2, 7.6), ctp.mauve.rgb, "A")
-    draw-portal((12.2, 1.4), ctp.mauve.rgb, "A")
+    draw-portal((1.2, 7.6), ctp.mauve.rgb, "A", facing: 0deg)
+    draw-portal((12.2, 1.4), ctp.mauve.rgb, "A", facing: 90deg)
     draw-wind((8.4, 3.0), (13.6, 6.0), -1)
     draw-hole((10.0, 7.6))
     for p in ((2.18, 2.4), (2.42, 3.0), (2.67, 3.6), (9.0, 7.6), (12.0, 2.6)) { draw-coin(p) }
@@ -51,7 +51,7 @@ Levels are built from these reusable components, and a new level needs no new co
     content((1.6, 0.45), text(size: 6pt)[Tee])
   }),
   caption: [Plan of an example level, drawn from above. Shot 1 rolls over the coins and the Button, which opens the Door. Shot 2 lines up with the doorway
-    and shot 3 goes through it into the hole. Portal A opens a longer route that crosses the wind, with a
+    and shot 3 goes through it into the hole. Portal A opens a longer route, in and out by the blue sides, that crosses the wind, with a
     sticker hidden near each end. This level's move limit is 6, with 3 moves left for 3 stars and 1 for 2.],
 )
 
@@ -66,8 +66,8 @@ Each level hides 1 to 3 stickers, and the number does not follow the level order
 
 Each level is a prefab assembled from puzzle component prefabs. An area resource such as CoreCourses.rc owns its
 stable string ID, map order, move limit, star thresholds and allowed sticker bits. The map reads the selected area
-directly from the installed economy. Buttons and portals are linked
-to their targets in the Inspector. Before a course is approved for production rewards, the designer checks it for
+directly from the installed economy. Buttons are linked
+to their targets in the Inspector, and a pair of portals is one prefab, so its two doorways are always linked. Before a course is approved for production rewards, the designer checks it for
 broken links, illegal overlaps and unreachable stickers, and plays a three-star route with the starting aim guide and
 no boosters.
 

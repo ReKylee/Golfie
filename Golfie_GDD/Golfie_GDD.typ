@@ -42,11 +42,11 @@
     import cetz.draw: *
     view-course()
     // far to near: hole, second portal, wall, first portal, ball
-    view-hole(0, 8.6)
-    view-dots((0, 6.75), (0, 8.2), 5, col: ctp.peach.rgb)
-    view-portal(0, 6.1)
+    view-hole(0, 9.2)
+    view-dots((0, 6.1), (0, 8.8), 7, col: ctp.peach.rgb)
+    view-portal(0, 5.6, ctp.blue.rgb)
     view-wall(-lane.half, lane.half, 4.6)
-    view-portal(0, 3.4)
+    view-portal(0, 3.4, ctp.peach.rgb)
     view-dots((0, 0.5), (0, 2.85), 8)
     for y in (1.1, 1.7, 2.3) { view-coin(0, y) }
     view-ball()
@@ -60,8 +60,8 @@
     tag((0.3, seen(0, 1.1).at(1) + 0.15), [coins], col: ctp.yellow.rgb)
     tag((0.6, seen(0, 3.4).at(1)), [portal in], col: ctp.mauve.rgb)
     tag((-1.2, seen(0, 4.6).at(1) + 0.13), [wall], anchor: "west")
-    tag((0.45, seen(0, 6.1).at(1)), [portal out], col: ctp.mauve.rgb)
-    tag((0.3, seen(0, 8.6).at(1) - 0.02), [hole])
+    tag((0.5, seen(0, 5.6).at(1) + 0.2), [portal out], col: ctp.mauve.rgb)
+    tag((0.3, seen(0, 9.2).at(1) - 0.02), [hole])
     tag((sx, sy + 0.4), [sticker], col: ctp.pink.rgb, anchor: "center")
   })
   #v(0.4em)

@@ -351,3 +351,21 @@ Chose: Ignore the wind until the Club upgrade - Below the upgrade the guide draw
 
 AI: Not Used
 Who: Peleg
+
+### 2026-12-19 - The camera when the ball goes through a portal
+
+Options: The camera's normal damping / A smoothed glide / A cut
+
+Chose: The camera's normal damping - The view turns to the ball at once and slides over to it in about a second. The ball stays in the middle of the screen, the player sees where on the course it went, and it needs no extra code.
+
+AI: Not Used.
+Who: Peleg
+
+### 2026-12-19 - Out of bounds is measured from the lowest ground
+
+Options: 5 m below where the shot started / 2 m below the lowest object in the level
+
+Chose: 2 m below the lowest object in the level (this replaces the earlier 5 m rule).
+
+AI: Claude wrote the code.
+Who: Peleg

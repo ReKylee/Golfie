@@ -182,11 +182,19 @@
   line((p.at(0) + 0.05, p.at(1)), (p.at(0) + 0.05, p.at(1) + 0.75), stroke: 0.7pt + ctp.text.rgb)
   line((p.at(0) + 0.05, p.at(1) + 0.75), (p.at(0) + 0.42, p.at(1) + 0.62), (p.at(0) + 0.05, p.at(1) + 0.5), fill: ctp.red.rgb, stroke: none)
 }
-#let draw-portal(p, col, label) = {
+// A doorway seen from above: two posts with the blue side towards facing and the orange side behind it.
+#let draw-portal(p, col, label, facing: 0deg) = {
   import cetz.draw: *
-  circle(p, radius: 0.3, fill: col.transparentize(70%), stroke: 1.2pt + col)
-  circle(p, radius: 0.15, fill: none, stroke: 0.6pt + col)
-  content((p.at(0), p.at(1) + 0.5), text(size: 6pt, fill: col)[#label])
+  let at(along, out) = (
+    p.at(0) + out * calc.cos(facing) - along * calc.sin(facing),
+    p.at(1) + out * calc.sin(facing) + along * calc.cos(facing),
+  )
+  line(at(-0.4, 0.05), at(0.4, 0.05), stroke: 2pt + ctp.blue.rgb)
+  line(at(-0.4, -0.05), at(0.4, -0.05), stroke: 2pt + ctp.peach.rgb)
+  for along in (-0.45, 0.45) {
+    line(at(along - 0.08, -0.12), at(along + 0.08, -0.12), at(along + 0.08, 0.12), at(along - 0.08, 0.12), close: true, fill: col, stroke: none)
+  }
+  content((p.at(0), p.at(1) + 0.4 + 0.3 * calc.abs(calc.cos(facing))), text(size: 6pt, fill: col)[#label])
 }
 #let draw-button(p) = {
   import cetz.draw: *
@@ -273,9 +281,17 @@
   import cetz.draw: *
   circle(seen(x, y, z: r), radius: seen-size(y, r, z: r), fill: ctp.text.rgb, stroke: 0.5pt + ctp.overlay2.rgb)
 }
-#let view-portal(x, y) = {
-  view-disc(x, y, 0.36, fill: ctp.mauve.rgb.transparentize(60%), stroke: 1.3pt + ctp.mauve.rgb)
-  view-disc(x, y, 0.18, stroke: 0.7pt + ctp.mauve.rgb)
+// An upright doorway, with the colour of the side that faces the viewer.
+#let view-portal(x, y, side) = {
+  import cetz.draw: *
+  let (half, post, top) = (0.4, 0.09, 0.8)
+  let panel(x0, x1, z0, z1, ..style) = line(
+    seen(x + x0, y, z: z0), seen(x + x1, y, z: z0), seen(x + x1, y, z: z1), seen(x + x0, y, z: z1), close: true, ..style,
+  )
+  panel(-half, half, 0, top, fill: side.transparentize(45%), stroke: none)
+  for (x0, x1, z0, z1) in ((-half - post, -half, 0, top + post), (half, half + post, 0, top + post), (-half, half, top, top + post)) {
+    panel(x0, x1, z0, z1, fill: ctp.mauve.rgb, stroke: none)
+  }
 }
 #let view-hole(x, y) = {
   import cetz.draw: *

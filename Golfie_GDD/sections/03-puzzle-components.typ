@@ -64,7 +64,7 @@ Each level hides 1 to 3 stickers, and the number does not follow the level order
 
 == Building a level <level-asset>
 
-Each level is a prefab assembled from puzzle component prefabs. An area resource such as CoreCourses.rc owns its
+Each level is a prefab assembled from puzzle component prefabs. An area resource such as `golfie_courses_core.rc` owns its
 stable string ID, map order, move limit, star thresholds and allowed sticker bits. The map reads the selected area
 directly from the installed economy. A Button finds
 everything of its kind in the level by itself, and a pair of portals is one prefab, so its two doorways are always linked. Before a course is approved for production rewards, the designer checks it for

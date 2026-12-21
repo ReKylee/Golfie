@@ -1,7 +1,7 @@
 using System;
 using System.Collections;
+using Golfie.Contracts;
 using NUnit.Framework;
-using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -10,26 +10,22 @@ using UnityEngine.TestTools;
 namespace Golfie.Gameplay.Tests
 {
     /// <summary>
-    /// Loads the Sandbox course in the Playfield scene and waits for the ball to settle on the tee. Tests fire shots the way a
-    /// released drag fires them.
+    /// Loads the Sandbox course in the Playfield scene, starts a round with the tests' own rules and waits for the ball to
+    /// settle on the tee. Tests fire shots the way a released drag fires them.
     /// </summary>
     [PrebuildSetup(typeof(Economy.Tests.GameSceneStartup))]
     public abstract class PlayfieldFixture
     {
         private const string Playfield = "Assets/_Project/Scenes/Playfield.unity";
 
+        protected const int MoveLimit = 20;
+
         private float _timeScale;
 
         protected ShotController Shot { get; private set; }
-        protected MoveCount MoveCount { get; private set; }
-        protected Attempt Attempt { get; private set; }
+        protected RoundManager Round { get; private set; }
         protected Rigidbody Body { get; private set; }
         protected Course Course { get; private set; }
-
-        /// <summary>
-        /// Where the ball was as soon as the scene had loaded, before the tests waited for it to rest.
-        /// </summary>
-        protected Vector3 LoadedPosition { get; private set; }
 
         [UnitySetUp]
         public IEnumerator LoadPlayfield()
@@ -43,11 +39,10 @@ namespace Golfie.Gameplay.Tests
             yield return new WaitUntil(() => load.isDone);
 
             Shot = UnityEngine.Object.FindAnyObjectByType<ShotController>();
-            MoveCount = Shot.GetComponent<MoveCount>();
-            Attempt = Shot.GetComponent<Attempt>();
+            Round = Shot.GetComponent<RoundManager>();
             Body = Shot.GetComponent<Rigidbody>();
             Course = UnityEngine.Object.FindAnyObjectByType<Course>();
-            LoadedPosition = Body.position;
+            Round.Play(Course, new CourseDefinition { MoveLimit = MoveLimit });
             yield return Until(Body.IsSleeping, "The ball never came to rest on the tee.");
         }
 
@@ -55,16 +50,6 @@ namespace Golfie.Gameplay.Tests
         public void RestoreTimeScale()
         {
             Time.timeScale = _timeScale;
-        }
-
-        /// <summary>
-        /// Overrides the move limit authored on the ball, so a test does not depend on the scene's value.
-        /// </summary>
-        protected void SetMoveLimit(int limit)
-        {
-            using var serialized = new SerializedObject(Attempt);
-            serialized.FindProperty("moveLimit").intValue = limit;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         protected static IEnumerator Until(Func<bool> done, string failure)

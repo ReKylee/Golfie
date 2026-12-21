@@ -100,7 +100,7 @@ namespace Golfie.Gameplay.Tests
             yield return WaitSeconds(0.5f);
             Assert.That(block.localPosition.y, Is.InRange(-0.95f, -0.05f), "The block should still be sliding.");
 
-            Attempt.Retry();
+            Round.Retry();
             Assert.That(gate.GetComponent<Collider>().enabled, Is.EqualTo(startsRaised), "Retry should put the collider back.");
             yield return null;
             Assert.That(block.localPosition.y, Is.EqualTo(start).Within(1e-4f), "Retry should put the block back at once.");

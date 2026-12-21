@@ -1,18 +1,20 @@
 using System;
+using Golfie.Contracts;
 using UnityEngine;
 
 namespace Golfie.Gameplay
 {
     /// <summary>
-    /// One play of the course. Judges each move once the ball is at rest: a ball resting in the cup wins, and otherwise
-    /// a move that uses the last one loses. It is the only script that switches the shot on and off, and Retry starts
-    /// a new attempt without reloading the scene.
+    /// Runs one round: a play of the course until the ball is holed or the moves run out. It counts the moves left and
+    /// judges each move once the ball is at rest: a ball resting in the cup wins, and otherwise a move that uses the last
+    /// one loses. It is the only script that switches the shot on and off, and Retry starts a new round without reloading
+    /// the scene.
     /// </summary>
-    [RequireComponent(typeof(MoveCount), typeof(OutOfBounds))]
-    public sealed class Attempt : MonoBehaviour
+    [RequireComponent(typeof(OutOfBounds))]
+    public sealed class RoundManager : MonoBehaviour
     {
         /// <summary>
-        /// Where the attempt stands.
+        /// Where the round stands.
         /// </summary>
         public enum Outcome
         {
@@ -24,28 +26,24 @@ namespace Golfie.Gameplay
         // The ball counts as resting on ground at most this far below it, in metres.
         private const float GroundGap = 0.05f;
 
-        // shortcut: the scene's course is set in the Inspector, pass the loaded one in once courses load from the map.
-        [Tooltip("The course this ball plays. The ball starts on its tee, wherever the ball sits in the scene.")]
-        [SerializeField] private Course course;
-
         [Tooltip("Physics material of the cup. A ball that comes to rest on it is holed.")]
         [SerializeField] private PhysicsMaterial cup;
-
-        // shortcut: one limit on the ball for the demo course, read each course's limit from Remote Config
-        // once courses load from the map.
-        [Tooltip("Moves the player may use. A move that ends outside the hole with none left loses.")]
-        [SerializeField, Min(1)] private int moveLimit = 6;
 
         private Rigidbody _body;
         private Collider _ball;
         private ShotController _shot;
-        private MoveCount _moves;
         private OutOfBounds _outOfBounds;
+        private CourseDefinition _rules;
 
         /// <summary>
         /// The course being played.
         /// </summary>
-        public Course Course => course;
+        public Course Course { get; private set; }
+
+        /// <summary>
+        /// Shots the player can still take in this round.
+        /// </summary>
+        public int MovesLeft { get; private set; }
 
         /// <summary>
         /// Playing until a move ends in the cup or uses the last move.
@@ -53,7 +51,7 @@ namespace Golfie.Gameplay
         public Outcome State { get; private set; }
 
         /// <summary>
-        /// Raised by <see cref="Retry"/> before the ball goes back, so everything the attempt changed can reset itself.
+        /// Raised by <see cref="Retry"/> before the ball goes back, so everything the round changed can reset itself.
         /// </summary>
         public event Action Restarted;
 
@@ -62,16 +60,12 @@ namespace Golfie.Gameplay
             _body = GetComponent<Rigidbody>();
             _ball = GetComponent<Collider>();
             _shot = GetComponent<ShotController>();
-            _moves = GetComponent<MoveCount>();
             _outOfBounds = GetComponent<OutOfBounds>();
-
-            // Every Awake runs before any Start, so the level's objects find the attempt in their Start.
-            course.Attempt = this;
-            PlaceOnTee();
         }
 
         private void OnEnable()
         {
+            _shot.Fired += UseMove;
             _shot.Stopped += Judge;
             _outOfBounds.Left += Hold;
             _outOfBounds.Returned += Release;
@@ -79,17 +73,31 @@ namespace Golfie.Gameplay
 
         private void OnDisable()
         {
+            _shot.Fired -= UseMove;
             _shot.Stopped -= Judge;
             _outOfBounds.Left -= Hold;
             _outOfBounds.Returned -= Release;
         }
 
         /// <summary>
-        /// Starts a new attempt: every part of the old one resets, and the ball goes back onto the tee.
+        /// Starts the first round on a course, with the economy's rules for it. Call it in the frame that creates the
+        /// course, because the course's objects look for the round in their <c>Start</c>.
+        /// </summary>
+        public void Play(Course course, CourseDefinition rules)
+        {
+            Course = course;
+            _rules = rules;
+            course.Round = this;
+            Retry();
+        }
+
+        /// <summary>
+        /// Starts a new round: every part of the old one resets, the moves come back, and the ball goes back onto the tee.
         /// </summary>
         public void Retry()
         {
             Restarted?.Invoke();
+            MovesLeft = _rules.MoveLimit;
             PlaceOnTee();
             State = Outcome.Playing;
             _shot.enabled = true;
@@ -100,12 +108,20 @@ namespace Golfie.Gameplay
         // is drawn on the tee before the next physics step.
         private void PlaceOnTee()
         {
-            Vector3 tee = course.Tee.position + Vector3.up * _ball.bounds.extents.y;
+            Vector3 tee = Course.Tee.position + Vector3.up * _ball.bounds.extents.y;
             _body.linearVelocity = Vector3.zero;
             _body.angularVelocity = Vector3.zero;
             _body.position = tee;
             transform.position = tee;
             _body.WakeUp();
+        }
+
+        // Every shot costs a move, including one that goes out of bounds.
+        private void UseMove(Vector3 origin)
+        {
+            MovesLeft--;
+            // shortcut: the console is the only display of the moves, remove this once the HUD shows them.
+            Debug.Log($"Moves left: {MovesLeft}");
         }
 
         private void Judge()
@@ -115,7 +131,7 @@ namespace Golfie.Gameplay
             {
                 End(Outcome.Won);
             }
-            else if (_moves.Moves >= moveLimit)
+            else if (MovesLeft <= 0)
             {
                 End(Outcome.Lost);
             }

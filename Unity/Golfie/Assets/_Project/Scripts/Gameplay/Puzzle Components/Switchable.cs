@@ -8,7 +8,7 @@ namespace Golfie.Gameplay
     /// </summary>
     public abstract class Switchable : MonoBehaviour
     {
-        private Attempt _attempt;
+        private RoundManager _round;
         private bool _startsOn;
 
         // Awake runs even while the component starts switched off, so the authored state is always remembered.
@@ -21,15 +21,15 @@ namespace Golfie.Gameplay
         // Start waits until the component is first on. One that has never been on has nothing for Retry to put back.
         private void Start()
         {
-            _attempt = GetComponentInParent<Course>().Attempt;
-            _attempt.Restarted += Restart;
+            _round = GetComponentInParent<Course>().Round;
+            _round.Restarted += Restart;
         }
 
         private void OnDestroy()
         {
-            if (_attempt != null)
+            if (_round != null)
             {
-                _attempt.Restarted -= Restart;
+                _round.Restarted -= Restart;
             }
         }
 

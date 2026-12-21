@@ -55,7 +55,7 @@ namespace Golfie.Gameplay.Tests
             Assert.That(lowered.enabled, Is.True, "The lowered gate should rise.");
             Assert.That(second.IsLit, Is.EqualTo(first.IsLit), "Two Buttons of one kind should look the same.");
 
-            Attempt.Retry();
+            Round.Retry();
             Assert.That(raised.enabled, Is.True, "Retry should raise the gate that started raised.");
             Assert.That(lowered.enabled, Is.False, "Retry should lower the gate that started lowered.");
             Assert.That(first.IsLit && second.IsLit, Is.True, "Retry should light both Buttons again.");

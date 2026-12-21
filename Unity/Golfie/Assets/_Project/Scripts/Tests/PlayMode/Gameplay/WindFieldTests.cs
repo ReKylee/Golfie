@@ -9,7 +9,7 @@ namespace Golfie.Gameplay.Tests
     /// <summary>
     /// Wind Fields push the real ball, never let it rest while they move it, bend the aim guide the way they bend the
     /// ball, and come back as authored on Retry. Each test plays on flat grass of its own, far from the Sandbox course,
-    /// with the field under the Sandbox course so it reaches the attempt. Fields are square from above, so turning one to
+    /// with the field under the Sandbox course so it reaches the round. Fields are square from above, so turning one to
     /// aim it does not change the ground it covers.
     /// </summary>
     [Category("Integration")]
@@ -95,7 +95,7 @@ namespace Golfie.Gameplay.Tests
             yield return null;
 
             field.enabled = false;
-            Attempt.Retry();
+            Round.Retry();
 
             Assert.That(field.enabled, Is.True, "Retry left the field switched off.");
         }

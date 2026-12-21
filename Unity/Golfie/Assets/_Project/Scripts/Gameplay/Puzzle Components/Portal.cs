@@ -28,7 +28,7 @@ namespace Golfie.Gameplay
 
         private void Start()
         {
-            _ball = GetComponentInParent<Course>().Attempt.GetComponent<Rigidbody>();
+            _ball = GetComponentInParent<Course>().Round.GetComponent<Rigidbody>();
         }
 
         // FixedUpdate runs just before each physics step and OnTriggerStay just after it, so the two see only how far the

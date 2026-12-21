@@ -2,7 +2,8 @@
     "name": "Golfie.Gameplay",
     "rootNamespace": "Golfie.Gameplay",
     "references": [
-        "GUID:75469ad4d38634e559750d17036d5f7c"
+        "GUID:75469ad4d38634e559750d17036d5f7c",
+        "GUID:fe23b281bc6d10c4babb79806471ce1f"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

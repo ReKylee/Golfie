@@ -9,7 +9,7 @@ namespace Golfie.Gameplay.Tests
     /// <summary>
     /// The real ball goes through a pair of doorways both ways, keeps its speed, turns with the doorways and is never sent
     /// back by arriving. The aim guide follows it, and Retry puts the pair back as authored. Each test plays on grass of
-    /// its own, with the pair under the Sandbox course so it reaches the attempt. The entrance is 2 m ahead of the ball, which
+    /// its own, with the pair under the Sandbox course so it reaches the round. The entrance is 2 m ahead of the ball, which
     /// goes in at the back and so leaves by the partner's back. A partner turned 180 degrees keeps it going the same way.
     /// </summary>
     [Category("Integration")]
@@ -170,7 +170,7 @@ namespace Golfie.Gameplay.Tests
             Assert.That(_jumps, Is.Empty, "A portal that is off sent the ball through.");
             Assert.That(Body.position.z, Is.GreaterThan(Origin.z + Entrance.z), "The ball did not roll through the frame.");
 
-            Attempt.Retry();
+            Round.Retry();
             Assert.That(pair.enabled, Is.True, "Retry left the pair switched off.");
         }
 

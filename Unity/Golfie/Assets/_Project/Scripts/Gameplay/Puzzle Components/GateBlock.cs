@@ -16,7 +16,7 @@ namespace Golfie.Gameplay
         [SerializeField, Min(0.01f)] private float slideTime = 0.15f;
 
         private Gate _gate;
-        private Attempt _attempt;
+        private RoundManager _round;
         private Transform _block;
         private float _depth;
         private bool _jump;
@@ -26,15 +26,15 @@ namespace Golfie.Gameplay
             _gate = GetComponent<Gate>();
             MakeBlock();
             _jump = true;
-            _attempt = GetComponentInParent<Course>().Attempt;
-            _attempt.Restarted += Jump;
+            _round = GetComponentInParent<Course>().Round;
+            _round.Restarted += Jump;
         }
 
         private void OnDestroy()
         {
-            if (_attempt != null)
+            if (_round != null)
             {
-                _attempt.Restarted -= Jump;
+                _round.Restarted -= Jump;
             }
         }
 

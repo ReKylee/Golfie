@@ -7,7 +7,7 @@ namespace Golfie.Gameplay
     /// <summary>
     /// Returns the ball to where its move started when it touches the edge surface around a course, or when it falls
     /// below the whole course after flying past the edge.
-    /// The ball rolls on for a short wait and the move still counts. <see cref="Attempt"/> holds the shot from
+    /// The ball rolls on for a short wait and the move still counts. <see cref="RoundManager"/> holds the shot from
     /// <see cref="Left"/> to <see cref="Returned"/>, and Retry cancels a return that has not happened yet.
     /// </summary>
     [RequireComponent(typeof(ShotController))]
@@ -24,7 +24,7 @@ namespace Golfie.Gameplay
 
         private Rigidbody _body;
         private ShotController _shot;
-        private Attempt _attempt;
+        private RoundManager _round;
         private Vector3 _origin;
         private float _floor;
         private Coroutine _return;
@@ -43,14 +43,14 @@ namespace Golfie.Gameplay
         {
             _body = GetComponent<Rigidbody>();
             _shot = GetComponent<ShotController>();
-            _attempt = GetComponent<Attempt>();
+            _round = GetComponent<RoundManager>();
         }
 
-        // The attempt's Awake has the course by now. A level's colliders stay put, so this is worked out once.
+        // The round has its course by now. A level's colliders stay put, so this is worked out once.
         private void Start()
         {
             float lowest = float.PositiveInfinity;
-            foreach (Collider part in _attempt.Course.GetComponentsInChildren<Collider>())
+            foreach (Collider part in _round.Course.GetComponentsInChildren<Collider>())
             {
                 // A collider that is off has empty bounds at the world's origin.
                 if (part.enabled)
@@ -65,13 +65,13 @@ namespace Golfie.Gameplay
         private void OnEnable()
         {
             _shot.Fired += Remember;
-            _attempt.Restarted += Cancel;
+            _round.Restarted += Cancel;
         }
 
         private void OnDisable()
         {
             _shot.Fired -= Remember;
-            _attempt.Restarted -= Cancel;
+            _round.Restarted -= Cancel;
         }
 
         private void Remember(Vector3 origin)

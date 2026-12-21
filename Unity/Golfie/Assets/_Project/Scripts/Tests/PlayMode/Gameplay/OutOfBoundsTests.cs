@@ -17,7 +17,6 @@ namespace Golfie.Gameplay.Tests
         public IEnumerator ShotIntoForestReturnsToItsOriginAndStillCounts()
         {
             Vector3 origin = Body.position;
-            LogAssert.Expect(LogType.Log, "Move 1");
             LogAssert.Expect(LogType.Log, "Out of bounds");
 
             // Straight back off the open tee end, 2 m behind the ball, onto the forest.
@@ -38,14 +37,13 @@ namespace Golfie.Gameplay.Tests
             Assert.That(Shot.transform.position, Is.EqualTo(origin).Using(origin1Mm),
                 $"The ball is drawn {(Shot.transform.position - origin).ToString("F6")} from where the move started.");
             Assert.That(Body.IsSleeping(), Is.True, "The returned ball is not stopped, so the next shot can't be aimed.");
-            Assert.That(MoveCount.Moves, Is.EqualTo(1), "The shot that went out of bounds must still count.");
+            Assert.That(Round.MovesLeft, Is.EqualTo(MoveLimit - 1), "The shot that went out of bounds must still cost a move.");
         }
 
         [UnityTest]
         public IEnumerator BallThatFliesOverTheForestReturns()
         {
             Vector3 origin = Body.position;
-            LogAssert.Expect(LogType.Log, "Move 1");
             LogAssert.Expect(LogType.Log, "Out of bounds");
 
             // High and fast off the open tee end, so the ball clears the forest and falls with nothing below it.
@@ -60,13 +58,12 @@ namespace Golfie.Gameplay.Tests
             Assert.That(Body.position, Is.EqualTo(origin).Using(origin1Mm));
             Assert.That(Shot.transform.position, Is.EqualTo(origin).Using(origin1Mm),
                 $"The ball is drawn {(Shot.transform.position - origin).ToString("F6")} from where the move started.");
-            Assert.That(MoveCount.Moves, Is.EqualTo(1));
+            Assert.That(Round.MovesLeft, Is.EqualTo(MoveLimit - 1));
         }
 
         [UnityTest]
         public IEnumerator LongDropOntoTheCourseIsNotOutOfBounds()
         {
-            LogAssert.Expect(LogType.Log, "Move 1");
 
             // Far above the green, as when a portal leads from a high deck to a low one.
             Vector3 low = Body.position;
@@ -83,7 +80,6 @@ namespace Golfie.Gameplay.Tests
         public IEnumerator ShotThatStaysInCountsWithoutReturning()
         {
             Vector3 origin = Body.position;
-            LogAssert.Expect(LogType.Log, "Move 1");
 
             Shot.Fire(new Vector3(0f, 0f, 3f));
             yield return null;
@@ -91,7 +87,7 @@ namespace Golfie.Gameplay.Tests
 
             Assert.That(Body.position.z, Is.GreaterThan(origin.z + 1f), "The ball should have stopped up the course.");
             Assert.That(Shot.enabled, Is.True, "Nothing should stop the next shot.");
-            Assert.That(MoveCount.Moves, Is.EqualTo(1));
+            Assert.That(Round.MovesLeft, Is.EqualTo(MoveLimit - 1));
         }
 
         [UnityTest]
@@ -109,7 +105,7 @@ namespace Golfie.Gameplay.Tests
             // The holed ball rests about 1.275 m below the rim.
             Assert.That(Body.position.y, Is.EqualTo(hole.y - 1.275f).Within(0.05f), "The ball is not resting in the cup.");
             Assert.That(Shot.enabled, Is.True, "The ball in the cup was treated as out of bounds.");
-            Assert.That(MoveCount.Moves, Is.Zero);
+            Assert.That(Round.MovesLeft, Is.EqualTo(MoveLimit));
         }
     }
 }

@@ -34,6 +34,7 @@ namespace Golfie.Gameplay
         private ShotController _shot;
         private OutOfBounds _outOfBounds;
         private CourseDefinition _rules;
+        private Tee _tee;
 
         /// <summary>
         /// The course being played.
@@ -87,6 +88,7 @@ namespace Golfie.Gameplay
         {
             Course = course;
             _rules = rules;
+            _tee = course.GetComponentInChildren<Tee>();
             course.Round = this;
             Retry();
         }
@@ -108,7 +110,7 @@ namespace Golfie.Gameplay
         // is drawn on the tee before the next physics step.
         private void PlaceOnTee()
         {
-            Vector3 tee = Course.Tee.position + Vector3.up * _ball.bounds.extents.y;
+            Vector3 tee = _tee.transform.position + Vector3.up * _ball.bounds.extents.y;
             _body.linearVelocity = Vector3.zero;
             _body.angularVelocity = Vector3.zero;
             _body.position = tee;

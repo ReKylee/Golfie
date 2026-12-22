@@ -17,11 +17,6 @@ namespace Golfie.Gameplay.Tests
         /// </summary>
         protected static readonly Vector3 Origin = new Vector3(200f, 0f, 0f);
 
-        /// <summary>
-        /// How thick a test gate is along the ball's way, in metres.
-        /// </summary>
-        protected const float GateDepth = 0.4f;
-
         protected float Radius { get; private set; }
 
         [UnitySetUp]
@@ -45,42 +40,39 @@ namespace Golfie.Gameplay.Tests
             Shot.transform.position = center;
         }
 
+        /// <summary>
+        /// A Wind Field that is on. The round collected the level's parts before the test built this one, so the field
+        /// takes its start state here, as Retry gives it.
+        /// </summary>
         protected WindField Field(Vector3 center, Vector3 size, Vector3 direction)
         {
             BoxCollider box = Box(center, size, null, true, Quaternion.LookRotation(direction));
             box.transform.SetParent(Course.transform, true);
-            return box.gameObject.AddComponent<WindField>();
+            var field = box.gameObject.AddComponent<WindField>();
+            field.Restart();
+            return field;
         }
 
         /// <summary>
-        /// A gate 1 m high that stands on the ground at foot and crosses the ball's way.
+        /// A gate 1 m high that stands on the ground at foot when it is raised, and takes its start state as Retry gives it.
         /// </summary>
-        protected Gate GateAt(Vector3 foot, bool raised)
+        protected Gate GateAt(Vector3 foot, bool raised, float slideTime)
         {
-            BoxCollider box = Box(foot + Vector3.up * 0.5f, new Vector3(4f, 1f, GateDepth), "Wall", false, Quaternion.identity);
-            // Inactive until it is built, so its Awake sees the state it starts in, as it does in a prefab.
-            box.gameObject.SetActive(false);
+            BoxCollider box = Box(foot + Vector3.up * 0.5f, new Vector3(4f, 1f, 0.4f), "Wall", false, Quaternion.identity);
             box.transform.SetParent(Course.transform, true);
             box.gameObject.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            box.gameObject.AddComponent<MeshRenderer>();
+            box.gameObject.AddComponent<Rigidbody>().isKinematic = true;
             var gate = box.gameObject.AddComponent<Gate>();
-            gate.enabled = raised;
-            box.gameObject.AddComponent<GateBlock>();
-            box.gameObject.SetActive(true);
-            return gate;
-        }
+            using (var serialized = new SerializedObject(gate))
+            {
+                serialized.FindProperty("raisedAtStart").boolValue = raised;
+                serialized.FindProperty("slideTime").floatValue = slideTime;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
 
-        /// <summary>
-        /// A Button with the prefab's trigger, flat on the ground at foot.
-        /// </summary>
-        protected PuzzleButton ButtonAt(Vector3 foot, PuzzleButton.Target switches)
-        {
-            BoxCollider pad = Box(foot + Vector3.up * 0.025f, new Vector3(0.36f, 0.05f, 0.36f), null, true, Quaternion.identity);
-            pad.transform.SetParent(Course.transform, true);
-            var button = pad.gameObject.AddComponent<PuzzleButton>();
-            using var serialized = new SerializedObject(button);
-            serialized.FindProperty("switches").enumValueIndex = (int)switches;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            return button;
+            gate.Restart();
+            return gate;
         }
 
         protected IEnumerator ShootUntilStopped(Vector3 launch)

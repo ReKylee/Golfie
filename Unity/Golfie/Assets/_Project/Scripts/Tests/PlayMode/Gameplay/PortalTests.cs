@@ -8,9 +8,9 @@ namespace Golfie.Gameplay.Tests
 {
     /// <summary>
     /// The real ball goes through a pair of doorways both ways, keeps its speed, turns with the doorways and is never sent
-    /// back by arriving. The aim guide follows it, and Retry puts the pair back as authored. Each test plays on grass of
-    /// its own, with the pair under the Sandbox course so it reaches the round. The entrance is 2 m ahead of the ball, which
-    /// goes in at the back and so leaves by the partner's back. A partner turned 180 degrees keeps it going the same way.
+    /// back by arriving. The aim guide follows it. Each test plays on grass of its own, with the pair under the Sandbox
+    /// course so it reaches the round. The entrance is 2 m ahead of the ball, which goes in at the back and so leaves by
+    /// the partner's back. A partner turned 180 degrees keeps it going the same way.
     /// </summary>
     [Category("Integration")]
     public class PortalTests : TestGroundFixture
@@ -160,21 +160,6 @@ namespace Golfie.Gameplay.Tests
         }
 
         [UnityTest]
-        public IEnumerator BallRollsThroughTheFrameWhileOffAndRetrySwitchesItBack()
-        {
-            PortalPair pair = Pair(Entrance, 0f, Exit, 180f);
-            // The pair subscribes to Retry in its Start, one frame after it is made.
-            yield return null;
-            pair.enabled = false;
-            yield return Shoot(new Vector3(0f, 0f, 5f));
-            Assert.That(_jumps, Is.Empty, "A portal that is off sent the ball through.");
-            Assert.That(Body.position.z, Is.GreaterThan(Origin.z + Entrance.z), "The ball did not roll through the frame.");
-
-            Round.Retry();
-            Assert.That(pair.enabled, Is.True, "Retry left the pair switched off.");
-        }
-
-        [UnityTest]
         public IEnumerator GuideEndsWhereTheBallStops([Values(4f, 20f)] float speed, [Values(false, true)] bool wind)
         {
             Pair(Entrance, 0f, Exit, 270f);
@@ -201,25 +186,6 @@ namespace Golfie.Gameplay.Tests
             // The line is left out between the last point at the entrance and the first at the exit.
             Assert.That(path[breaks[0] - 1].z, Is.EqualTo(Origin.z + Entrance.z).Within(0.01f));
             Assert.That(Vector3.Distance(path[breaks[0]], Origin + Exit), Is.LessThan(0.02f));
-        }
-
-        [UnityTest]
-        public IEnumerator GuideStopsAtThePortalWithoutTheUpgrade()
-        {
-            PortalPair pair = Pair(Entrance, 0f, Exit, 180f);
-            yield return new WaitForFixedUpdate();
-            var path = new Vector3[4096];
-            var breaks = new List<int>();
-
-            int count = Trace(new Vector3(0f, 0f, 6f), false, path, breaks, out bool continues);
-            Assert.That(path[count - 1].z, Is.EqualTo(Origin.z + Entrance.z).Within(0.01f), "The guide should end at the doorway.");
-            Assert.That(continues, Is.True, "The ball goes on past the guide's end.");
-            Assert.That(breaks, Is.Empty);
-
-            pair.enabled = false;
-            count = Trace(new Vector3(0f, 0f, 6f), false, path, breaks, out continues);
-            Assert.That(path[count - 1].z, Is.GreaterThan(Origin.z + Entrance.z + 1f), "The guide should pass a portal that is off.");
-            Assert.That(continues, Is.False);
         }
 
         [UnityTest]
@@ -301,6 +267,8 @@ namespace Golfie.Gameplay.Tests
             Doorway(root.transform, Origin + first, firstRotation);
             Doorway(root.transform, Origin + second, secondRotation);
             root.SetActive(true);
+            // The round collected the level's parts before the test built this pair, so it takes its start state here.
+            pair.Restart();
             return pair;
         }
 

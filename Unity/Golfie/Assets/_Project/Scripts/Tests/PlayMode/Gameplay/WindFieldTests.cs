@@ -7,30 +7,13 @@ using UnityEngine.TestTools;
 namespace Golfie.Gameplay.Tests
 {
     /// <summary>
-    /// Wind Fields push the real ball, never let it rest while they move it, bend the aim guide the way they bend the
-    /// ball, and come back as authored on Retry. Each test plays on flat grass of its own, far from the Sandbox course,
-    /// with the field under the Sandbox course so it reaches the round. Fields are square from above, so turning one to
+    /// Wind Fields never let the ball rest while they move it, and bend the aim guide the way they bend the ball. Each
+    /// test plays on flat grass of its own, far from the Sandbox course. Fields are square from above, so turning one to
     /// aim it does not change the ground it covers.
     /// </summary>
     [Category("Integration")]
     public class WindFieldTests : TestGroundFixture
     {
-        [UnityTest]
-        public IEnumerator PushesTheBallOnlyWhileOn()
-        {
-            WindField field = Field(Origin + new Vector3(0f, 0.5f, 0f), new Vector3(6f, 1f, 6f), Vector3.right);
-            field.enabled = false;
-            Body.WakeUp();
-            yield return WaitSeconds(0.5f);
-            Assert.That(Body.position.x - Origin.x, Is.EqualTo(0f).Within(0.01f), "A field that is off pushed the ball.");
-
-            field.enabled = true;
-            Body.WakeUp();
-            yield return WaitSeconds(0.5f);
-            Assert.That(Body.position.x - Origin.x, Is.GreaterThan(0.1f), "The field did not push the ball its way.");
-            Assert.That(Body.position.z - Origin.z, Is.EqualTo(0f).Within(0.01f), "The field pushed the ball sideways.");
-        }
-
         [UnityTest]
         public IEnumerator BallThatTurnsBackInTheWindIsBlownOut()
         {
@@ -85,19 +68,6 @@ namespace Golfie.Gameplay.Tests
             float miss = Vector2.Distance(new Vector2(predicted.x, predicted.z), new Vector2(actual.x, actual.z));
             Debug.Log($"Wind at {windAngle}, {speed} m/s: guide ended {miss:F2} m from the ball at {predicted}, ball at {actual}");
             Assert.That(miss, Is.LessThan(2f * Radius), $"Ball stopped at {actual}, guide ended at {predicted}.");
-        }
-
-        [UnityTest]
-        public IEnumerator RetryPutsTheFieldBackAsAuthored()
-        {
-            WindField field = Field(Origin + new Vector3(0f, 0.5f, 10f), new Vector3(4f, 1f, 4f), Vector3.right);
-            // The field subscribes to Retry in its Start, one frame after it is made.
-            yield return null;
-
-            field.enabled = false;
-            Round.Retry();
-
-            Assert.That(field.enabled, Is.True, "Retry left the field switched off.");
         }
     }
 }

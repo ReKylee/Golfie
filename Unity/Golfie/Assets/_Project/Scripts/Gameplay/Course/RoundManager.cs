@@ -35,6 +35,7 @@ namespace Golfie.Gameplay
         private OutOfBounds _outOfBounds;
         private CourseDefinition _rules;
         private Tee _tee;
+        private IRestartable[] _parts = Array.Empty<IRestartable>();
 
         /// <summary>
         /// The course being played.
@@ -52,7 +53,8 @@ namespace Golfie.Gameplay
         public Outcome State { get; private set; }
 
         /// <summary>
-        /// Raised by <see cref="Retry"/> before the ball goes back, so everything the round changed can reset itself.
+        /// Raised by <see cref="Retry"/> before the ball goes back, so scripts outside the level, such as those on the ball,
+        /// can reset themselves. The level's own parts are restarted directly.
         /// </summary>
         public event Action Restarted;
 
@@ -82,13 +84,15 @@ namespace Golfie.Gameplay
 
         /// <summary>
         /// Starts the first round on a course, with the economy's rules for it. Call it in the frame that creates the
-        /// course, because the course's objects look for the round in their <c>Start</c>.
+        /// course, because portals look for the round in their <c>Start</c>.
         /// </summary>
         public void Play(Course course, CourseDefinition rules)
         {
             Course = course;
             _rules = rules;
             _tee = course.GetComponentInChildren<Tee>();
+            // A level's parts don't change once it is built, so they are collected once.
+            _parts = course.GetComponentsInChildren<IRestartable>();
             course.Round = this;
             Retry();
         }
@@ -99,6 +103,11 @@ namespace Golfie.Gameplay
         public void Retry()
         {
             Restarted?.Invoke();
+            foreach (IRestartable part in _parts)
+            {
+                part.Restart();
+            }
+
             MovesLeft = _rules.MoveLimit;
             PlaceOnTee();
             State = Outcome.Playing;

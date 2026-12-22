@@ -20,12 +20,12 @@ namespace Golfie.Gameplay
             _pair = GetComponent<PortalPair>();
         }
 
-        // A Button switches the pair by its enabled checkbox, so the panes follow it a frame at most behind.
+        // shortcut: the panes check the pair every frame. Have the pair show them when it switches once portals are rebuilt.
         private void LateUpdate()
         {
             foreach (Renderer pane in panes)
             {
-                pane.enabled = _pair.enabled;
+                pane.enabled = _pair.IsOn;
             }
         }
     }

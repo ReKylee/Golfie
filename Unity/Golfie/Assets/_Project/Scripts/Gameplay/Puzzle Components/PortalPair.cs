@@ -6,16 +6,36 @@ namespace Golfie.Gameplay
     /// Two <see cref="Portal"/> doorways that lead to each other. They are the two under this object, so a doorway never
     /// needs a link of its own. Both switch on and off together. <see cref="PortalPanes"/> shows it.
     /// </summary>
-    public sealed class PortalPair : Switchable
+    public sealed class PortalPair : MonoBehaviour, IRestartable
     {
+        [Tooltip("Whether both doorways are on when the round starts and after each Retry. Off, they are empty frames.")]
+        [SerializeField] private bool onAtStart = true;
+
         private Portal[] _doorways;
+
+        /// <summary>
+        /// True while the doorways send the ball through.
+        /// </summary>
+        internal bool IsOn { get; private set; }
 
         internal Portal PartnerOf(Portal doorway) => doorway == _doorways[0] ? _doorways[1] : _doorways[0];
 
-        protected override void Awake()
+        private void Awake()
         {
-            base.Awake();
             _doorways = GetComponentsInChildren<Portal>(true);
+        }
+
+        /// <summary>
+        /// Turns both doorways on or off. A Button's Pressed list calls it.
+        /// </summary>
+        public void Switch()
+        {
+            IsOn = !IsOn;
+        }
+
+        public void Restart()
+        {
+            IsOn = onAtStart;
         }
     }
 }

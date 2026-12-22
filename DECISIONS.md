@@ -394,3 +394,24 @@ Chose: Below the middle, with a wider view - Better feel, gives the player a big
 
 AI: Not Used.
 Who: Peleg
+
+### 2026-12-22 - Buttons list what they switch (fix)
+
+Chose: In the Inspector, a button lists what it switches. When the ball rolls over, the icon lights up for a moment. (This replaces the 2026-12-20 entry).
+
+AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-22 - The whole gate slides (fix)
+
+Chose: The gate is a mesh block that slides into the ground (this replaces the 2026-12-20 entry). The collider gets turned off only while the gate is lowered all the way, so there's no bump when a ball rolls over it.
+
+AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-22 - Retry restarts the puzzle components (fix)
+
+Chose: The round collects the level's components once and restarts them on Retry (this changes the 2026-12-16 entry). Each component has a checkbox in the Inspector for how it starts.
+
+AI: Claude wrote the code.
+Who: Peleg

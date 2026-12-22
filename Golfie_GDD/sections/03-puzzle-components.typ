@@ -9,14 +9,14 @@ Levels are built from these reusable components, and a new level needs no new co
 #table(
   columns: (auto, 1.2fr, 1fr),
   [Component], [Behaviour], [Settings],
-  [Portal #text(fill: ctp.mauve.rgb)[∩]], [An upright doorway with a blue and an orange side. The ball comes out of the partner portal on the side of the same colour, at the same speed, and its direction turns with the doorways. Every portal works both ways. Can be switched by a Button, and the ball rolls through the empty frame while it is off.], [Place and facing of each doorway, frame colour, starts on or off],
-  [Button #text(fill: ctp.yellow.rgb)[◉]], [Switches everything of its kind in the level each time the ball rolls onto it. Its icon glows while they are on.], [Kind: Portals (purple, spiral), Wind Fields (light blue, chevron) or Gates (yellow, hollow square)],
-  [Gate #text(fill: ctp.yellow.rgb)[▮]], [A wall that a Button raises or lowers into the ground], [Size, starts raised or lowered],
-  [Wind Field #text(fill: ctp.sky.rgb)[≋]], [Pushes the ball with a constant force while it is inside. Can be switched by a Button.], [Size, direction, strength],
+  [Portal #text(fill: ctp.mauve.rgb)[∩]], [An upright doorway with a blue and an orange side. The ball comes out of the partner portal on the side of the same colour, at the same speed, and its direction turns with the doorways. Every portal works both ways. Can be switched by a Button, and the ball rolls through the empty frame while it is off.], [Place and facing of each doorway, frame colour, on or off at start],
+  [Button #text(fill: ctp.yellow.rgb)[◉]], [Switches the components linked to it each time the ball rolls onto it, and its icon flashes.], [What it switches. Its colour and icon match their kind: Portals (purple, spiral), Wind Fields (light blue, chevron) or Gates (yellow, hollow square)],
+  [Gate #text(fill: ctp.yellow.rgb)[▮]], [A wall that a Button raises out of the ground or lowers into it], [Size, raised or lowered at start, slide time],
+  [Wind Field #text(fill: ctp.sky.rgb)[≋]], [Pushes the ball with a constant force while it is inside. Can be switched by a Button.], [Size, direction, strength, on or off at start],
 )
 
 - A portal exit can sit inside a Wind Field, and the ball is pushed as soon as it comes out. No other components overlap.
-- A gate that rises under the ball pushes it out to the side. What a Button switched stays that way when the ball goes out of bounds.
+- A gate that rises under the ball lifts or pushes it. What a Button switched stays that way when the ball goes out of bounds.
 - Stickers can be hidden under a wall's overhang, behind a raised gate, upwind or beyond a portal, and must be reachable
   within the move limit.
 
@@ -66,8 +66,8 @@ Each level hides 1 to 3 stickers, and the number does not follow the level order
 
 Each level is a prefab assembled from puzzle component prefabs. An area resource such as `golfie_courses_core.rc` owns its
 stable string ID, map order, move limit, star thresholds and allowed sticker bits. The map reads the selected area
-directly from the installed economy. A Button finds
-everything of its kind in the level by itself, and a pair of portals is one prefab, so its two doorways are always linked. Before a course is approved for production rewards, the designer checks it for
+directly from the installed economy. Each Button is linked
+in the Inspector to what it switches, and a pair of portals is one prefab, so its two doorways are always linked. Before a course is approved for production rewards, the designer checks it for
 broken links, illegal overlaps and unreachable stickers, and plays a three-star route with the starting aim guide and
 no boosters.
 

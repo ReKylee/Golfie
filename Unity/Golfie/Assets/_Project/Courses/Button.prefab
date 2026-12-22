@@ -101,7 +101,6 @@ GameObject:
   - component: {fileID: 2298072228122092006}
   - component: {fileID: 5197298393834518567}
   - component: {fileID: 8091408743124131295}
-  - component: {fileID: 8543649114806360751}
   m_Layer: 0
   m_Name: Button
   m_TagString: Untagged
@@ -159,22 +158,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d9ae0f59d34317846ab196214ee33229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Golfie.Gameplay::Golfie.Gameplay.PuzzleButton
-  switches: 0
---- !u!114 &8543649114806360751
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3755635931207874697}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 10772b3bd76b6874bacf43c7d1e0e36c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Golfie.Gameplay::Golfie.Gameplay.ButtonLight
-  icon: {fileID: 7687411511887158383}
-  lit: {r: 1, g: 1, b: 1, a: 1}
-  dim: {r: 0, g: 0, b: 0, a: 0.35}
+  pressed:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 1008975611188842751}
+        m_TargetAssemblyTypeName: Golfie.Gameplay.ColorFlash, Golfie.Gameplay
+        m_MethodName: Play
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &8576842024929147358
 GameObject:
   m_ObjectHideFlags: 0
@@ -186,6 +184,7 @@ GameObject:
   - component: {fileID: 6513939307660667032}
   - component: {fileID: 8564408136808030495}
   - component: {fileID: 7687411511887158383}
+  - component: {fileID: 1008975611188842751}
   m_Layer: 0
   m_Name: Icon
   m_TagString: Untagged
@@ -265,3 +264,17 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &1008975611188842751
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8576842024929147358}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6468b8eb0f866c94bbd9be9418d49dc8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Golfie.Gameplay::Golfie.Gameplay.ColorFlash
+  flash: {r: 1, g: 1, b: 1, a: 1}
+  duration: 0.8

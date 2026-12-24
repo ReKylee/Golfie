@@ -6224,15 +6224,7 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_Mode
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_Target
-      value: 
-      objectReference: {fileID: 94253788797299218}
-    - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_Target
       value: 
       objectReference: {fileID: 94253788797299218}
     - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
@@ -6240,15 +6232,7 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_CallState
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
-      value: Switch
-      objectReference: {fileID: 0}
-    - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_MethodName
       value: Switch
       objectReference: {fileID: 0}
     - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
@@ -6256,15 +6240,7 @@ PrefabInstance:
       value: Golfie.Gameplay.WindField, Golfie.Gameplay
       objectReference: {fileID: 0}
     - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_TargetAssemblyTypeName
-      value: Golfie.Gameplay.WindField, Golfie.Gameplay
-      objectReference: {fileID: 0}
-    - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_ObjectArgumentAssemblyTypeName
-      value: UnityEngine.Object, UnityEngine
-      objectReference: {fileID: 0}
-    - target: {fileID: 496636383759524259, guid: 00f62a960c94d634d8017e6619645895, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_Arguments.m_ObjectArgumentAssemblyTypeName
       value: UnityEngine.Object, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 4805533983317460213, guid: 00f62a960c94d634d8017e6619645895, type: 3}
@@ -6338,15 +6314,7 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_Mode
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_Target
-      value: 
-      objectReference: {fileID: 5027536033340224658}
-    - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_Target
       value: 
       objectReference: {fileID: 5027536033340224658}
     - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
@@ -6354,15 +6322,7 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_CallState
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
-      value: Switch
-      objectReference: {fileID: 0}
-    - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_MethodName
       value: Switch
       objectReference: {fileID: 0}
     - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
@@ -6370,15 +6330,7 @@ PrefabInstance:
       value: Golfie.Gameplay.PortalPair, Golfie.Gameplay
       objectReference: {fileID: 0}
     - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_TargetAssemblyTypeName
-      value: Golfie.Gameplay.PortalPair, Golfie.Gameplay
-      objectReference: {fileID: 0}
-    - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_ObjectArgumentAssemblyTypeName
-      value: UnityEngine.Object, UnityEngine
-      objectReference: {fileID: 0}
-    - target: {fileID: 1216481590722598472, guid: 431c839292de4d1449abdec794ec1738, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_Arguments.m_ObjectArgumentAssemblyTypeName
       value: UnityEngine.Object, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 6103793757497553694, guid: 431c839292de4d1449abdec794ec1738, type: 3}
@@ -6622,19 +6574,11 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[3].m_Mode
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_Target
       value: 
       objectReference: {fileID: 7708177735368747036}
     - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_Target
-      value: 
-      objectReference: {fileID: 7400695689375404830}
-    - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[3].m_Target
       value: 
       objectReference: {fileID: 7400695689375404830}
     - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
@@ -6646,19 +6590,11 @@ PrefabInstance:
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[3].m_CallState
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
       value: Switch
       objectReference: {fileID: 0}
     - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_MethodName
-      value: Switch
-      objectReference: {fileID: 0}
-    - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[3].m_MethodName
       value: Switch
       objectReference: {fileID: 0}
     - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
@@ -6670,19 +6606,11 @@ PrefabInstance:
       value: Golfie.Gameplay.Gate, Golfie.Gameplay
       objectReference: {fileID: 0}
     - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[3].m_TargetAssemblyTypeName
-      value: Golfie.Gameplay.Gate, Golfie.Gameplay
-      objectReference: {fileID: 0}
-    - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[1].m_Arguments.m_ObjectArgumentAssemblyTypeName
       value: UnityEngine.Object, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
       propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[2].m_Arguments.m_ObjectArgumentAssemblyTypeName
-      value: UnityEngine.Object, UnityEngine
-      objectReference: {fileID: 0}
-    - target: {fileID: 254310688160668139, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}
-      propertyPath: pressed.m_PersistentCalls.m_Calls.Array.data[3].m_Arguments.m_ObjectArgumentAssemblyTypeName
       value: UnityEngine.Object, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 5175684509686250685, guid: 93af2c8d86103e343b0729cd04d470ea, type: 3}

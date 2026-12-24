@@ -52,6 +52,18 @@ namespace Golfie.Gameplay.Tests
             Time.timeScale = _timeScale;
         }
 
+        /// <summary>
+        /// Adds a <see cref="TestPart"/> to the course. The round collects the course's parts when it starts, so it starts
+        /// again here and puts the ball back on the tee.
+        /// </summary>
+        protected TestPart AddPart()
+        {
+            var part = new GameObject("Test Part").AddComponent<TestPart>();
+            part.transform.SetParent(Course.transform, false);
+            Round.Play(Course, new CourseDefinition { MoveLimit = MoveLimit });
+            return part;
+        }
+
         protected static IEnumerator Until(Func<bool> done, string failure)
         {
             for (float end = Time.time + 10f; !done();)

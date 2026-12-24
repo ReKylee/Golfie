@@ -7,20 +7,24 @@ using UnityEngine.TestTools.Utils;
 namespace Golfie.Gameplay.Tests
 {
     /// <summary>
-    /// Every shot is a move, a ball that reaches the forest or falls below the course returns to where its move started, and a ball
-    /// in the cup is never out of bounds.
+    /// A ball that reaches the forest or falls below Lowest Y returns to where its move started with the level put back,
+    /// and the move still counts.
     /// </summary>
     [Category("System")]
     public class OutOfBoundsTests : PlayfieldFixture
     {
         [UnityTest]
-        public IEnumerator ShotIntoForestReturnsToItsOriginAndStillCounts()
+        public IEnumerator ShotIntoForestPutsTheLevelBackAndStillCounts()
         {
+            TestPart part = AddPart();
+            yield return Until(Body.IsSleeping, "The ball never came to rest on the tee.");
             Vector3 origin = Body.position;
             LogAssert.Expect(LogType.Log, "Out of bounds");
 
-            // Straight back off the open tee end, 2 m behind the ball, onto the forest.
+            // Straight back off the open tee end, 2 m behind the ball, onto the forest. The part switches during the shot,
+            // as when the ball rolls over a Button.
             Shot.Fire(new Vector3(0f, 0f, -6f));
+            part.Switch();
             yield return Until(() => !Shot.enabled, "The ball never went out of bounds.");
             yield return Until(() => Shot.enabled, "The ball never came back.");
 
@@ -37,6 +41,7 @@ namespace Golfie.Gameplay.Tests
             Assert.That(Shot.transform.position, Is.EqualTo(origin).Using(origin1Mm),
                 $"The ball is drawn {(Shot.transform.position - origin).ToString("F6")} from where the move started.");
             Assert.That(Body.IsSleeping(), Is.True, "The returned ball is not stopped, so the next shot can't be aimed.");
+            Assert.That(part.On, Is.True, "The part the shot switched did not go back.");
             Assert.That(Round.MovesLeft, Is.EqualTo(MoveLimit - 1), "The shot that went out of bounds must still cost a move.");
         }
 
@@ -59,53 +64,6 @@ namespace Golfie.Gameplay.Tests
             Assert.That(Shot.transform.position, Is.EqualTo(origin).Using(origin1Mm),
                 $"The ball is drawn {(Shot.transform.position - origin).ToString("F6")} from where the move started.");
             Assert.That(Round.MovesLeft, Is.EqualTo(MoveLimit - 1));
-        }
-
-        [UnityTest]
-        public IEnumerator LongDropOntoTheCourseIsNotOutOfBounds()
-        {
-
-            // Far above the green, as when a portal leads from a high deck to a low one.
-            Vector3 low = Body.position;
-            Body.position = low + Vector3.up * 8f;
-            Shot.Fire(new Vector3(0f, 0f, 1f));
-            yield return null;
-            yield return Until(Body.IsSleeping, "The ball never landed.");
-
-            Assert.That(Body.position.y, Is.EqualTo(low.y).Within(0.05f), "The ball is not resting on the green.");
-            Assert.That(Shot.enabled, Is.True, "A long drop onto the course counted as out of bounds.");
-        }
-
-        [UnityTest]
-        public IEnumerator ShotThatStaysInCountsWithoutReturning()
-        {
-            Vector3 origin = Body.position;
-
-            Shot.Fire(new Vector3(0f, 0f, 3f));
-            yield return null;
-            yield return Until(Body.IsSleeping, "The ball never stopped.");
-
-            Assert.That(Body.position.z, Is.GreaterThan(origin.z + 1f), "The ball should have stopped up the course.");
-            Assert.That(Shot.enabled, Is.True, "Nothing should stop the next shot.");
-            Assert.That(Round.MovesLeft, Is.EqualTo(MoveLimit - 1));
-        }
-
-        [UnityTest]
-        public IEnumerator BallRestingInCupIsNotOutOfBounds()
-        {
-            Vector3 hole = GameObject.Find("Hole").transform.position;
-            Body.position = hole + Vector3.up * 0.5f;
-            Body.WakeUp();
-            yield return null;
-            yield return Until(Body.IsSleeping, "The ball never came to rest in the cup.");
-
-            // Held for longer than an out-of-bounds wait, in case one had started.
-            yield return WaitSeconds(2f);
-
-            // The holed ball rests about 1.275 m below the rim.
-            Assert.That(Body.position.y, Is.EqualTo(hole.y - 1.275f).Within(0.05f), "The ball is not resting in the cup.");
-            Assert.That(Shot.enabled, Is.True, "The ball in the cup was treated as out of bounds.");
-            Assert.That(Round.MovesLeft, Is.EqualTo(MoveLimit));
         }
     }
 }

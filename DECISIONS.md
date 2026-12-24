@@ -415,3 +415,24 @@ Chose: The round collects the level's components once and restarts them on Retry
 
 AI: Claude wrote the code.
 Who: Peleg
+
+### 2026-12-24 - A ball that flies past the forest (fix)
+
+Chose: The ball is "out of bounds" once it touches the forest or falls below Y=-10 (this replaces the 2026-12-19 entry). No need to find the lowest object, this is simpler.
+
+AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-24 - Undo and Out of bounds put the level back
+
+Chose: Before every shot, save in a stack where the ball was which puzzle components were on. Undo and out of bounds put everything back. Undo doesn't work after a loss (Must buy Continue or restart). If a Continue is bought, it clears the stack (so you can't go further back than that with Undo).
+
+AI: Claude wrote the code.
+Who: Peleg
+
+### 2026-12-24 - The camera jumps with the ball
+
+Chose: On Retry, Undo and out of bounds the camera jumps with the ball instead of following it (better feel).
+
+AI: Claude wrote the code.
+Who: Peleg

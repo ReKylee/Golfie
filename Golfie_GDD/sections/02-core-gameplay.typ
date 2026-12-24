@@ -56,7 +56,8 @@
       starting guide is short and stops at the first wall. Club upgrades extend it (@club).
     - The next shot can be taken once the ball has stopped.
     - Every course is surrounded by an edge such as forest or water. A ball that crosses the edge returns to where the
-      shot was taken from, and the move stays used.
+      shot was taken from. Puzzle components, coins and stickers go back to how they were before the shot, and the move
+      stays used.
   ],
   figure(
     cetz.canvas(length: 0.62cm, {
@@ -120,7 +121,7 @@ authored for each level. Holing the ball on the last move still wins.
 == Retry and Continue <continue>
 
 Retrying is free and there are no lives. A Continue adds #T.continue-moves moves to the same attempt. The first one costs
-a rewarded ad or #T.continue-prices.first() #gem. The next two cost #T.continue-prices.at(1) #gem and #T.continue-prices.at(2) #gem. An attempt can use up to #T.continue-prices.len() Continues. Winning after a Continue pays at most one star and uses that star count for coins and XP.
+a rewarded ad or #T.continue-prices.first() #gem. The next two cost #T.continue-prices.at(1) #gem and #T.continue-prices.at(2) #gem. An attempt can use up to #T.continue-prices.len() Continues. Winning after a Continue pays at most one star and uses that star count for coins and XP. Undo can't take back a shot from before a Continue, and a lost level can't be undone.
 
 Each coin pickup is worth #T.coins-per-pickup coins. Coins and stickers count only when the attempt that collected them finishes the level. After a lost attempt they are back
 on the course.

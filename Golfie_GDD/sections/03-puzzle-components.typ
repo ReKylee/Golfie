@@ -16,7 +16,7 @@ Levels are built from these reusable components, and a new level needs no new co
 )
 
 - A portal exit can sit inside a Wind Field, and the ball is pushed as soon as it comes out. No other components overlap.
-- A gate that rises under the ball lifts or pushes it. What a Button switched stays that way when the ball goes out of bounds.
+- A gate that rises under the ball lifts or pushes it. What a Button switched goes back when the ball goes out of bounds or the shot is undone.
 - Stickers can be hidden under a wall's overhang, behind a raised gate, upwind or beyond a portal, and must be reachable
   within the move limit.
 

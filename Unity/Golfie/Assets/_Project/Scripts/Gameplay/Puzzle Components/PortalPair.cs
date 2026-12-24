@@ -16,7 +16,7 @@ namespace Golfie.Gameplay
         /// <summary>
         /// True while the doorways send the ball through.
         /// </summary>
-        internal bool IsOn { get; private set; }
+        public bool On { get; private set; }
 
         internal Portal PartnerOf(Portal doorway) => doorway == _doorways[0] ? _doorways[1] : _doorways[0];
 
@@ -30,12 +30,11 @@ namespace Golfie.Gameplay
         /// </summary>
         public void Switch()
         {
-            IsOn = !IsOn;
+            On = !On;
         }
 
-        public void Restart()
-        {
-            IsOn = onAtStart;
-        }
+        public void Restart() => Restore(onAtStart);
+
+        public void Restore(bool on) => On = on;
     }
 }

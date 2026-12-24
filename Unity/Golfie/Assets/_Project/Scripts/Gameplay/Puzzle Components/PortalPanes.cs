@@ -25,7 +25,7 @@ namespace Golfie.Gameplay
         {
             foreach (Renderer pane in panes)
             {
-                pane.enabled = _pair.IsOn;
+                pane.enabled = _pair.On;
             }
         }
     }

@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Golfie.Contracts;
+using Unity.Cinemachine;
 using UnityEngine;
 
 namespace Golfie.Gameplay
@@ -7,8 +9,9 @@ namespace Golfie.Gameplay
     /// <summary>
     /// Runs one round: a play of the course until the ball is holed or the moves run out. It counts the moves left and
     /// judges each move once the ball is at rest: a ball resting in the cup wins, and otherwise a move that uses the last
-    /// one loses. It is the only script that switches the shot on and off, and Retry starts a new round without reloading
-    /// the scene.
+    /// one loses. Before each shot it takes a snapshot of the level, so Undo can take the shot back and out of bounds can
+    /// put the level back with the move still used. It is the only script that switches the shot on and off, and Retry
+    /// starts a new round without reloading the scene.
     /// </summary>
     [RequireComponent(typeof(OutOfBounds))]
     public sealed class RoundManager : MonoBehaviour
@@ -37,10 +40,9 @@ namespace Golfie.Gameplay
         private Tee _tee;
         private IRestartable[] _parts = Array.Empty<IRestartable>();
 
-        /// <summary>
-        /// The course being played.
-        /// </summary>
-        public Course Course { get; private set; }
+        // One snapshot for each shot of this round, newest on top: where the ball rested before the shot and each part's
+        // On, in the order of _parts.
+        private readonly Stack<(Vector3 Ball, bool[] Parts)> _snapshots = new();
 
         /// <summary>
         /// Shots the player can still take in this round.
@@ -51,6 +53,12 @@ namespace Golfie.Gameplay
         /// Playing until a move ends in the cup or uses the last move.
         /// </summary>
         public Outcome State { get; private set; }
+
+        /// <summary>
+        /// True when the next shot could be aimed now and there is a shot to take back. The shot is off once the round
+        /// ends, so a lost round can't be undone.
+        /// </summary>
+        public bool CanUndo => _shot.enabled && !_shot.Moving && _snapshots.Count > 0;
 
         /// <summary>
         /// Raised by <see cref="Retry"/> before the ball goes back, so scripts outside the level, such as those on the ball,
@@ -68,18 +76,18 @@ namespace Golfie.Gameplay
 
         private void OnEnable()
         {
-            _shot.Fired += UseMove;
-            _shot.Stopped += Judge;
-            _outOfBounds.Left += Hold;
-            _outOfBounds.Returned += Release;
+            _shot.Fired += StartMove;
+            _shot.Stopped += JudgeMove;
+            _outOfBounds.Left += HoldShot;
+            _outOfBounds.Returned += ReturnBall;
         }
 
         private void OnDisable()
         {
-            _shot.Fired -= UseMove;
-            _shot.Stopped -= Judge;
-            _outOfBounds.Left -= Hold;
-            _outOfBounds.Returned -= Release;
+            _shot.Fired -= StartMove;
+            _shot.Stopped -= JudgeMove;
+            _outOfBounds.Left -= HoldShot;
+            _outOfBounds.Returned -= ReturnBall;
         }
 
         /// <summary>
@@ -88,7 +96,6 @@ namespace Golfie.Gameplay
         /// </summary>
         public void Play(Course course, CourseDefinition rules)
         {
-            Course = course;
             _rules = rules;
             _tee = course.GetComponentInChildren<Tee>();
             // A level's parts don't change once it is built, so they are collected once.
@@ -98,7 +105,8 @@ namespace Golfie.Gameplay
         }
 
         /// <summary>
-        /// Starts a new round: every part of the old one resets, the moves come back, and the ball goes back onto the tee.
+        /// Starts a new round: every part of the old one resets, the moves come back, the snapshots are cleared, and the
+        /// ball goes back onto the tee.
         /// </summary>
         public void Retry()
         {
@@ -109,46 +117,94 @@ namespace Golfie.Gameplay
             }
 
             MovesLeft = _rules.MoveLimit;
+            _snapshots.Clear();
             PlaceOnTee();
             State = Outcome.Playing;
             _shot.enabled = true;
         }
 
-        // The ball's centre goes one radius above the tee, so it starts at rest. The Rigidbody interpolates, so the ball is
-        // drawn where its body is and moving only the Transform would not move it. The Transform moves too, so the ball
-        // is drawn on the tee before the next physics step.
+        /// <summary>
+        /// Takes back the last shot: the ball, the level's parts and the move go back to how they were before it. The Undo
+        /// booster calls it once the player has paid. It does nothing while <see cref="CanUndo"/> is false.
+        /// </summary>
+        public void Undo()
+        {
+            if (!CanUndo)
+            {
+                return;
+            }
+
+            RestoreSnapshot(_snapshots.Pop());
+            MovesLeft++;
+            // shortcut: the console is the only display of the moves, remove this once the HUD shows them.
+            Debug.Log($"Moves left: {MovesLeft}");
+        }
+
+        // The Tee is on the ground, so the ball's centre goes one radius above it and the ball sits on the ground instead
+        // of half inside it. It is woken so it settles if the Tee is a little high or low.
         private void PlaceOnTee()
         {
-            Vector3 tee = _tee.transform.position + Vector3.up * _ball.bounds.extents.y;
-            _body.linearVelocity = Vector3.zero;
-            _body.angularVelocity = Vector3.zero;
-            _body.position = tee;
-            transform.position = tee;
+            TeleportBall(_tee.transform.position + Vector3.up * _ball.bounds.extents.y);
             _body.WakeUp();
         }
 
-        // Every shot costs a move, including one that goes out of bounds.
-        private void UseMove(Vector3 origin)
+        // Puts the ball and every part back as they were when the snapshot was taken. The ball goes down asleep, so landing
+        // on a Button is not a press. It moves between physics steps, so a portal never counts the jump as a crossing.
+        private void RestoreSnapshot((Vector3 Ball, bool[] Parts) snapshot)
         {
+            for (int i = 0; i < _parts.Length; i++)
+            {
+                _parts[i].Restore(snapshot.Parts[i]);
+            }
+
+            TeleportBall(snapshot.Ball);
+            _body.Sleep();
+        }
+
+        // Moves the ball to a new place at once, with no speed. The ball's Rigidbody interpolates: Unity draws it between
+        // its last two physics positions. Moving only the body would leave the ball drawn in the old place until physics
+        // steps it, and a body put to sleep is not stepped, so the Transform moves too. The camera jumps the same distance
+        // instead of gliding over from where the ball was.
+        private void TeleportBall(Vector3 to)
+        {
+            Vector3 jump = to - transform.position;
+            _body.linearVelocity = Vector3.zero;
+            _body.angularVelocity = Vector3.zero;
+            _body.position = to;
+            transform.position = to;
+            CinemachineCore.OnTargetObjectWarped(transform, jump);
+        }
+
+        // A shot starts a move. The snapshot is taken first, then the move is used, including by a shot that goes out of
+        // bounds.
+        private void StartMove(Vector3 origin)
+        {
+            var parts = new bool[_parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                parts[i] = _parts[i].On;
+            }
+
+            _snapshots.Push((origin, parts));
             MovesLeft--;
             // shortcut: the console is the only display of the moves, remove this once the HUD shows them.
             Debug.Log($"Moves left: {MovesLeft}");
         }
 
-        private void Judge()
+        // A win is checked before running out of moves, so a ball holed with the last move wins instead of losing.
+        private void JudgeMove()
         {
-            // The hole comes first, so holing the ball with the last move still wins.
             if (IsHoled())
             {
-                End(Outcome.Won);
+                EndRound(Outcome.Won);
             }
             else if (MovesLeft <= 0)
             {
-                End(Outcome.Lost);
+                EndRound(Outcome.Lost);
             }
         }
 
-        private void End(Outcome outcome)
+        private void EndRound(Outcome outcome)
         {
             State = outcome;
             _shot.enabled = false;
@@ -165,15 +221,28 @@ namespace Golfie.Gameplay
                    && cup != null && ground.collider.sharedMaterial == cup;
         }
 
-        // The ball keeps rolling outside the course and soon looks ready to shoot, so the shot stays off until it is back.
-        private void Hold()
+        // Out of bounds, the ball rolls on for a moment and can come to rest outside the course. The shot stays off until
+        // the ball is back, so the player can't aim from out there.
+        private void HoldShot()
         {
             _shot.enabled = false;
         }
 
-        // The move ends at the ball's next physics step, which judges it.
-        private void Release()
+        // Puts the ball and the level back as they were before the shot and switches the shot back on. The move stays used,
+        // so the snapshot stays for Undo. At the ball's next physics step ShotController sees it asleep, ends the move,
+        // and JudgeMove judges it.
+        private void ReturnBall()
         {
+            if (_snapshots.TryPeek(out var snapshot))
+            {
+                RestoreSnapshot(snapshot);
+            }
+            else
+            {
+                // A ball pushed out before the round's first shot has no snapshot, so it starts again on the tee.
+                PlaceOnTee();
+            }
+
             _shot.enabled = true;
         }
     }

@@ -7,7 +7,8 @@ namespace Golfie.Gameplay
 {
     /// <summary>
     /// Plays a course in the Playfield scene, where shots and puzzle components are tried out without the services. It gives
-    /// the round made-up rules, and R retries. The Editor and test builds have it, and the release build doesn't.
+    /// the round made-up rules, R retries and U undoes the last shot for free. The Editor and test builds have it, and the
+    /// release build doesn't.
     /// </summary>
     // The ball's Awake runs first, so the ball is ready when the round starts.
     [DefaultExecutionOrder(1)]
@@ -29,9 +30,18 @@ namespace Golfie.Gameplay
 
         private void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+            if (Keyboard.current == null)
+            {
+                return;
+            }
+
+            if (Keyboard.current.rKey.wasPressedThisFrame)
             {
                 roundManager.Retry();
+            }
+            else if (Keyboard.current.uKey.wasPressedThisFrame)
+            {
+                roundManager.Undo();
             }
         }
     }

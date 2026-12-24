@@ -65,10 +65,17 @@ namespace Golfie.Gameplay
                 .BindToPositionY(_body);
         }
 
-        public void Restart()
+        /// <summary>
+        /// True while the gate is raised or rising.
+        /// </summary>
+        public bool On => _raised;
+
+        public void Restart() => Restore(raisedAtStart);
+
+        public void Restore(bool raised)
         {
             _slide.TryCancel();
-            _raised = raisedAtStart;
+            _raised = raised;
             var position = new Vector3(_raisedAt.x, Height(_raised), _raisedAt.z);
             // A move is drawn only after the next physics step, so the Transform moves too.
             _body.position = position;

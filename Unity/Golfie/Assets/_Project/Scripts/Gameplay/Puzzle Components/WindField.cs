@@ -38,10 +38,11 @@ namespace Golfie.Gameplay
             Turn(!_on, ParticleSystemStopBehavior.StopEmitting);
         }
 
-        public void Restart()
-        {
-            Turn(onAtStart, ParticleSystemStopBehavior.StopEmittingAndClear);
-        }
+        public bool On => _on;
+
+        public void Restart() => Restore(onAtStart);
+
+        public void Restore(bool on) => Turn(on, ParticleSystemStopBehavior.StopEmittingAndClear);
 
         private void Turn(bool on, ParticleSystemStopBehavior stop)
         {

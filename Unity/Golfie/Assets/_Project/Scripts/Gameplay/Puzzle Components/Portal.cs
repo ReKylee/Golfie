@@ -78,7 +78,7 @@ namespace Golfie.Gameplay
             Vector3 start = transform.InverseTransformPoint(from);
             Vector3 end = transform.InverseTransformPoint(to);
             share = 0f;
-            if (!_pair.IsOn || start.z < 0f == end.z < 0f)
+            if (!_pair.On || start.z < 0f == end.z < 0f)
             {
                 return false;
             }

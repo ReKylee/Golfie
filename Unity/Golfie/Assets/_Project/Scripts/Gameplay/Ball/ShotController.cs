@@ -65,6 +65,11 @@ namespace Golfie.Gameplay
             Vector3.RotateTowards(Direction, Vector3.up, launchAngle * Power * Mathf.Deg2Rad, 0f) * (Power * maxSpeed);
 
         /// <summary>
+        /// True from a shot until the physics step that raises <see cref="Stopped"/> for it.
+        /// </summary>
+        public bool Moving => _moving;
+
+        /// <summary>
         /// Raised once for each shot, with the ball's resting position before it moved. A cancelled drag raises nothing.
         /// </summary>
         public event Action<Vector3> Fired;
